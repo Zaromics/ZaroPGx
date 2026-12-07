@@ -241,9 +241,9 @@ A file's own coverage is counted when it is read and stated in the report. The t
 
 **A table you made yourself** is read too, if its header row names an rs identifier column (`rsid`, `snp`, `name`, `marker`, `id`) and either a genotype column (`genotype`, `result`, `call`, `gt`) or two allele columns (`allele1`, `allele2`). Tab, comma and space separated files are all read.
 
-**An Illumina GenomeStudio report** (the `[Header]` ... `[Data]` final report) is read from its `RsID` column where it has one and its `SNP Name` otherwise. A report holding several samples is analyzed for the sample whose `Sample ID` is given as the sample identifier; without one it is refused, saying how many samples it holds.
+**An Illumina GenomeStudio report** (the `[Header]` ... `[Data]` final report) is read from its `RsID` column where it has one and its `SNP Name` otherwise. A report holding several samples, like any table with a sample column, is analyzed for the sample whose `Sample ID` is given as the sample identifier; without one it is refused, listing the samples it holds. A name with spaces is entered as it is ("Sample 1"); a character the sample identifier cannot hold, such as `#`, is entered as `_`, which is how the list writes it.
 
-**A PLINK fileset** is uploaded as its files together: `.bed`, `.bim` and `.fam` (binary), or `.ped` and `.map` (text), chosen at once or zipped together. The sample analyzed is the one whose individual ID (the `.fam`'s second column) is given as the sample identifier; a fileset of one sample needs none. A `.ped` written with numbers for alleles (`--recode 12`) is refused, because which base each number stands for cannot be known.
+**A PLINK fileset** is uploaded as its files together: `.bed`, `.bim` and `.fam` (binary), or `.ped` and `.map` (text), chosen at once or zipped together. The sample analyzed is the one whose individual ID (the `.fam`'s second column) is given as the sample identifier; a fileset of one sample is analyzed whatever the sample identifier says. The same individual ID in two families is refused rather than guessed between. A `.ped` written with numbers for alleles (`--recode 12`) is refused, because which base each number stands for cannot be known.
 
 #### Strand
 

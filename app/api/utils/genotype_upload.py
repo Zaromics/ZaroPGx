@@ -29,6 +29,7 @@ import gzip
 import mmap
 import shutil
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional
@@ -81,6 +82,14 @@ class PreparedUpload:
     created: List[Path] = field(default_factory=list)
     #: Plain-text sentences for the plan. The caller escapes them.
     notes: List[str] = field(default_factory=list)
+    #: Bytes left to unpack, shared by every archive in this upload (a .txt.gz inside
+    #: a .zip draws on the same budget as the zip, not on a fresh one).
+    budget: List[int] = field(default_factory=lambda: [MAX_UNPACKED_BYTES])
+
+
+class UnpackLimit(GenotypeUploadRefusal):
+    """The upload unpacks to more than it was allowed. The preview, whose allowance
+    is far smaller than an upload's, says the file will be unpacked when uploaded."""
 
 
 def _lower(path: Path) -> str:
@@ -101,7 +110,7 @@ def _copy_capped(source, target: Path, budget: List[int]) -> None:
                 return
             budget[0] -= len(chunk)
             if budget[0] < 0:
-                raise GenotypeUploadRefusal(
+                raise UnpackLimit(
                     "The archive unpacks to more than "
                     f"{MAX_UNPACKED_BYTES // 1024**3} GB, which is more than any "
                     "genotype file this analyzes needs."
@@ -115,25 +124,16 @@ def _table_reading(path: Path, sample: Optional[str]) -> consumer_array.ArrayRea
 
 
 def _samples_in_table(path: Path) -> bool:
-    """Whether a text table looks like it can hold more than one sample: an Illumina
-    report, or a header row with a sample column. Read from the head only."""
+    """Whether a text table has a sample column (an Illumina report, or a header row
+    naming one), read from its head with the reader's own header rules, so every
+    spelling the reader takes for a sample column (`Sample ID`, `Sample.ID`, `IID`,
+    a CSV `sample`) is one this sees."""
     try:
         with open(path, "r", encoding="utf-8", errors="replace") as handle:
-            for _ in range(_PEEK_LINES):
-                line = handle.readline()
-                if not line:
-                    return False
-                stripped = line.strip().lstrip("﻿")
-                if stripped.lower() == "[data]":
-                    return True
-                lowered = stripped.lower()
-                if any(
-                    name in lowered for name in ("sample id", "sample name", "sample\t")
-                ):
-                    return True
+            head = [line for _, line in zip(range(_PEEK_LINES), handle)]
     except OSError:
         return False
-    return False
+    return bool(consumer_array.array_genotypes(head).samples)
 
 
 def _write_table(
@@ -158,19 +158,28 @@ def _write_table(
 
 def _choose_sample(
     reading: consumer_array.ArrayReading, sample: Optional[str], source: str
-) -> None:
-    if len(reading.samples) <= 1:
-        return
-    if sample and sample.strip() and sample.strip() in reading.samples:
-        return
+) -> str:
+    """The sample of a multi-sample table to analyze, by its name in the file."""
+    samples = reading.samples
+    listed = consumer_array.listed_samples(samples)
     if sample and sample.strip():
+        found = consumer_array.matching_samples(samples, sample)
+        if len(found) == 1:
+            return samples[found[0]]
+        if found:
+            raise GenotypeUploadRefusal(
+                f"{source} holds {len(found):,} samples named "
+                f"{consumer_array.sample_key(sample)}, so which one to analyze cannot "
+                "be told from it."
+            )
         raise GenotypeUploadRefusal(
-            f"{source} holds {len(reading.samples):,} samples, and none has the sample "
-            f"identifier given ({sample.strip()})."
+            f"{source} holds {len(samples):,} samples, and none has the sample "
+            f"identifier given ({consumer_array.sample_key(sample)}). Its samples: "
+            f"{listed}."
         )
     raise GenotypeUploadRefusal(
-        f"{source} holds {len(reading.samples):,} samples, and one is analyzed at a "
-        "time. Enter the one to analyze as the sample identifier."
+        f"{source} holds {len(samples):,} samples, and one is analyzed at a time. "
+        f"Enter the one to analyze as the sample identifier: {listed}."
     )
 
 
@@ -216,7 +225,9 @@ def _read_plink(
     # Only one sample is ever read (consumer_array._pick_sample refuses a fileset of
     # several without one named), so the note names it rather than counting them.
     if len(reading.samples) > 1:
-        whose = f"for sample {sample.strip()}, one of {len(reading.samples):,} in it"
+        found = consumer_array.matching_samples(reading.samples, sample or "")
+        named = reading.samples[found[0]] if found else (sample or "").strip()
+        whose = f"for sample {named}, one of {len(reading.samples):,} in it"
     else:
         whose = f"for sample {reading.samples[0]}" if reading.samples else ""
     prepared.notes.append(
@@ -248,7 +259,7 @@ def _unpack_zip(
     prepared: PreparedUpload,
 ) -> Optional[str]:
     """Open the archive; return the analyzed member's name, or None for a fileset."""
-    budget = [MAX_UNPACKED_BYTES]
+    budget = prepared.budget
     try:
         archive = zipfile.ZipFile(path)
     except (zipfile.BadZipFile, OSError):
@@ -311,8 +322,12 @@ def prepare_genotype_upload(
     companions: Iterable[Path] = (),
     sample: Optional[str] = None,
     name: Optional[str] = None,
+    limit: Optional[int] = None,
 ) -> Optional[PreparedUpload]:
     """The file to analyze in place of ``primary``, or None to analyze it as it is.
+
+    ``limit`` is how many bytes all of its archives together may unpack to; past it,
+    UnpackLimit (a GenotypeUploadRefusal).
 
     ``companions`` are the upload's other saved files (a PLINK fileset's .bim and .fam).
     ``name`` is the file's name as its owner chose it, for the sentences said about it;
@@ -321,10 +336,34 @@ def prepare_genotype_upload(
     GenotypeUploadRefusal with the sentence for the person uploading, having removed
     whatever it wrote first.
     """
-    prepared = PreparedUpload(path=Path(primary))
+    budget = MAX_UNPACKED_BYTES if limit is None else limit
+    prepared = PreparedUpload(path=Path(primary), budget=[budget])
+    shown = name or Path(primary).name
     try:
         return _prepare(Path(primary), list(companions), sample, prepared, name)
     except GenotypeUploadRefusal:
+        discard(prepared.created)
+        raise
+    except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError) as exc:
+        # A damaged member (bad CRC, corrupt deflate) or a compression method
+        # Python cannot read: the archive is the problem, and the person uploading
+        # it can do something about that.
+        discard(prepared.created)
+        raise GenotypeUploadRefusal(
+            f"{shown} could not be unpacked: it is damaged or uses a compression "
+            f"this cannot read ({type(exc).__name__})."
+        ) from None
+    except RuntimeError as exc:
+        discard(prepared.created)
+        if "encrypted" in str(exc).lower() or "password" in str(exc).lower():
+            raise GenotypeUploadRefusal(
+                f"{shown} is password-protected. Upload the file inside it, or the "
+                "archive without a password."
+            ) from None
+        raise
+    except BaseException:
+        # Anything else is ours, not the upload's; it is raised as it is, but what
+        # was written for it is not left behind.
         discard(prepared.created)
         raise
 
@@ -369,8 +408,8 @@ def _prepare(
         prepared.created.append(target)
         try:
             with gzip.open(primary, "rb") as source:
-                _copy_capped(source, target, [MAX_UNPACKED_BYTES])
-        except (OSError, EOFError, gzip.BadGzipFile):
+                _copy_capped(source, target, prepared.budget)
+        except (OSError, EOFError, gzip.BadGzipFile, zlib.error):
             target.unlink(missing_ok=True)
             raise GenotypeUploadRefusal(
                 f"{shown} is not a readable gzip file."
@@ -383,8 +422,7 @@ def _prepare(
     if _ends(primary, _TABLE_SUFFIXES) and _samples_in_table(primary):
         reading = _table_reading(primary, sample)
         if len(reading.samples) > 1:
-            _choose_sample(reading, sample, shown)
-            chosen = sample.strip() if sample and sample.strip() else reading.samples[0]
+            chosen = _choose_sample(reading, sample, shown)
             _write_table(
                 reading,
                 reading.vendor_shape or "table",

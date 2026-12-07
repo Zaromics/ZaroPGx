@@ -2425,6 +2425,14 @@ def _is_plink_primary(path: str, name: str) -> bool:
         return False
 
 
+# How much the preview unpacks from a whole archive it was sent. The page sends at
+# most 16 MiB, and deflate packs a run of zeros about a thousandfold, so the upload's
+# own 16 GB allowance would let one request fill the server's temporary directory.
+# 256 MiB is roomier than any single raw-data download (a 23andMe export unzips to
+# about 25 MB); a larger archive is unpacked, under the full allowance, on upload.
+PREVIEW_UNPACK_BYTES = 256 * 1024 * 1024
+
+
 def _preview_stub(note: str) -> Dict[str, Any]:
     return {
         "status": "success",
@@ -2485,6 +2493,16 @@ async def _preview_workflow(
                 (),
                 sample,
                 filename or None,
+                PREVIEW_UNPACK_BYTES,
+            )
+        except genotype_upload.UnpackLimit:
+            return (
+                _preview_stub(
+                    "<p>This file is unpacked when it is uploaded, and its plan "
+                    "decided then: it unpacks to more than the preview opens.</p>"
+                ),
+                [],
+                [],
             )
         except genotype_upload.GenotypeUploadRefusal as refusal:
             # The panel renders the reason with innerHTML.

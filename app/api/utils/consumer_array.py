@@ -67,6 +67,7 @@ THE TRAPS, each measured with bcftools 1.24 or on a vendor's own format:
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
@@ -467,7 +468,7 @@ def array_genotypes(lines: Iterable[Any], sample: Optional[str] = None) -> Array
                 reading.samples.append(who)
             if chosen is None:
                 chosen = who
-            if who != chosen:
+            if not same_sample(who, chosen):
                 continue
 
         if layout is None:
@@ -542,6 +543,39 @@ class PlinkError(ValueError):
     """A fileset that cannot be read, with a sentence for the person who uploaded it."""
 
 
+def sample_key(name: str) -> str:
+    """A sample name as the upload form can carry it.
+
+    The form turns each run of whitespace into one underscore and accepts only
+    letters, digits, `.`, `_` and `-` (upload_router.sample_identifier_from_form), so
+    "Sample 1" arrives as "Sample_1" and "S#3" cannot be typed at all. A file's
+    sample is matched by this form as well as by its own spelling, and refusals list
+    samples in it, so whatever they list can be entered.
+    """
+    collapsed = re.sub(r"\s+", "_", str(name).strip())
+    return re.sub(r"[^A-Za-z0-9._-]", "_", collapsed)
+
+
+def same_sample(name: str, given: str) -> bool:
+    return name.strip() == given.strip() or sample_key(name) == sample_key(given)
+
+
+def matching_samples(samples: List[str], given: str) -> List[int]:
+    """Indexes of ``samples`` that ``given`` names: exactly if any does, else by
+    sample_key."""
+    exact = [i for i, name in enumerate(samples) if name.strip() == given.strip()]
+    if exact:
+        return exact
+    return [i for i, name in enumerate(samples) if same_sample(name, given)]
+
+
+def listed_samples(samples: List[str], limit: int = 10) -> str:
+    shown = ", ".join(sample_key(name) for name in samples[:limit])
+    if len(samples) > limit:
+        shown += f", and {len(samples) - limit:,} more"
+    return shown
+
+
 def _fam_samples(fam_lines: Iterable[Any]) -> List[str]:
     """The `.fam`'s sample identifiers (IID, column 2), in file order."""
     samples = []
@@ -555,22 +589,30 @@ def _fam_samples(fam_lines: Iterable[Any]) -> List[str]:
 def _pick_sample(samples: List[str], sample: Optional[str]) -> int:
     if not samples:
         raise PlinkError("The PLINK fileset lists no samples.")
+    # One sample is the one analyzed, whatever the form's sample identifier says: that
+    # field also names the report, and need not be the .fam's ID.
+    if len(samples) == 1:
+        return 0
     if sample and sample.strip():
-        try:
-            return samples.index(sample.strip())
-        except ValueError:
+        found = matching_samples(samples, sample)
+        if len(found) == 1:
+            return found[0]
+        if found:
             raise PlinkError(
-                f"The PLINK fileset holds {len(samples):,} sample(s), and none has the "
-                f"identifier given ({sample.strip()!r}). The sample identifier is "
-                "matched against the individual ID, the second column of the .fam."
-            ) from None
-    if len(samples) > 1:
+                f"The PLINK fileset holds {len(found):,} samples with the individual "
+                f"ID {sample_key(sample)} (in different families), so which one to "
+                "analyze cannot be told from it."
+            )
         raise PlinkError(
-            f"The PLINK fileset holds {len(samples):,} samples, and only one is "
-            "analyzed. Enter the individual ID (the .fam's second column) of the one "
-            "to analyze as the sample identifier."
+            f"The PLINK fileset holds {len(samples):,} samples, and none has the "
+            f"identifier given ({sample_key(sample)}). Its individual IDs (the .fam's "
+            f"second column): {listed_samples(samples)}."
         )
-    return 0
+    raise PlinkError(
+        f"The PLINK fileset holds {len(samples):,} samples, and only one is analyzed. "
+        "Enter the individual ID of the one to analyze as the sample identifier: "
+        f"{listed_samples(samples)}."
+    )
 
 
 def _plink_call(reading: "ArrayReading", rsid: str, a: str, b: str) -> None:
@@ -661,8 +703,11 @@ def plink_ped_genotypes(
     numbers (`--recode 12`, `--allele1234`) name no base for certain and are refused.
     """
     variants = [str(raw).split() for raw in map_lines if str(raw).strip()]
-    rows = [str(raw).split() for raw in ped_lines if str(raw).strip()]
-    samples = [row[1] for row in rows if len(row) >= 2]
+    # A line too short to name a sample is no sample's row; dropping it from the rows
+    # too keeps rows[i] the row of samples[i].
+    rows = [str(raw).split() for raw in ped_lines]
+    rows = [row for row in rows if len(row) >= 2]
+    samples = [row[1] for row in rows]
     which = _pick_sample(samples, sample)
     row = rows[which]
     if len(row) != 6 + 2 * len(variants):

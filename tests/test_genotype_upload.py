@@ -392,3 +392,139 @@ def test_the_preview_says_why_it_would_refuse_and_escapes_what_it_quotes(client)
     assert "a&lt;i&gt;.txt" in workflow["refusal_reason"]
     assert "<i>" not in workflow["refusal_reason"]
     assert workflow["refusal_reason"].startswith("two.zip holds 2")
+
+
+# --------------------------------------------------------------------------
+# Found by review, 2026-12-07: which sample, and what is left behind
+# --------------------------------------------------------------------------
+
+R_SPELLED = (
+    "SNP.Name,Sample.ID,Allele1...Plus,Allele2...Plus\n"
+    "rs6025,S1,C,T\n"
+    "rs6025,S2,C,C\n"
+)
+CSV_SAMPLE = "rsid,sample,genotype\nrs6025,A,CT\nrs6025,B,CC\n"
+
+
+@pytest.mark.parametrize("name, table", [("r.csv", R_SPELLED), ("t.csv", CSV_SAMPLE)])
+def test_every_sample_column_the_reader_takes_makes_the_sample_a_choice(
+    upload, name, table
+):
+    """`Sample.ID` and a CSV `sample` column were read as samples but not seen as a
+    multi-sample table, so the first sample was analyzed and nothing said so."""
+    refused, _ = upload((name, table.encode()))
+    assert refused.status_code == 400, refused.text
+    assert "2 samples" in refused.json()["detail"]
+
+    second = "S2" if "S2" in table else "B"
+    accepted, started = upload((name, table.encode()), sample=second)
+    assert accepted.status_code == 200, accepted.text
+    reading = consumer_array.array_genotypes(
+        Path(started["input"]).read_text().splitlines()
+    )
+    assert reading.genotypes == {"rs6025": "CC"}
+
+
+def test_a_sample_named_with_spaces_is_chosen_as_the_form_sends_it(upload):
+    """The form turns "Sample 1" into "Sample_1"; the file says "Sample 1"."""
+    table = ILLUMINA.replace("S1\t", "Sample 1\t").replace("S2\t", "Sample 2\t")
+
+    response, started = upload(("report.txt", table.encode()), sample="Sample 2")
+
+    assert response.status_code == 200, response.text
+    reading = consumer_array.array_genotypes(
+        Path(started["input"]).read_text().splitlines()
+    )
+    assert reading.genotypes == {"rs6025": "CC"}
+
+
+def test_a_refusal_lists_the_samples_in_a_form_that_can_be_typed(upload):
+    table = ILLUMINA.replace("S1\t", "S#1\t").replace("S2\t", "S#2\t")
+
+    response, _ = upload(("report.txt", table.encode()), sample="nobody")
+
+    assert response.status_code == 400
+    assert "S_1, S_2" in response.json()["detail"]
+
+
+def test_a_one_sample_fileset_ignores_a_sample_identifier_it_does_not_hold(upload):
+    """The field also names the report; a one-sample .fam is that sample regardless,
+    as a one-sample table always was."""
+    response, _ = upload(
+        ("cohort.bed", BED_ONE),
+        ("cohort.bim", BIM.encode()),
+        ("cohort.fam", FAM_ONE.encode()),
+        sample="Jane_Doe",
+    )
+
+    assert response.status_code == 200, response.text
+
+
+def test_the_same_individual_id_in_two_families_is_not_guessed_between():
+    samples = ["S1", "S1"]
+    with pytest.raises(consumer_array.PlinkError, match="different families"):
+        consumer_array._pick_sample(samples, "S1")
+
+
+def test_a_short_ped_line_does_not_shift_the_rows_onto_the_wrong_sample():
+    ped = ["junk", "F A 0 0 1 -9 A A C C", "F B 0 0 1 -9 G G T T"]
+    map_ = ["1 rs1 0 1", "1 rs2 0 2"]
+
+    reading = consumer_array.plink_ped_genotypes(ped, map_, sample="B")
+
+    assert reading.genotypes == {"rs1": "GG", "rs2": "TT"}
+
+
+def _bad_crc_zip() -> bytes:
+    data = bytearray(_zip({"genome.txt": TWENTYTHREE_AND_ME * 50}))
+    # The member's CRC-32 as the central directory records it, which is the copy
+    # zipfile checks the unpacked bytes against.
+    central = data.index(b"PK\x01\x02")
+    data[central + 16] ^= 0xFF
+    return bytes(data)
+
+
+def test_a_damaged_zip_member_is_a_refusal_that_leaves_nothing(tmp_path):
+    path = tmp_path / "crc.zip"
+    path.write_bytes(_bad_crc_zip())
+
+    with pytest.raises(genotype_upload.GenotypeUploadRefusal, match="damaged"):
+        genotype_upload.prepare_genotype_upload(path)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["crc.zip"]
+
+
+def test_a_corrupt_gzip_is_a_refusal_that_leaves_nothing(tmp_path):
+    packed = bytearray(gzip.compress(TWENTYTHREE_AND_ME.encode() * 50))
+    packed[len(packed) // 2] ^= 0xFF
+    path = tmp_path / "z.txt.gz"
+    path.write_bytes(bytes(packed))
+
+    with pytest.raises(genotype_upload.GenotypeUploadRefusal):
+        genotype_upload.prepare_genotype_upload(path)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["z.txt.gz"]
+
+
+def test_an_archive_inside_an_archive_shares_its_allowance(monkeypatch, tmp_path):
+    """A .txt.gz inside a .zip used to start a fresh 16 GB allowance."""
+    import os
+
+    body = os.urandom(2000).hex()  # incompressible: the .gz is about as large
+    inner = gzip.compress(body.encode())
+    monkeypatch.setattr(genotype_upload, "MAX_UNPACKED_BYTES", len(body) + 500)
+    path = tmp_path / "nested.zip"
+    path.write_bytes(_zip({"genome.txt.gz": inner}))
+
+    with pytest.raises(genotype_upload.UnpackLimit):
+        genotype_upload.prepare_genotype_upload(path)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["nested.zip"]
+
+
+def test_the_preview_does_not_unpack_past_its_own_allowance(client, monkeypatch):
+    from app.api.routes import upload_router
+
+    monkeypatch.setattr(upload_router, "PREVIEW_UNPACK_BYTES", 100)
+
+    workflow = _preview(client, "raw.zip", _zip({"raw.txt": TWENTYTHREE_AND_ME}))
+
+    assert workflow["refused"] is False
+    assert any("more than the preview opens" in r for r in workflow["recommendations"])
