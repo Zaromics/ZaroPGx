@@ -13,10 +13,14 @@ title: Input formats
 | CRAM | GRCh38, written against one of three references (below) | converted to BAM (samtools) |
 | FASTQ | short reads, up to 20 GB by default | aligned to GRCh38 (bwa-mem) |
 | 23andMe, AncestryDNA | accepted, read onto PharmCAT's positions by rs identifier; most genes will not be callable | matched by rs identifier (no liftover) |
-| BED, FASTA, T2T-CHM13 | refused, with the reason | |
+| MyHeritage, FamilyTreeDNA, Living DNA, other rsID genotype tables, Illumina GenomeStudio reports | as 23andMe | matched by rs identifier (no liftover) |
+| PLINK (`.bed` + `.bim` + `.fam`, or `.ped` + `.map`) | as 23andMe; the files are uploaded together | read into one genotype table, then matched by rs identifier |
+| `.zip`, `.txt.gz`, `.csv.gz` holding one of the above | as what is inside | unpacked |
+| BED of regions, FASTA, T2T-CHM13 | refused, with the reason | |
 
-One data file per analysis; a FASTQ's two mates count as one. A VCF, BCF or gVCF must hold
-one sample. Index files (`.bai`, `.crai`, `.csi`, `.tbi`, `.idx`) may be added. A `.bai` or
+One data file per analysis; a FASTQ's two mates count as one, and so do a PLINK fileset's files.
+A VCF, BCF or gVCF must hold one sample; a PLINK fileset or a genotyping report holding several
+is analyzed for the one named as the sample identifier. Index files (`.bai`, `.crai`, `.csi`, `.tbi`, `.idx`) may be added. A `.bai` or
 `.csi` uploaded with a BAM is read against the data and kept beside it if it
 indexes that file; if it does not, the page says so and the pipeline indexes the
 BAM itself. For every other input the pipeline makes its own index — a CRAM, SAM
@@ -228,6 +232,27 @@ PyPGx makes it worse rather than causing it. ZaroPGx runs PyPGx too and hands it
 PharmCAT's own FAQ reaches the same conclusion: consumer-array data has "limited overlap with most of the gene definitions used by PharmCAT, which will result in very few callable alleles and therefore not very useful reports."
 
 Upload sequencing data for a complete result, in a format from the table at the top: a VCF (GRCh38, or GRCh37 to be lifted over), BCF or gVCF, a BAM, CRAM or SAM, or FASTQ. A chip's report is worth having, but it is not a substitute for one.
+
+### Other genotype exports
+
+MyHeritage, FamilyTreeDNA, Living DNA, Genes for Good, DNA.Land, SelfDecode, WeGene and tellmeGen raw-data downloads are read the same way, by rs identifier. Upload the download as the vendor gave it: a `.zip` is opened and the one genotype file in it analyzed, and FamilyTreeDNA's `.csv.gz` is unpacked. The vendor is read from the file's own first lines, so the plan and the report name it. Several of these vendors write exactly 23andMe's column header, and until 0.4.6 their files were taken for 23andMe's and quoted 23andMe's chip coverage.
+
+A file's own coverage is counted when it is read and stated in the report. The table above is measured for 23andMe and AncestryDNA only; no other vendor's manifest has been counted, so nothing is claimed about them in advance.
+
+**A table you made yourself** is read too, if its header row names an rs identifier column (`rsid`, `snp`, `name`, `marker`, `id`) and either a genotype column (`genotype`, `result`, `call`, `gt`) or two allele columns (`allele1`, `allele2`). Tab, comma and space separated files are all read.
+
+**An Illumina GenomeStudio report** (the `[Header]` ... `[Data]` final report) is read from its `RsID` column where it has one and its `SNP Name` otherwise. A report holding several samples is analyzed for the sample whose `Sample ID` is given as the sample identifier; without one it is refused, saying how many samples it holds.
+
+**A PLINK fileset** is uploaded as its files together: `.bed`, `.bim` and `.fam` (binary), or `.ped` and `.map` (text), chosen at once or zipped together. The sample analyzed is the one whose individual ID (the `.fam`'s second column) is given as the sample identifier; a fileset of one sample needs none. A `.ped` written with numbers for alleles (`--recode 12`) is refused, because which base each number stands for cannot be known.
+
+#### Strand
+
+Every consumer vendor reports the reference's plus strand, and their files are read that way. A PLINK fileset does not record its strand, and an Illumina report in Forward or Top alleles is not on the reference's strand, so for these the strand is established from the data:
+
+- A genotype whose bases match PharmCAT's alleles only once complemented is complemented. At a position whose two alleles are not each other's complement (C/T, A/G and the like), nothing else explains such bases.
+- At an A/T or C/G position both strands read the same, so no data can say which strand it was reported on. These are kept only when the file has shown at least ten other positions and not one of them needed complementing. Otherwise they are left out, because reading one on the wrong strand swaps reference and variant without any sign that it happened.
+
+The report counts both.
 
 ## Reference Genome Support
 - **GRCh38/hg38** — analyzed directly; the build every result is reported on.

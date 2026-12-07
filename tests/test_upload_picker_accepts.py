@@ -32,6 +32,9 @@ EXTENSIONS = {
     # on .txt and .csv only).
     "23andme": (".txt",),
     "ancestry": (".txt",),
+    # Every other genotype export, as each vendor hands it out: a table, a zip of
+    # one, FamilyTreeDNA's gzipped CSV, a PLINK fileset's .bed/.bim/.fam or .ped/.map.
+    "array": (".csv", ".tsv", ".zip", ".csv.gz", ".bed", ".ped"),
 }
 
 
@@ -65,8 +68,21 @@ def test_the_table_above_covers_every_analyzed_type():
     assert set(NEXTFLOW_INPUT_TYPES) <= set(EXTENSIONS)
 
 
-def test_the_consumer_exports_are_offered_under_both_names_they_arrive_as():
+def test_the_consumer_exports_are_offered_under_the_names_they_arrive_as():
     accepted = _accepted()
-    assert _offered("genome_Jane_Doe_v5_Full_20240101.txt", accepted)
-    assert _offered("AncestryDNA.txt", accepted)
-    assert _offered("export.csv", accepted)
+    for name in (
+        "genome_Jane_Doe_v5_Full_20240101.txt",
+        "genome_Jane_Doe_v5_Full_20240101.zip",
+        "AncestryDNA.txt",
+        "MyHeritage_raw_dna_data.csv",
+        "37_Jane_Doe_Chr1_22_X.csv.gz",
+    ):
+        assert _offered(name, accepted), name
+
+
+def test_every_file_of_a_plink_fileset_can_be_chosen_together():
+    """The .bim and .fam (or .map) are read with the .bed (or .ped); a picker that
+    hides them makes the fileset impossible to upload whole."""
+    accepted = _accepted()
+    for suffix in (".bed", ".bim", ".fam", ".ped", ".map"):
+        assert _offered(f"cohort{suffix}", accepted), suffix

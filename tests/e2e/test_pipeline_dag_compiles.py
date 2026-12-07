@@ -55,6 +55,7 @@ SKIPS = {
     "fastq": {"hla": False, "pypgx": False, "gatk": False, "mtdna": False},
     "23andme": {"hla": True, "pypgx": True, "gatk": False, "mtdna": True},
     "ancestry": {"hla": True, "pypgx": True, "gatk": False, "mtdna": True},
+    "array": {"hla": True, "pypgx": True, "gatk": False, "mtdna": True},
 }
 
 
@@ -180,7 +181,7 @@ def test_the_types_it_accepts_are_the_types_the_upload_sends(nextflow_image, tmp
     assert set(SKIPS) == set(NEXTFLOW_INPUT_TYPES), "this file's table is out of date"
 
 
-@pytest.mark.parametrize("input_type", ["23andme", "ancestry"])
+@pytest.mark.parametrize("input_type", ["23andme", "ancestry", "array"])
 def test_an_array_may_not_be_handed_to_pypgx(input_type, nextflow_image, tmp_path):
     """PyPGx reads a position an array does not carry as homozygous reference,
     and its outside calls override PharmCAT's no-calls -- a confidently wrong
