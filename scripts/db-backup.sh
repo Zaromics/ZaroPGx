@@ -8,7 +8,6 @@ set -e
 # Configuration
 VOLUME_NAME="zaropgx_pgdata"
 BACKUP_DIR="./db/data"
-CONTAINER_NAME="pgx_db"
 
 echo "🔄 Backing up PostgreSQL data from Docker volume to local directory..."
 
