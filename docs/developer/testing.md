@@ -90,4 +90,6 @@ holds `reference.fna.bgz` and its `.fai` and `.gzi`.
 - **Tests**: the unit suite, with Node 22, Pango and the Liberation fonts installed.
 - **E2E (compose)**: the VCF lane, through the API and through the web page in Chromium.
   It keeps PharmCAT's reference in the Actions cache and downloads it from Zenodo only
-  when the cache is empty.
+  when the cache is empty. The genome downloader does not run there; CI stages the one
+  file those lanes read from `./reference`, PharmCAT's position list, from its pinned
+  release asset.

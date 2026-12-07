@@ -198,6 +198,19 @@ jobs:
           path: .cache/pharmcat-reference
           key: pharmcat-reference-zenodo-7288118
 
+      # The genome downloader does not run in this stack (compose.e2e.yml), and the
+      # array lane reads PharmCAT's position list from ./reference, so it is staged
+      # here: 64 kB, from the release asset and checked against the SHA-256 the
+      # downloader pins it by. The downloader checks it again at startup.
+      - name: Stage PharmCAT's position list
+        run: |
+          mkdir -p reference/pharmcat
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 \
+            -o reference/pharmcat/pharmcat_positions.vcf \
+            https://github.com/PharmGKB/PharmCAT/releases/download/v3.4.0/pharmcat_positions_3.4.0.vcf
+          echo "63f49b9004b6a5ca921deebe8ec59f8e45f6990543e07b7890c0d6201f5e69fc  reference/pharmcat/pharmcat_positions.vcf" \
+            | sha256sum -c -
+
       - name: Bring up e2e stack
         env:
           E2E_PHARMCAT_REFERENCE: ./.cache/pharmcat-reference
