@@ -34,7 +34,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 # Import shared workflow client for integration
-import sys
 sys.path.append('/job-client')
 from job_client import JobClient, create_job_client  # pyright: ignore[reportMissingImports]
 try:
@@ -2755,18 +2754,6 @@ def build_liftover_argv(input_path, lifted_path, chain_path, reject_path, refere
     ]
 
 
-def count_vcf_records(path):
-    """Count data lines in a (possibly bgzipped) VCF. 0 for a missing file."""
-    if not os.path.exists(path):
-        return 0
-    count = 0
-    with _open_vcf_text(path) as handle:
-        for line in handle:
-            if line.strip() and not line.startswith('#'):
-                count += 1
-    return count
-
-
 def summarise_reject_reasons(path, top_n=5):
     """Tally the FILTER column of LiftoverVcf's reject VCF, most common first.
 
@@ -4295,7 +4282,7 @@ def _looks_gzipped(path):
 def vcf_has_records(path):
     """True as soon as one data line is found; stops reading there.
 
-    Deliberately not count_vcf_records() above. That one reads the file to the
+    Deliberately not count_vcf_records() below. That one reads the file to the
     end because the liftover needs an exact number for its reject-rate
     arithmetic; here the only question is "is this empty", and a whole-genome
     VCF is millions of lines of which none after the first changes the answer.
@@ -5017,7 +5004,7 @@ def count_vcf_records(path):
         with open(path, 'rb') as probe:
             opener = gzip.open if probe.read(2) == b'\x1f\x8b' else open
         with opener(path, 'rt', errors='replace') as handle:
-            return sum(1 for line in handle if line and not line.startswith('#'))
+            return sum(1 for line in handle if line.strip() and not line.startswith('#'))
     except OSError as exc:
         logger.warning(f"Could not count records in {path}: {exc}")
         return 0
