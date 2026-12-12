@@ -939,7 +939,11 @@ class GenomicHeaderInspector:
     def _inspect_sam_bam_cram(self, filepath: str) -> Dict:
         """Inspect SAM/BAM/CRAM headers using pysam."""
         try:
-            with pysam.AlignmentFile(filepath, "r") as samfile:
+            # ignore_truncation: the header preview sends only a file's start, and
+            # every BAM start lacks the BGZF EOF marker a whole BAM ends with. Without
+            # it pysam refused them all, and the page asked for ever longer starts, up
+            # to the whole file. A start that ends inside the header still fails here.
+            with pysam.AlignmentFile(filepath, "r", ignore_truncation=True) as samfile:
                 header = samfile.header.to_dict()
 
                 result = {

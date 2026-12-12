@@ -23,7 +23,11 @@ def test_main_registers_its_hooks_in_order_and_uses_no_on_event():
         and isinstance(node.func.value, ast.Name)
         and node.func.value.id == "STARTUP_HOOKS"
     ]
-    assert appended == ["ensure_docs_built_on_start", "startup_event"]
+    assert appended == [
+        "ensure_docs_built_on_start",
+        "startup_event",
+        "resume_unfinished_jobs_on_start",
+    ]
     assert "on_event(" not in MAIN.read_text(encoding="utf-8")
 
 
