@@ -16,6 +16,7 @@ tqdm, which the dev venv does not ship, so the fixture stubs it.
 import hashlib
 import importlib.util
 import json
+import re
 import sys
 import types
 from pathlib import Path
@@ -272,6 +273,32 @@ def test_ci_checks_the_zenodo_tarball_too():
     assert ci.index("sha256sum -c -") < ci.index(
         'tar -xf "$RUNNER_TEMP/GRCh38_reference_fasta.tar"'
     )
+
+
+def test_ci_stages_the_position_list_the_downloader_pins():
+    """CI's E2E stack runs no download (compose.e2e.yml), so ci.yml fetches PharmCAT's
+    position list itself. Same file, same pin, same PharmCAT release as compose's: a
+    PharmCAT bump that left ci.yml behind would stage last release's positions, the
+    startup check would remove them, and the array lane would skip."""
+    root = SOURCE.parent.parent.parent
+    ci = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    version = re.search(
+        r"PHARMCAT_VERSION:-([0-9.]+)", (root / "compose.yml").read_text()
+    ).group(1)
+    url = (
+        f"https://github.com/PharmGKB/PharmCAT/releases/download/v{version}/"
+        f"pharmcat_positions_{version}.vcf"
+    )
+    assert url in ci
+    assert (
+        f'echo "{PINNED["pharmcat_positions"]}  '
+        'reference/pharmcat/pharmcat_positions.vcf"' in ci
+    )
+    # Read as text: compose's own `!reset` tag is not YAML a plain loader knows.
+    overlay = (root / "compose.e2e.yml").read_text(encoding="utf-8")
+    downloader = overlay[overlay.index("  genome-downloader:") :]
+    downloader = downloader[: downloader.index("\n  pharmcat:")]
+    assert "- DOWNLOAD_ON_STARTUP=false" in downloader
 
 
 def test_every_genome_has_a_status_entry_the_startup_check_can_index(downloader):
