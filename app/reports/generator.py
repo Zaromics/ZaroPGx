@@ -852,7 +852,7 @@ _REFERENCE_DIPLOTYPES = frozenset(
 # Spellings that mean "no phenotype reported", not a phenotype named "Unknown".
 _ABSENT_PHENOTYPES = frozenset({"n/a", "na", "unknown", "none", "-", "."})
 _VARIANT_ONLY_FILE_TYPES = frozenset(
-    {"vcf", "vcf.gz", "vcf.bgz", "bcf", "23andme", "ancestry"}
+    {"vcf", "vcf.gz", "vcf.bgz", "bcf", "23andme", "ancestry", "array"}
 )
 # The inputs main.nf genotypes at every PharmCAT position (pharmcat_assume_ref).
 _EXPLICIT_CALL_FILE_TYPES = EXPLICIT_CALL_INPUT_TYPES | {"fq"}

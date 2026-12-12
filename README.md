@@ -83,9 +83,9 @@ curl -fsSL https://raw.githubusercontent.com/Zaromics/ZaroPGx/main/bootstrap.sh 
 - [X] Priority 1 (*Supported*): **VCF, GRCh37**/hg19, NGS-derived. *Lifted over to GRCh38.*
 - [...] Priority 2 (*Testing*): **BAM, CRAM, SAM, BCF, gVCF**, NGS-derived, GRCh38.
 - [...] Priority 2 (*Testing*): **FASTQ**, short reads *Aligned to GRCh38.*
-- [...] Priority 2 (*Testing*): **23andMe, AncestryDNA**, consumer genotyping arrays. *Read by rs identifier.*
+- [...] Priority 2 (*Testing*): **23andMe, AncestryDNA, MyHeritage, FamilyTreeDNA, Living DNA, PLINK**, genotyping arrays. *Read by rs identifier.*
 - [...] Priority 3 (*Research*): Other sequencing and genotyping formats.
-- [...] Priority 4 (*Research*): BED, TXT formats. *Detected and refused for now.*
+- [...] Priority 4 (*Research*): Other BED and TXT formats. *Detected and refused for now.*
 - [...] Priority 5 (*Early research*): T2T-CHM13, and emerging formats. *Detected and refused for now.*
 
 *Features*

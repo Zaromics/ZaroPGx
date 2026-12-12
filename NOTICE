@@ -119,7 +119,7 @@ mtdna:         built on quay.io/genepi/mtdna-server-2:v2.1.16 (MIT), which carri
                mutserve, haplocheck, GATK 4.5.0.0, bcftools and samtools 1.19,
                R and its packages; Haplogrep 3.3.2 (MIT) and the PhyloTree 17
                Forensic Update tree, phylotree-fu-rcrs 1.3 (MIT).
-nextflow:      Nextflow 25.10.8 (Apache-2.0), https://github.com/nextflow-io/nextflow;
+nextflow:      Nextflow 25.10.9 (Apache-2.0), https://github.com/nextflow-io/nextflow;
                Eclipse Temurin 21.
 app:           the Python packages in uv.lock, each under its own licence, among
                them WeasyPrint 70.0 (BSD-3-Clause), Jinja2 (BSD-3-Clause), pysam
@@ -136,7 +136,7 @@ genome-downloader:
                among them), installed by uv (MIT OR Apache-2.0), which the
                image keeps.
 Unmodified upstream images: PostgreSQL 18.7 (PostgreSQL License), HAPI FHIR JPA
-Server 8.12.0 (Apache-2.0), Kroki 0.32.1 with Mermaid 11.16.0 (MIT).
+Server 8.12.0 (Apache-2.0), Kroki 0.38.0 with Mermaid 12.3.0 (MIT).
 
 uv and uvx 0.13.12 (MIT OR Apache-2.0), https://github.com/astral-sh/uv, copied
 unmodified from Astral's image ghcr.io/astral-sh/uv, are in the app, gatk-api,

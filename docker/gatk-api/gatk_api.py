@@ -4585,16 +4585,22 @@ def convert_array_to_vcf(job_label, input_path, work_dir, output_vcf, positions_
         raise HTTPException(
             status_code=422,
             detail=(
-                "No genotype rows could be read from this file. A 23andMe export has "
-                "four tab-separated columns (rsid, chromosome, position, genotype) and "
-                "an AncestryDNA export has five, the last two being the two alleles. "
-                f"{reading.total:,} row(s) were examined."
+                "No genotype rows could be read from this file. A genotype export is "
+                "read from its header row (an rs identifier column and either a "
+                "genotype column or two allele columns), or, with none, from four "
+                "columns (rsid, chromosome, position, genotype) or five, the last two "
+                f"being the two alleles. {reading.total:,} row(s) were examined."
             ),
         )
 
     with open(positions_path) as handle:
         by_rsid = consumer_array.positions_by_rsid(handle)
-    mapped = consumer_array.map_to_positions(reading.genotypes, by_rsid)
+    # The strand the file is known to report: every consumer vendor writes the plus
+    # strand; a PLINK fileset or an Illumina Forward/Top report has its strand
+    # established from the data (consumer_array.map_to_positions).
+    mapped = consumer_array.map_to_positions(
+        reading.genotypes, by_rsid, strand=reading.strand
+    )
     if not mapped.records:
         raise HTTPException(
             status_code=422,
@@ -4657,7 +4663,9 @@ def convert_array_to_vcf(job_label, input_path, work_dir, output_vcf, positions_
         f"Job {job_label}: {reading.vendor_shape} export -> {len(mapped.records)} of "
         f"PharmCAT's {len(by_rsid)} rs-identified positions "
         f"({len(reading.genotypes)} usable genotypes, {reading.no_calls} no-calls, "
-        f"{reading.indels} indel-coded, {len(mapped.unmappable)} unmappable)"
+        f"{reading.indels} indel-coded, {len(mapped.unmappable)} unmappable, "
+        f"{mapped.strand_flipped} complemented, "
+        f"{len(mapped.strand_ambiguous)} strand-ambiguous)"
     )
     return {
         'vcf_path': output_vcf,
@@ -4672,6 +4680,9 @@ def convert_array_to_vcf(job_label, input_path, work_dir, output_vcf, positions_
         'n_off_panel': mapped.off_panel,
         'n_unmappable': len(mapped.unmappable),
         'unmappable_rsids': mapped.unmappable[:20],
+        'strand': reading.strand,
+        'n_strand_flipped': mapped.strand_flipped,
+        'n_strand_ambiguous': len(mapped.strand_ambiguous),
         'n_pharmcat_positions_rsid': len(by_rsid),
         'n_positions_carried': len(mapped.records),
         'genes_touched': dict(sorted(mapped.genes.items())),
@@ -4687,7 +4698,7 @@ async def array_to_vcf(
     job_id: Optional[str] = Form(None),
     step_name: Optional[str] = Form("array_to_vcf"),
 ):
-    """Convert a 23andMe or AncestryDNA export into a GRCh38 VCF on PharmCAT's positions.
+    """Convert a genotype export into a GRCh38 VCF on PharmCAT's positions.
 
     `reference_genome` is accepted because callers post the same form to every conversion
     route, and is not read: the output build is GRCh38 by construction, since the
@@ -4738,7 +4749,7 @@ async def array_to_vcf(
             await job_client.log_progress("Array conversion completed", result)
             # output_data, not just the message and the log event: only output_data
             # lands on the JobStep row, and app/utils/array_provenance.py reads these
-            # seven names off it to tell the reader what THEIR file carried -- as
+            # ten names off it to tell the reader what THEIR file carried -- as
             # against the vendor-manifest figure the upload page quotes, which is an
             # upper bound over every revision of the chip. Without them the paragraph
             # cannot render at all, and the only coverage number in the report is the
@@ -4756,6 +4767,9 @@ async def array_to_vcf(
                         "n_indel_coded",
                         "n_unmappable",
                         "unmappable_rsids",
+                        "strand",
+                        "n_strand_flipped",
+                        "n_strand_ambiguous",
                     )
                 },
             )

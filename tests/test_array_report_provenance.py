@@ -218,3 +218,72 @@ def test_an_ordinary_run_says_nothing_about_an_array(template_name):
 
     assert "Genotyping array:" not in text
     assert "rs identifier" not in text
+
+
+# --------------------------------------------------------------------------
+# Strand, and the other exports
+# --------------------------------------------------------------------------
+
+# What /array-to-vcf returned, in the gatk-api 0.4.5 image with this module mounted, for
+# a 45-row table of PharmCAT positions written on the opposite strand (2026-12-07).
+FLIPPED = dict(
+    MEASURED,
+    vendor_shape="table",
+    strand="unknown",
+    n_positions_carried=42,
+    n_strand_flipped=42,
+    n_strand_ambiguous=3,
+)
+
+
+def test_complemented_and_strand_ambiguous_positions_are_each_said():
+    text = _text(array_provenance_paragraph(FLIPPED))
+
+    assert (
+        "42 genotype(s) matched PharmCAT's alleles only on the opposite strand" in text
+    )
+    assert "3 position(s) whose two alleles are each other's complement" in text
+    assert "This genotype table was read" in text
+
+
+@pytest.mark.parametrize(
+    "shape, named",
+    [
+        ("myheritage", "This MyHeritage export"),
+        ("livingdna", "This Living DNA export"),
+        ("plink", "This PLINK fileset"),
+    ],
+)
+def test_each_source_is_named_the_way_its_owner_knows_it(shape, named):
+    text = _text(array_provenance_paragraph(dict(MEASURED, vendor_shape=shape)))
+
+    assert named in text
+
+
+def test_a_plus_strand_file_says_nothing_about_strand():
+    text = _text(array_provenance_paragraph(MEASURED))
+
+    assert "opposite strand" not in text
+    assert "complement" not in text
+
+
+def test_the_report_reads_only_what_the_conversion_writes_to_the_step():
+    """The paragraph is built from the array_to_vcf step's output_data, and only the
+    names gatk-api lists there reach the step row. A name read here and not written
+    there renders as 'unknown' on every job, silently."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    api = (root / "docker" / "gatk-api" / "gatk_api.py").read_text(encoding="utf-8")
+    block = re.search(
+        r"output_data=\{\s*key: result\.get\(key\)\s*for key in \(([^)]*)\)", api
+    )
+    assert block, "gatk-api no longer lists the step's output_data names"
+    written = set(re.findall(r'"([a-z_]+)"', block.group(1)))
+    module = (root / "app" / "utils" / "array_provenance.py").read_text(
+        encoding="utf-8"
+    )
+    read = set(re.findall(r'output_data\.get\("([a-z_]+)"\)', module))
+
+    assert read, "array_provenance no longer reads the step row"
+    assert read <= written, sorted(read - written)

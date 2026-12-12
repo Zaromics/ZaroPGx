@@ -31,10 +31,11 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Optional
 
+from app.api.utils.consumer_array import VENDOR_NAMES
+
 #: Vendor spellings for the shape the conversion reported, so the paragraph names the
-#: file the way the reader does. The conversion decides the shape from the row's own
-#: field count rather than from a label, so this maps what it observed.
-_VENDOR = {"23andme": "23andMe", "ancestrydna": "AncestryDNA"}
+#: file the way the reader does: the same table the plan and the FHIR bundle use.
+_VENDOR = VENDOR_NAMES
 
 
 def _as_count(value: Any) -> Optional[int]:
@@ -62,9 +63,14 @@ def array_provenance_paragraph(
 
     carried = _as_count(output_data.get("n_positions_carried"))
     available = _as_count(output_data.get("n_pharmcat_positions_rsid"))
-    vendor = _VENDOR.get(
-        str(output_data.get("vendor_shape") or "").strip().lower(), "genotyping array"
-    )
+    key = str(output_data.get("vendor_shape") or "").strip().lower()
+    vendor = _VENDOR.get(key, "genotyping array")
+    if key == "table":
+        source = "genotype table"
+    elif key == "plink":
+        source = "PLINK fileset"
+    else:
+        source = f"{vendor} export"
 
     if carried is None or not available:
         # The conversion ran but did not report usable counts. The method still has to
@@ -100,16 +106,31 @@ def array_provenance_paragraph(
             f"PharmCAT's record{listed}, which indicates a strand or annotation "
             "mismatch rather than a genotype"
         )
+    ambiguous = _as_count(output_data.get("n_strand_ambiguous"))
+    if ambiguous:
+        dropped.append(
+            f"{ambiguous:,} position(s) whose two alleles are each other's complement "
+            "(A/T or C/G), which read the same on both strands; the file did not show "
+            "which strand it reports, and reading one on the wrong strand would swap "
+            "reference and variant"
+        )
     losses = f"Not carried: {'; '.join(dropped)}. " if dropped else ""
+    flipped = _as_count(output_data.get("n_strand_flipped"))
+    complemented = (
+        f"{flipped:,} genotype(s) matched PharmCAT's alleles only on the opposite "
+        "strand, and were read there. "
+        if flipped
+        else ""
+    )
 
     return (
-        f"<p><strong>Genotyping array:</strong> This {vendor} export was read onto "
+        f"<p><strong>Genotyping array:</strong> This {source} was read onto "
         "PharmCAT's own GRCh38 positions by rs identifier before analysis. "
-        f"{coverage}{losses}"
+        f"{coverage}{complemented}{losses}"
         "The match is on the rs identifier rather than on the coordinates in your file, "
-        "so no liftover is involved: a chip's coordinates are build 37, and converting "
-        "them instead would drop any position where the two builds disagree about which "
-        "allele is the reference — rs6025, Factor V Leiden, among them. "
+        "so no liftover is involved: a chip's coordinates are usually build 37, and "
+        "converting them instead would drop any position where the two builds disagree "
+        "about which allele is the reference — rs6025, Factor V Leiden, among them. "
         "PyPGx was not run: it calls copy number from read depth, and an array has no "
         "reads. A gene is reported only where this file could assess the alleles a "
         "clinical test for it must assess.</p>"
