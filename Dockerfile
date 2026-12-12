@@ -51,7 +51,7 @@ RUN apt-get update && \
 
 # Install uv package manager
 # uv from Astral's image, pinned by version and digest (tests/test_dockerfile_uv_pin.py).
-COPY --from=ghcr.io/astral-sh/uv:0.12.23@sha256:61d393e44e249f2e4b526b6c7ddcecce245946826e608e11c93ad4f5bba55b21 /uv /uvx /usr/local/bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb /uv /uvx /usr/local/bin/
 
 # Install htslib + bcftools from pinned release tarballs
 # (reproducible and faster than building git HEAD; matches the pharmcat container)

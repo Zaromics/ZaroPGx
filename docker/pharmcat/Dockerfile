@@ -145,7 +145,7 @@ RUN if [ -d "/pharmcat/pipeline/pcat" ]; then \
 
 # Install uv for modern Python package management
 # uv from Astral's image, pinned by version and digest (tests/test_dockerfile_uv_pin.py).
-COPY --from=ghcr.io/astral-sh/uv:0.12.23@sha256:61d393e44e249f2e4b526b6c7ddcecce245946826e608e11c93ad4f5bba55b21 /uv /uvx /usr/local/bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb /uv /uvx /usr/local/bin/
 
 # Install PharmCAT Python dependencies (inside the container, NOT the wrapper)
 RUN uv pip install --system -r /pharmcat/pipeline/requirements.txt
