@@ -26,6 +26,11 @@ class FileType(str, Enum):
     BED = "bed"
     TWENTYTHREE_AND_ME = "23andme"
     ANCESTRY_DNA = "ancestry"
+    # Every other genotype export read by rs identifier: MyHeritage, FamilyTreeDNA,
+    # Living DNA and the vendors that copied 23andMe's layout, Illumina GenomeStudio
+    # reports, PLINK filesets, and a plain rsID/genotype table. Which one it was
+    # travels as FileAnalysis.array_vendor and the conversion's vendor_shape.
+    GENOTYPE_ARRAY = "array"
     UNKNOWN = "unknown"
 
 

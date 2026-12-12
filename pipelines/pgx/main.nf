@@ -1035,7 +1035,7 @@ workflow {
     // turns into --skip_pypgx), so this fires only for a pipeline run made by hand.
     // Without it that run dies at `pypgx_result.outside.ifEmpty(...)` with "Missing
     // process or function", which says nothing about what is actually wrong.
-    if (!params.skip_pypgx && ['23andme', 'ancestry'].contains(params.input_type)) {
+    if (!params.skip_pypgx && ['23andme', 'ancestry', 'array'].contains(params.input_type)) {
         error(
             "--input_type ${params.input_type} requires --skip_pypgx: PyPGx reads a " +
             "position a genotyping array does not carry as homozygous reference, and " +
@@ -1044,7 +1044,7 @@ workflow {
         )
     }
 
-    if (params.skip_gatk && ['fastq', 'cram', 'sam', 'bcf', 'gvcf', '23andme', 'ancestry'].contains(params.input_type)) {
+    if (params.skip_gatk && ['fastq', 'cram', 'sam', 'bcf', 'gvcf', '23andme', 'ancestry', 'array'].contains(params.input_type)) {
         error(
             "--skip_gatk is not compatible with --input_type ${params.input_type}: " +
             "converting ${params.input_type} into something the rest of the pipeline " +
@@ -1182,12 +1182,12 @@ workflow {
     // their records on PharmCAT's own GRCh38 positions, read by rs identifier rather
     // than by the chip's coordinates, so there is nothing to lift afterwards and
     // already_grch38 below keeps them out of the liftover arm.
-    else if (params.input_type in ['vcf', 'bcf', 'gvcf', '23andme', 'ancestry']) {
+    else if (params.input_type in ['vcf', 'bcf', 'gvcf', '23andme', 'ancestry', 'array']) {
         // Assigned without `def` on purpose: the mtDNA wiring below reads it, and a
         // `def` here would scope it to this branch. Same pattern as vcf_ch/bam_ch.
         // .first() makes it reusable by that second consumer -- see input_ch's
         // comment above for why a plain queue channel cannot feed two.
-        if (params.input_type in ['23andme', 'ancestry']) {
+        if (params.input_type in ['23andme', 'ancestry', 'array']) {
             // Read onto PharmCAT's own GRCh38 positions by rs identifier. Joins this
             // branch because what comes out IS a VCF, and a second copy of the
             // downstream wiring would be a second copy to drift -- the same reasoning
@@ -1209,7 +1209,7 @@ workflow {
         // moving every position by the difference between the builds. The conversion
         // took its coordinates from PharmCAT's GRCh38 list, not from the chip, so there
         // is nothing here to lift.
-        def already_grch38 = params.input_type in ['23andme', 'ancestry']
+        def already_grch38 = params.input_type in ['23andme', 'ancestry', 'array']
         if (!already_grch38 && ['grch37', 'hg19', 'b37'].contains(source_build_norm)) {
             vcf_ch = LiftoverVCF(
                 converted_vcf_ch,
@@ -1225,7 +1225,7 @@ workflow {
         hla_ch = empty_file_ch
     }
     else {
-        error "Unsupported input type: ${params.input_type}. Supported: vcf, bcf, gvcf, bam, cram, sam, fastq, 23andme, ancestry"
+        error "Unsupported input type: ${params.input_type}. Supported: vcf, bcf, gvcf, bam, cram, sam, fastq, 23andme, ancestry, array"
     }
 
     // mtDNA calling. Which channel feeds it depends on input type:

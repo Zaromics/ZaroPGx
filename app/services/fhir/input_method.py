@@ -35,17 +35,16 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Mapping, Optional
 
+from app.api.utils.consumer_array import VENDOR_NAMES
 from app.services.fhir import terminology
 
 #: The input types the method coding can be settled from.
 _SEQUENCING = {"bam", "cram", "sam", "fastq", "gvcf"}
-_ARRAY = {"23andme", "ancestry"}
+_ARRAY = {"23andme", "ancestry", "array"}
 
-_VENDOR = {
-    "23andme": "23andMe",
-    "ancestrydna": "AncestryDNA",
-    "ancestry": "AncestryDNA",
-}
+#: The vendor names the plan and the report use (consumer_array.VENDOR_NAMES), plus
+#: the file type "ancestry", which a bundle saved without the step's vendor_shape has.
+_VENDOR = {**VENDOR_NAMES, "ancestry": "AncestryDNA"}
 
 
 def _count(value: Any) -> Optional[int]:
@@ -59,14 +58,25 @@ def _count(value: Any) -> Optional[int]:
     return number if number >= 0 else None
 
 
+#: Genotype exports that may come from sequencing or imputation as easily as from a
+#: chip, so they are given no method code -- the VCF rule, for the same reason.
+_NOT_ONLY_CHIPS = {"plink", "table"}
+
+
+def _array_vendor(file_type: str, step: Mapping[str, Any]) -> str:
+    return str(step.get("vendor_shape") or file_type).strip().lower()
+
+
 def _array_clauses(file_type: str, step: Mapping[str, Any]) -> List[str]:
-    vendor = _VENDOR.get(
-        str(step.get("vendor_shape") or file_type).strip().lower(), "consumer"
-    )
-    clauses = [
-        f"{vendor} genotyping array export, read onto PharmCAT's GRCh38 positions "
-        "by rs identifier"
-    ]
+    key = _array_vendor(file_type, step)
+    vendor = _VENDOR.get(key, "consumer")
+    if key == "table":
+        source = "Genotype table"
+    elif key == "plink":
+        source = "PLINK genotype fileset"
+    else:
+        source = f"{vendor} genotyping array export"
+    clauses = [f"{source}, read onto PharmCAT's GRCh38 positions by rs identifier"]
     carried = _count(step.get("n_positions_carried"))
     available = _count(step.get("n_pharmcat_positions_rsid"))
     if carried is not None and available:
@@ -164,7 +174,12 @@ def method_concept(data: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
         return value if isinstance(value, Mapping) else {}
 
     if file_type in _ARRAY:
-        clauses, code = _array_clauses(file_type, step("array")), "microarray"
+        clauses = _array_clauses(file_type, step("array"))
+        code = (
+            None
+            if _array_vendor(file_type, step("array")) in _NOT_ONLY_CHIPS
+            else "microarray"
+        )
     elif file_type == "gvcf":
         clauses, code = _gvcf_clauses(step("gvcf")), "ngs-mps"
     elif file_type in _SEQUENCING:
