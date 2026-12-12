@@ -194,7 +194,7 @@ services:
   # own migrator (hapi-fhir-cli migrate-database) never runs here; docs/to-do.md has
   # what moving to it would take.
   fhir-server:
-    image: hapiproject/hapi:${HAPI_FHIR_TAG:-v8.12.0-2}
+    image: hapiproject/hapi:${HAPI_FHIR_TAG:-v9.0.0-1}
     container_name: pgx_fhir_server
     restart: unless-stopped
     ports:
