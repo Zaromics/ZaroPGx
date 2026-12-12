@@ -1,4 +1,4 @@
-# htslib/bcftools/samtools 1.24 built from the upstream tarballs rather than taken from
+# htslib/bcftools/samtools 1.25 built from the upstream tarballs rather than taken from
 # Debian: trixie ships 1.21, listed vulnerable to the CRAM-decoder and GZI CVEs fixed
 # upstream in 1.21.1. The same version the pharmcat and app images build. See
 # docker/common/build-htslib-suite.sh.

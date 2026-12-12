@@ -93,7 +93,7 @@ The images install these, unmodified, from their publishers; each keeps its
 licence, and each one's source is at the address given.
 
 pharmcat:      PharmCAT 3.4.0 (MPL-2.0), https://github.com/PharmGKB/PharmCAT;
-               bcftools, HTSlib and samtools 1.24 (MIT; HTSlib's CRAM code
+               bcftools, HTSlib and samtools 1.25 (MIT; HTSlib's CRAM code
                BSD-3-Clause), https://www.htslib.org;
                Eclipse Temurin 17 (GPL-2.0-only WITH Classpath-exception-2.0).
 pypgx:         PyPGx 0.27.0 and fuc 0.38.0 (MIT), https://github.com/sbslee;
@@ -103,18 +103,18 @@ pypgx:         PyPGx 0.27.0 and fuc 0.38.0 (MIT), https://github.com/sbslee;
                Beagle 5.4, inside PyPGx (GPL-3.0-or-later),
                https://faculty.washington.edu/browning/beagle/beagle.html;
                pysam (MIT), scikit-learn (BSD-3-Clause), NumPy, SciPy and
-               pandas (BSD-3-Clause); bcftools and HTSlib 1.24;
+               pandas (BSD-3-Clause); bcftools and HTSlib 1.25;
                OpenJDK 21 (GPL-2.0-only WITH Classpath-exception-2.0).
 gatk-api:      GATK 4.7.0.0 (Apache-2.0), https://github.com/broadinstitute/gatk,
                with Picard (MIT), HTSJDK (MIT) and BWA-MEM via gatk-bwamem-jni
                (Apache-2.0 build of BWA; BSD-3-Clause bindings);
-               samtools, bcftools and HTSlib 1.24; OpenJDK 21; PyPGx 0.27.0's
+               samtools, bcftools and HTSlib 1.25; OpenJDK 21; PyPGx 0.27.0's
                gene table (lexicon/gene-table.csv, MIT, section 1).
 zarohla:       OptiType 1.5.0 (BSD-3-Clause), https://github.com/FRED-2/OptiType,
                with its HLA reference built from IPD-IMGT/HLA 3.13.0 (CC BY-ND,
                below); YARA and SeqAn 2.4.0 (BSD-3-Clause, Debian seqan-apps);
                GLPK 5.0 (GPL-3.0-or-later, Debian glpk-utils); Pyomo (BSD-3-Clause);
-               samtools and HTSlib 1.24.
+               samtools and HTSlib 1.25.
 mtdna:         built on quay.io/genepi/mtdna-server-2:v2.1.16 (MIT), which carries
                mutserve, haplocheck, GATK 4.5.0.0, bcftools and samtools 1.19,
                R and its packages; Haplogrep 3.3.2 (MIT) and the PhyloTree 17
@@ -125,7 +125,7 @@ app:           the Python packages in uv.lock, each under its own licence, among
                them WeasyPrint 70.0 (BSD-3-Clause), Jinja2 (BSD-3-Clause), pysam
                (MIT), FastAPI (MIT), SQLAlchemy (MIT), psycopg (LGPL-3.0-only) and
                ReportLab (BSD-3-Clause) (all of them: docs/user/credits.md, "The
-               platform"); bcftools and HTSlib 1.24; fonts from Debian: Liberation
+               platform"); bcftools and HTSlib 1.25; fonts from Debian: Liberation
                (GPL-2.0 with font exception), DejaVu (Bitstream Vera), Noto
                (OFL-1.1).
 genome-downloader:
