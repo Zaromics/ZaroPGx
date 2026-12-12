@@ -228,14 +228,15 @@ def test_the_positions_are_the_defining_variants_ref_spans(pypgx, positions38):
     assert ("10", 135339604, 135339605) in grch37["CYP2E1"]
 
 
-def test_the_lexicon_copies_are_pypgx_0_27_0s_tables():
+def test_the_lexicon_copies_are_pypgx_0_28_0s_tables():
     """gatk-api has no PyPGx and reads lexicon/gene-table.csv instead (Dockerfile.gatk-api
     copies it in); the tests read lexicon/allele-table.csv. Measured 2026-10-20: both
     identical to the tables inside the pypgx image's PyPGx 0.27.0 but for MT-RNR1 (the
-    allele table after refreshing three rows). A PyPGx bump must refresh the copies and
-    these digests."""
+    allele table after refreshing three rows). 0.28.0's gene, allele, phenotype and
+    variant tables are byte-identical to 0.27.0's. A PyPGx bump must refresh the copies
+    and these digests."""
     dockerfile = (REPO / "docker" / "pypgx" / "Dockerfile.pypgx").read_text()
-    assert "pypgx==0.27.0" in dockerfile
+    assert "pypgx==0.28.0" in dockerfile
     with open(GENE_TABLE, newline="", encoding="utf-8") as fh:
         rows = [
             (r["Gene"], r["Variants"], r["GRCh37Region"], r["GRCh38Region"])
@@ -929,17 +930,18 @@ def test_the_measured_genes_header_round_trips(pypgx, tmp_path):
     assert pypgx.positions_measured_from_vcf(str(vcf)) is None
 
 
-# What /genotype and the alignment lane read: load_gene_positions over PyPGx 0.27.0's
+# What /genotype and the alignment lane read: load_gene_positions over PyPGx 0.28.0's
 # own tables (pypgx/api/data), GRCh38. Read 2026-10-20 inside zaropgx-pypgx:rc-final
 # with the wrapper's own function: 86 genes, 1,191 positions, this sha256 of
-# repr(sorted(items)). gatk-api's pypgx_gene_positions_grch38 over the copies in
+# repr(sorted(items)); read again 2026-12-11 in the 0.4.5 image (PyPGx 0.27.0) and a
+# PyPGx 0.28.0 build: the same 86, 1,191 and sha256. gatk-api's pypgx_gene_positions_grch38 over the copies in
 # zaropgx-gatk-api:rc-final (/app/pypgx-*-table.csv, from lexicon/): 85 genes, 1,169
 # positions, the same at every one but for MT-RNR1's 22. The suite has no PyPGx, so
 # the installed side is pinned here.
-PYPGX_0_27_0_POSITIONS_GRCH38_SHA256 = (
+PYPGX_POSITIONS_GRCH38_SHA256 = (
     "070ca904010fc9d0b7f6db70f0300cf50e3e2653a3b0ad87efbdc7c992eef311"
 )
-# MT-RNR1's in PyPGx 0.27.0's allele table (M-663-A-G ... M-1556-C-T; m.960C>del is
+# MT-RNR1's in PyPGx 0.28.0's allele table (M-663-A-G ... M-1556-C-T; m.960C>del is
 # M-955-AC-A and m.961T>del M-960-CT-C), as load_gene_positions spans them.
 MT_RNR1_POSITIONS = sorted(
     [("M", 954, 956), ("M", 959, 961)]
@@ -984,7 +986,7 @@ def test_both_sidecars_read_the_same_positions_but_the_documented_exceptions(pyp
     assert sum(len(v) for v in installed.values()) == 1191
     assert (
         hashlib.sha256(repr(sorted(installed.items())).encode()).hexdigest()
-        == PYPGX_0_27_0_POSITIONS_GRCH38_SHA256
+        == PYPGX_POSITIONS_GRCH38_SHA256
     )
     assert set(installed) - set(gatk) == set(NOT_MEASURED_IN_THE_GVCF_LANE)
     assert not set(gatk) - set(installed)

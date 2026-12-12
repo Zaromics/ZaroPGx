@@ -66,7 +66,7 @@ Research. These data were generated at the New York Genome Center with funds
 provided by NHGRI Grant 3UM1HG008901-03S1.
 
 lexicon/allele-table.csv, gene-table.csv and phenotype-table.csv are PyPGx
-0.27.0's tables (https://github.com/sbslee/pypgx, pypgx/api/data/) without
+0.28.0's tables (https://github.com/sbslee/pypgx, pypgx/api/data/) without
 their MT-RNR1 rows (24 allele rows, 1 gene row and 3 phenotype rows); apart
 from line endings, nothing else in them is changed. MIT License, Copyright (c)
 2020 Seung-been "Steven" Lee; the licence text is in lexicon/LICENSE.pypgx.
@@ -96,8 +96,8 @@ pharmcat:      PharmCAT 3.4.0 (MPL-2.0), https://github.com/PharmGKB/PharmCAT;
                bcftools, HTSlib and samtools 1.24 (MIT; HTSlib's CRAM code
                BSD-3-Clause), https://www.htslib.org;
                Eclipse Temurin 17 (GPL-2.0-only WITH Classpath-exception-2.0).
-pypgx:         PyPGx 0.27.0 and fuc 0.38.0 (MIT), https://github.com/sbslee;
-               the PyPGx resource bundle 0.27.0, https://github.com/sbslee/pypgx-bundle
+pypgx:         PyPGx 0.28.0 and fuc 0.38.0 (MIT), https://github.com/sbslee;
+               the PyPGx resource bundle 0.28.0, https://github.com/sbslee/pypgx-bundle
                (no licence stated; its 1000 Genomes panels come under the
                EMBL-EBI terms in section 3);
                Beagle 5.4, inside PyPGx (GPL-3.0-or-later),
@@ -108,7 +108,7 @@ pypgx:         PyPGx 0.27.0 and fuc 0.38.0 (MIT), https://github.com/sbslee;
 gatk-api:      GATK 4.7.0.0 (Apache-2.0), https://github.com/broadinstitute/gatk,
                with Picard (MIT), HTSJDK (MIT) and BWA-MEM via gatk-bwamem-jni
                (Apache-2.0 build of BWA; BSD-3-Clause bindings);
-               samtools, bcftools and HTSlib 1.24; OpenJDK 21; PyPGx 0.27.0's
+               samtools, bcftools and HTSlib 1.24; OpenJDK 21; PyPGx 0.28.0's
                gene table (lexicon/gene-table.csv, MIT, section 1).
 zarohla:       OptiType 1.5.0 (BSD-3-Clause), https://github.com/FRED-2/OptiType,
                with its HLA reference built from IPD-IMGT/HLA 3.13.0 (CC BY-ND,
