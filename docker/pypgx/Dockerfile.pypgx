@@ -8,7 +8,7 @@ RUN sh /tmp/build-htslib-suite.sh htslib bcftools
 
 FROM python:3.12-slim-trixie
 
-LABEL description="PyPGx 0.27.0 service for the ZaroPGx pipeline"
+LABEL description="PyPGx 0.28.0 service for the ZaroPGx pipeline"
 LABEL maintainer="ZaroPGx (wrapper only)"
 
 # Install system dependencies
@@ -51,14 +51,14 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121ee
 # The scientific stack is pinned too, at what was installed and validated: PyPGx's CNV
 # callers are pickled scikit-learn models loaded from the bundle, and fuc/pysam do the
 # variant calling, so a floating version changes calls between rebuilds.
-RUN uv pip install --system setuptools==80.9.0 "pandas==2.2.3" pypgx==0.27.0 fuc==0.38.0 \
+RUN uv pip install --system setuptools==80.9.0 "pandas==2.2.3" pypgx==0.28.0 fuc==0.38.0 \
     scikit-learn==1.9.1 numpy==2.5.3 scipy==1.18.1 pysam==0.24.1 \
     autodocsumm psutil fastapi uvicorn httpx python-multipart
 
 # Clone the matching PyPGx bundle repository
 # NB: pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81
 RUN cd /root && git clone --branch $(pip show pypgx | grep -oP 'Version: \K.*') --depth 1 https://github.com/sbslee/pypgx-bundle || \
-    git clone --branch 0.27.0 --depth 1 https://github.com/sbslee/pypgx-bundle
+    git clone --branch 0.28.0 --depth 1 https://github.com/sbslee/pypgx-bundle
 
 # Create a simple script to setup environment and run server
 WORKDIR /app

@@ -5355,7 +5355,7 @@ POSITIONS_MEASURED_HEADER_KEY = "ZaroPGx_positions_measured_for"
 def pypgx_gene_table_path():
     """PyPGx's gene table: copied beside this module in the image, the repo's otherwise.
 
-    lexicon/gene-table.csv is PyPGx 0.27.0's own table without MT-RNR1, which no gene
+    lexicon/gene-table.csv is PyPGx 0.28.0's own table without MT-RNR1, which no gene
     set asks PyPGx for (the mtDNA sidecar calls it); this image has no PyPGx to read
     it from. Dockerfile.gatk-api copies it in. MT-RNR1 is therefore not measured here,
     and POSITIONS_MEASURED_HEADER_KEY says so.
@@ -5373,7 +5373,7 @@ def pypgx_gene_table_path():
 def pypgx_allele_table_path():
     """PyPGx's allele table, found as pypgx_gene_table_path finds the gene table.
 
-    lexicon/allele-table.csv is PyPGx 0.27.0's own; Dockerfile.gatk-api copies it in.
+    lexicon/allele-table.csv is PyPGx 0.28.0's own; Dockerfile.gatk-api copies it in.
     """
     here = os.path.dirname(os.path.abspath(__file__))
     for candidate in (
