@@ -84,9 +84,13 @@ holds `reference.fna.bgz` and its `.fai` and `.gzi`.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push and pull request:
+`.github/workflows/ci.yml` runs on every pull request, testing its merge with `main`, and
+on every push to `main`. A branch without a pull request can be run from the repository's
+Actions tab (**Run workflow**).
 
-- **Lint**: black, isort and flake8 at the versions in {doc}`development-setup`.
+- **Lint**: black, isort and flake8 at the versions in {doc}`development-setup`; shellcheck
+  on every shell script; actionlint on the workflow itself.
+- **Docs**: this documentation, built as Read the Docs builds it, warnings as errors.
 - **Tests**: the unit suite, with Node 22, Pango and the Liberation fonts installed.
 - **E2E (compose)**: the VCF lane, through the API and through the web page in Chromium.
   It keeps PharmCAT's reference in the Actions cache and downloads it from Zenodo only

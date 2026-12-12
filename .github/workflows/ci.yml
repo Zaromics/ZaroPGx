@@ -1,8 +1,14 @@
 name: CI
 
+# A branch with a pull request is tested once, as the pull request: the merge with
+# main, which is what will land. Pushes to every branch used to run the whole
+# workflow as well, so each pull request ran it twice -- two 15-minute E2E stacks
+# per branch, and 30 at once when 15 pull requests went up together, all fetching
+# the same references. A branch without a pull request yet can be run from the
+# Actions tab (workflow_dispatch).
 on:
   push:
-    branches: ['**']
+    branches: [main]
   pull_request:
   workflow_dispatch: {}
 
@@ -60,6 +66,32 @@ jobs:
       # flake8 exit does not create a red ##[error] annotation on a green job.
       - name: flake8 (full, informational)
         run: uv tool run flake8 app tests || true
+
+      # The scripts people run on their own machines -- bootstrap.sh,
+      # start-docker.sh, scripts/ -- and the pipeline's helpers are held to
+      # shellcheck's warnings: an unquoted path, a `cd` that can fail and carry on,
+      # a variable set and never read. The services' scripts under docker/ are held
+      # to its errors only: each is baked into an image, and changing one for a
+      # warning means rebuilding that image for no change in what it does.
+      # shellcheck-py is the shellcheck binary, pinned, installed like the tools above.
+      - name: Install shellcheck
+        run: uv tool install shellcheck-py==0.11.0.1
+
+      - name: shellcheck (scripts people run, warnings and up)
+        run: >-
+          uv tool run --from shellcheck-py==0.11.0.1 shellcheck --severity=warning
+          bootstrap.sh start-docker.sh scripts/*.sh scripts/getrm/*.sh
+          pipelines/pgx/bin/input-args pipelines/pgx/bin/shared-path
+
+      - name: shellcheck (the services' scripts, errors)
+        run: uv tool run --from shellcheck-py==0.11.0.1 shellcheck --severity=error docker/*/*.sh
+
+      # The workflow itself: an expression that does not parse, a misspelled
+      # `needs`, a job key GitHub ignores. Those otherwise surface only as a run
+      # that never starts or a step that silently does nothing. The image carries its
+      # own shellcheck, which it runs on every `run:` block.
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
 
   docs:
     name: Docs

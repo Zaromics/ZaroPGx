@@ -55,8 +55,16 @@ genome downloader stages).
 ```bash
 uv tool run black==26.10.0 --check app tests
 uv tool run isort==9.0.2 --check-only --profile black app tests
-uv tool run flake8==7.4.1 --select=E9,F63,F7,F82 app tests
+uv tool run flake8==7.4.1 --select=E9,F63,F7,F82 app tests docker scripts
+uv tool run --from shellcheck-py==0.11.0.1 shellcheck --severity=warning \
+  bootstrap.sh start-docker.sh scripts/*.sh scripts/getrm/*.sh \
+  pipelines/pgx/bin/input-args pipelines/pgx/bin/shared-path
+uv tool run --from shellcheck-py==0.11.0.1 shellcheck --severity=error docker/*/*.sh
 ```
+
+The services' scripts under `docker/` are held to shellcheck's errors only, since changing
+one means rebuilding its image. `tests/test_ci_shellcheck_covers_scripts.py` fails if a
+shell script is outside both lists.
 
 The versions are pinned to `uv.lock`; `tests/test_ci_lint_pins.py` fails if they drift.
 CI also runs a full `flake8 app tests` for information; it does not fail the build.
