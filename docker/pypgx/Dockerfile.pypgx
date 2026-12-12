@@ -55,10 +55,12 @@ RUN uv pip install --system setuptools==80.9.0 "pandas==2.2.3" pypgx==0.28.0 fuc
     scikit-learn==1.9.1 numpy==2.5.3 scipy==1.18.1 pysam==0.24.1 \
     autodocsumm psutil fastapi uvicorn httpx python-multipart
 
-# Clone the matching PyPGx bundle repository
+# Clone the PyPGx bundle at the release PyPGx is pinned to, and check it is that tag's
+# commit, since a tag can be moved (tests/test_image_downloads_verified.py).
 # NB: pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81
-RUN cd /root && git clone --branch $(pip show pypgx | grep -oP 'Version: \K.*') --depth 1 https://github.com/sbslee/pypgx-bundle || \
-    git clone --branch 0.28.0 --depth 1 https://github.com/sbslee/pypgx-bundle
+ARG PYPGX_BUNDLE_COMMIT=3dbcffbef1814550f86d978d7d62dacfda44c0cf
+RUN cd /root && git clone --branch 0.28.0 --depth 1 https://github.com/sbslee/pypgx-bundle \
+    && test "$(git -C pypgx-bundle rev-parse HEAD)" = "${PYPGX_BUNDLE_COMMIT}"
 
 # Create a simple script to setup environment and run server
 WORKDIR /app

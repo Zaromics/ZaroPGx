@@ -67,6 +67,13 @@ def test_every_git_checkout_is_checked_by_commit():
     assert unchecked == []
 
 
+def test_the_pypgx_bundle_is_the_release_pypgx_is_pinned_to():
+    dockerfile = (ROOT / "docker/pypgx/Dockerfile.pypgx").read_text(encoding="utf-8")
+    pinned = re.search(r"\bpypgx==(\S+)", dockerfile).group(1)
+    cloned = re.findall(r"git clone --branch (\S+) [^\n]*pypgx-bundle", dockerfile)
+    assert cloned == [pinned]
+
+
 def test_every_pip_install_from_git_names_a_commit():
     by_tag = [
         f"{path.relative_to(ROOT)}: {url}"
