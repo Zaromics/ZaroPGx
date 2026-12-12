@@ -8,7 +8,6 @@ set -e
 # Configuration
 VOLUME_NAME="zaropgx_pgdata"
 BACKUP_DIR="./db/data"
-CONTAINER_NAME="pgx_db"
 
 echo "🔄 Restoring PostgreSQL data from local directory to Docker volume..."
 
@@ -19,13 +18,21 @@ if [ ! -d "$BACKUP_DIR" ] || [ -z "$(ls -A "$BACKUP_DIR" 2>/dev/null)" ]; then
     exit 1
 fi
 
-# Stop the database container if it's running
-echo "⏹️  Stopping database container..."
-docker compose stop db 2>/dev/null || true
+# Remove the database container, not just stop it: a stopped container still holds
+# its volume, so `docker volume rm` below would fail and the backup would be copied
+# over the current files instead of replacing them.
+echo "⏹️  Removing database container..."
+docker compose rm --stop --force db 2>/dev/null || true
 
 # Remove existing volume if it exists
 echo "🗑️  Removing existing volume..."
-docker volume rm "$VOLUME_NAME" 2>/dev/null || true
+if docker volume inspect "$VOLUME_NAME" >/dev/null 2>&1; then
+    if ! docker volume rm "$VOLUME_NAME" >/dev/null; then
+        echo "❌ Could not remove $VOLUME_NAME; a container still uses it:"
+        docker ps -a --filter volume="$VOLUME_NAME" --format '   {{.Names}}'
+        exit 1
+    fi
+fi
 
 # Create new volume
 echo "📦 Creating new volume..."

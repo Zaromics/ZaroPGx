@@ -1,8 +1,14 @@
 name: CI
 
+# A branch with a pull request is tested once, as the pull request: the merge with
+# main, which is what will land. Pushes to every branch used to run the whole
+# workflow as well, so each pull request ran it twice -- two 15-minute E2E stacks
+# per branch, and 30 at once when 15 pull requests went up together, all fetching
+# the same references. A branch without a pull request yet can be run from the
+# Actions tab (workflow_dispatch).
 on:
   push:
-    branches: ['**']
+    branches: [main]
   pull_request:
   workflow_dispatch: {}
 
@@ -27,10 +33,14 @@ jobs:
       # `version` pins uv itself (setup-uv otherwise installs the newest), the same uv
       # the images copy and pyproject.toml's required-version names
       # (tests/test_dockerfile_uv_pin.py keeps the three together).
+      # require-checksums: setup-uv checks the uv it downloads against the SHA-256s
+      # it bundles, and fails rather than install one it has none for. 10.4.2 knows
+      # uv up to 0.13.12, so moving uv past what setup-uv knows means moving setup-uv.
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.2.0
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.12.23"
+          version: "0.13.12"
+          require-checksums: true
           enable-cache: true
 
       # The full dependency set needs pysam, which has no wheel for every
@@ -39,7 +49,7 @@ jobs:
       # it), the versions `uv sync --all-extras --dev` gives a developer. flake8's own
       # plugins (pyflakes, pycodestyle) still float within its ranges.
       - name: Install lint tools
-        run: uv tool install black==26.10.0 && uv tool install isort==9.0.2 && uv tool install flake8==7.4.1
+        run: uv tool install black==26.12.0 && uv tool install isort==9.0.2 && uv tool install flake8==7.5.0
 
       - name: black
         run: uv tool run black --check app tests
@@ -61,6 +71,32 @@ jobs:
       - name: flake8 (full, informational)
         run: uv tool run flake8 app tests || true
 
+      # The scripts people run on their own machines -- bootstrap.sh,
+      # start-docker.sh, scripts/ -- and the pipeline's helpers are held to
+      # shellcheck's warnings: an unquoted path, a `cd` that can fail and carry on,
+      # a variable set and never read. The services' scripts under docker/ are held
+      # to its errors only: each is baked into an image, and changing one for a
+      # warning means rebuilding that image for no change in what it does.
+      # shellcheck-py is the shellcheck binary, pinned, installed like the tools above.
+      - name: Install shellcheck
+        run: uv tool install shellcheck-py==0.11.0.1
+
+      - name: shellcheck (scripts people run, warnings and up)
+        run: >-
+          uv tool run --from shellcheck-py==0.11.0.1 shellcheck --severity=warning
+          bootstrap.sh start-docker.sh scripts/*.sh scripts/getrm/*.sh
+          pipelines/pgx/bin/input-args pipelines/pgx/bin/shared-path
+
+      - name: shellcheck (the services' scripts, errors)
+        run: uv tool run --from shellcheck-py==0.11.0.1 shellcheck --severity=error docker/*/*.sh
+
+      # The workflow itself: an expression that does not parse, a misspelled
+      # `needs`, a job key GitHub ignores. Those otherwise surface only as a run
+      # that never starts or a step that silently does nothing. The image carries its
+      # own shellcheck, which it runs on every `run:` block.
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
+
   docs:
     name: Docs
     # Same Ubuntu LTS as production (zimerguz). Move CI when zimerguz moves.
@@ -70,9 +106,10 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.2.0
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.12.23"
+          version: "0.13.12"
+          require-checksums: true
           enable-cache: true
 
       # Exactly what Read the Docs installs — docs/requirements.txt and nothing
@@ -98,9 +135,10 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.2.0
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.12.23"
+          version: "0.13.12"
+          require-checksums: true
           enable-cache: true
 
       - name: Set up Python
@@ -147,9 +185,10 @@ jobs:
         uses: docker/setup-buildx-action@v4
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.2.0
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.12.23"
+          version: "0.13.12"
+          require-checksums: true
           enable-cache: true
 
       - name: Set up Python
@@ -197,6 +236,19 @@ jobs:
         with:
           path: .cache/pharmcat-reference
           key: pharmcat-reference-zenodo-7288118
+
+      # The genome downloader does not run in this stack (compose.e2e.yml), and the
+      # array lane reads PharmCAT's position list from ./reference, so it is staged
+      # here: 64 kB, from the release asset and checked against the SHA-256 the
+      # downloader pins it by. The downloader checks it again at startup.
+      - name: Stage PharmCAT's position list
+        run: |
+          mkdir -p reference/pharmcat
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 \
+            -o reference/pharmcat/pharmcat_positions.vcf \
+            https://github.com/PharmGKB/PharmCAT/releases/download/v3.4.0/pharmcat_positions_3.4.0.vcf
+          echo "63f49b9004b6a5ca921deebe8ec59f8e45f6990543e07b7890c0d6201f5e69fc  reference/pharmcat/pharmcat_positions.vcf" \
+            | sha256sum -c -
 
       - name: Bring up e2e stack
         env:

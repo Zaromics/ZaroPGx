@@ -24,8 +24,7 @@ def client(tmp_path, monkeypatch):
     reports.mkdir()
     monkeypatch.setattr(main, "REPORTS_DIR", reports)
 
-    main.app.router.on_startup.clear()
-    main.app.router.on_shutdown.clear()
+    main.STARTUP_HOOKS.clear()
     return TestClient(main.app), reports, resolve_under
 
 

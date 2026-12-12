@@ -472,8 +472,9 @@ def _is_gvcf(file_path: Path) -> bool:
 
 # --- Consumer genotyping arrays (23andMe / AncestryDNA) ----------------------
 #
-# Both are refused (see determine_workflow), and telling them apart still matters:
-# an AncestryDNA export used to fall through every sniff below and be refused as
+# Both are analyzed (see _plan_consumer_array), and telling them apart matters: the
+# plan quotes each vendor's own coverage. An AncestryDNA export used to fall through
+# every sniff below and be refused as
 # "Unrecognized file format: unknown", which told the user we could not recognize
 # a file we can name exactly, and left them nothing to act on.
 #
@@ -1911,8 +1912,8 @@ class FileProcessor:
         - CRAM files: conversion to BAM with specific tools and considerations
         - BAM files: OptiType/HLA typing + PyPGx pipeline with detailed recommendations
         - VCF files: direct PyPGx + PharmCAT with outside calls
-        - 23andMe / AncestryDNA files: refused (a chip carries too little of
-          PharmCAT's position list, and PyPGx reads the gaps as reference)
+        - 23andMe / AncestryDNA files: read onto PharmCAT's positions by rs
+          identifier, without PyPGx (see _plan_consumer_array)
         - GVCF files: genotyped into a plain VCF (gatk-api's /gvcf-to-vcf, two GATK
           GenotypeGVCFs passes), then the same quick pipeline a VCF gets. A gVCF whose
           reference blocks are not GATK's <NON_REF>, and a GRCh37/hg19 gVCF, are
@@ -2128,7 +2129,9 @@ class FileProcessor:
         elif analysis.file_type == FileType.VCF:
             self._plan_variant_call_workflow(workflow, analysis)
 
-        # 23andMe and AncestryDNA: refused at upload, not analyzed.
+        # 23andMe and AncestryDNA: analyzed since 0.4.3 (#236), by rs identifier and
+        # without PyPGx -- see _plan_consumer_array. What follows is why they were
+        # refused until then, which is the argument that lane answers.
         #
         # The old copy here refused 23andMe for the wrong reason - "converted to VCF
         # first, and that conversion is not implemented yet" - which promises the

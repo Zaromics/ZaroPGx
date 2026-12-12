@@ -23,8 +23,7 @@ def client(monkeypatch):
     import app.main as main
 
     # Prevent startup hooks from trying to init Postgres or call other containers
-    main.app.router.on_startup.clear()
-    main.app.router.on_shutdown.clear()
+    main.STARTUP_HOOKS.clear()
 
     return TestClient(main.app)
 
