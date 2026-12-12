@@ -37,9 +37,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # uv from Astral's image, pinned by version and digest (tests/test_dockerfile_uv_pin.py).
 COPY --from=ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb /uv /uvx /usr/local/bin/
 
-# Install GATK
+# Install GATK, checked against the SHA-256 GitHub publishes for the release asset
+# (tests/test_image_downloads_verified.py).
 WORKDIR /usr/local
+ARG GATK_ZIP_SHA256=d093d2693b1626361a413ca59d6d4a0bf968717f280a8fd9ce060b25eb2ed1db
 RUN wget -q https://github.com/broadinstitute/gatk/releases/download/4.7.0.0/gatk-4.7.0.0.zip && \
+    echo "${GATK_ZIP_SHA256}  gatk-4.7.0.0.zip" | sha256sum -c - && \
     unzip gatk-4.7.0.0.zip && \
     rm gatk-4.7.0.0.zip && \
     ln -s /usr/local/gatk-4.7.0.0/gatk /usr/local/bin/gatk

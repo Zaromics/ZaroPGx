@@ -18,6 +18,7 @@ RUN groupadd -r zarouser && useradd -r -g zarouser zarouser
 # - samtools (BAM to FASTQ, the HLA-locus probe): built in the htslib stage above
 # OptiType's scientific deps are pinned at what was installed and validated: the ILP
 # solve goes through pyomo, and a floating version could resolve a tie differently.
+# OptiType itself is v1.5.0, installed by that tag's commit: a tag can be moved.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     git \
@@ -26,7 +27,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     seqan-apps \
     curl \
     && pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir git+https://github.com/FRED-2/OptiType.git@v1.5.0 \
+    && pip install --no-cache-dir git+https://github.com/FRED-2/OptiType.git@407872e0eaf49fa3bc3112ebb71c4d739f0d6330 \
        pyomo==6.10.1 pandas==3.0.6 numpy==2.5.3 pysam==0.24.1 matplotlib==3.11.2 \
        uvicorn[standard] gunicorn fastapi python-multipart httpx httptools psutil \
     && apt-get purge -y --auto-remove build-essential git libglpk-dev \

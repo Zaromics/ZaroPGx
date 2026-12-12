@@ -29,8 +29,13 @@ RUN apt-get update && \
     && rm -rf /var/lib/apt/lists/* \
     && update-ca-certificates
 
-# Install Java 17 (as per PharmCAT)
-RUN curl https://packages.adoptium.net/artifactory/api/gpg/key/public | gpg --dearmor -o /etc/apt/keyrings/adoptium.gpg && \
+# Install Java 17 (as per PharmCAT). apt trusts the Adoptium key only after the
+# download is checked to hold exactly the key Adoptium documents, by fingerprint
+# (tests/test_image_downloads_verified.py).
+ARG ADOPTIUM_KEY_FINGERPRINT=3B04D753C9050D9A5D343F39843C48A565F8F04B
+RUN curl -fsSL https://packages.adoptium.net/artifactory/api/gpg/key/public -o /tmp/adoptium.asc && \
+    test "$(gpg --show-keys --with-colons /tmp/adoptium.asc | awk -F: '/^pub/{p=1;next} p&&/^fpr/{print $10;p=0}')" = "${ADOPTIUM_KEY_FINGERPRINT}" && \
+    gpg --dearmor -o /etc/apt/keyrings/adoptium.gpg /tmp/adoptium.asc && rm /tmp/adoptium.asc && \
     echo "deb [signed-by=/etc/apt/keyrings/adoptium.gpg] https://packages.adoptium.net/artifactory/deb $(awk -F= '/^VERSION_CODENAME/{print$2}' /etc/os-release) main" \
       | tee /etc/apt/sources.list.d/adoptium.list && \
     apt-get update && \
@@ -79,9 +84,12 @@ ENV HTSLIB_PATH=/usr/local
 ENV PCAT_PLATFORM=docker
 ENV PATH="/pharmcat:/usr/local/bin:${PATH}"
 
-# Download PharmCAT distribution from GitHub
+# Download PharmCAT distribution from GitHub, checked against the SHA-256 GitHub
+# publishes for the release asset (tests/test_image_downloads_verified.py).
 ARG PHARMCAT_VERSION
+ARG PHARMCAT_PIPELINE_SHA256=8b3f3fc559a80c00b2dc38ba1c9f617f2271060338a7ca550e4213381556e212
 RUN wget -q https://github.com/PharmGKB/PharmCAT/releases/download/v${PHARMCAT_VERSION}/pharmcat-pipeline-${PHARMCAT_VERSION}.tar.gz \
+    && echo "${PHARMCAT_PIPELINE_SHA256}  pharmcat-pipeline-${PHARMCAT_VERSION}.tar.gz" | sha256sum -c - \
     && mkdir -p /pharmcat/pipeline \
     && tar -xzf pharmcat-pipeline-${PHARMCAT_VERSION}.tar.gz -C /pharmcat/pipeline \
     && rm pharmcat-pipeline-${PHARMCAT_VERSION}.tar.gz

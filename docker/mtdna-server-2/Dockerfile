@@ -29,12 +29,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl \
 # ENV, and a same-named ARG only wins under BuildKit.
 ARG HAPLOGREP_RELEASE=3.3.2
 ARG PHYLOTREE=phylotree-fu-rcrs@1.3
+# Both downloads are checked against the SHA-256 GitHub publishes for the release
+# asset: the haplogrep3 tarball, and the tree package install-tree fetches
+# (tests/test_image_downloads_verified.py).
+ARG HAPLOGREP_SHA256=957165143ddd7d6ad9f34cc3af56b784fc236081e031c99bea4a574d6ad70959
+ARG PHYLOTREE_PACKAGE_SHA256=ffb1d30c57b2d72d4451785f6a1c7c9ecce273971d2fafaa01f0ca94c566ced1
 RUN mkdir /tmp/hg \
-    && curl -fsSL "https://github.com/genepi/haplogrep3/releases/download/v${HAPLOGREP_RELEASE}/haplogrep3-${HAPLOGREP_RELEASE}-linux.tar.gz" \
-       | tar -xz -C /tmp/hg \
+    && curl -fsSL -o /tmp/hg/haplogrep3.tar.gz "https://github.com/genepi/haplogrep3/releases/download/v${HAPLOGREP_RELEASE}/haplogrep3-${HAPLOGREP_RELEASE}-linux.tar.gz" \
+    && echo "${HAPLOGREP_SHA256}  /tmp/hg/haplogrep3.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/hg/haplogrep3.tar.gz -C /tmp/hg \
     && cp /tmp/hg/haplogrep3.jar /tmp/hg/haplogrep3 /opt/haplogrep/ \
     && rm -rf /tmp/hg \
-    && cd /opt/haplogrep && ./haplogrep3 install-tree "${PHYLOTREE}"
+    && cd /opt/haplogrep && ./haplogrep3 install-tree "${PHYLOTREE}" \
+    && echo "${PHYLOTREE_PACKAGE_SHA256}  trees/${PHYLOTREE%@*}/${PHYLOTREE#*@}/package.zip" | sha256sum -c -
 ENV HAPLOGREP_VERSION=${HAPLOGREP_RELEASE}
 
 WORKDIR /app
