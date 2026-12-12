@@ -66,7 +66,7 @@ not easy to work with phased VCF directly", and 0.10.0 (2021-12-19) delivered it
 statistical phasing. `--variants` still documents the condition as *fully* phased.
 Every phasing entry in the changelog since — 0.11.0, 0.17.0, 0.18.0, 0.19.0, 0.21.0,
 0.22.0, 0.23.0, 0.26.0 — is a bug fix to `estimate_phase_beagle()`. Neither the issue
-nor the changelog mentions read-backed phasing. We run PyPGx 0.27.0, so the
+nor the changelog mentions read-backed phasing. We run PyPGx 0.28.0, so the
 phased-input path is available to us; nobody upstream is building the phaser.
 
 PharmCAT supports `FORMAT/PS` as of 3.0 and we run 3.4, so it would consume a phased

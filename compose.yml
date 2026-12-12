@@ -194,7 +194,7 @@ services:
   # own migrator (hapi-fhir-cli migrate-database) never runs here; docs/to-do.md has
   # what moving to it would take.
   fhir-server:
-    image: hapiproject/hapi:${HAPI_FHIR_TAG:-v8.12.0-2}
+    image: hapiproject/hapi:${HAPI_FHIR_TAG:-v9.0.0-1}
     container_name: pgx_fhir_server
     restart: unless-stopped
     ports:
@@ -488,7 +488,7 @@ services:
 
   # Kroki Service for diagram and visual rendering
   kroki:
-    image: yuzutech/kroki:0.32.1
+    image: yuzutech/kroki:0.38.0
     container_name: pgx_kroki
     restart: unless-stopped
     depends_on:
@@ -512,7 +512,7 @@ services:
 
 
   mermaid:
-    image: yuzutech/kroki-mermaid:0.32.1
+    image: yuzutech/kroki-mermaid:0.38.0
     container_name: pgx_kroki_mermaid
     restart: unless-stopped
     command: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-software-rasterizer", "--disable-gpu", "--disable-features=GlobalMediaControls"]

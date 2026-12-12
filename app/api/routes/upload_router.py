@@ -5,6 +5,7 @@ This module handles genomic data uploads and processes them exclusively through 
 """
 
 import asyncio
+import html
 import json
 import logging
 import os
@@ -54,6 +55,8 @@ from app.api.models import (
     WorkflowInfo,
     WorkflowOptions,
 )
+from app.api.utils import genotype_upload
+from app.api.utils.file_processor import FileAnalysis as PlannedFileAnalysis
 from app.api.utils.file_processor import (
     FileProcessor,
     safe_upload_basename,
@@ -195,8 +198,23 @@ def _nextflow_max_wait_seconds() -> float:
 # it, and the AMP/CAP Tier 1 gate is what stops a gene the chip cannot determine from
 # being given a verdict anyway. Both halves had to exist before the type could be
 # carried; see FileProcessor._plan_consumer_array.
+# "array" joined on 2026-12-07: every other genotype export read the same way --
+# MyHeritage, FamilyTreeDNA, Living DNA, an Illumina report, a PLINK fileset -- unpacked
+# into one table first where it arrives as an archive or a fileset
+# (app/api/utils/genotype_upload.py).
 NEXTFLOW_INPUT_TYPES = frozenset(
-    {"vcf", "bcf", "gvcf", "bam", "cram", "sam", "fastq", "23andme", "ancestry"}
+    {
+        "vcf",
+        "bcf",
+        "gvcf",
+        "bam",
+        "cram",
+        "sam",
+        "fastq",
+        "23andme",
+        "ancestry",
+        "array",
+    }
 )
 
 
@@ -1944,6 +1962,12 @@ async def upload_genomic_data(
       (gatk-api's /array-to-vcf) and analyzed by PharmCAT alone. PyPGx does not run: it
       reads the positions a chip lacks as homozygous reference. The AMP/CAP Tier 1 gate
       withholds any gene the file cannot determine.
+    - Other genotype exports, typed "array": MyHeritage, FamilyTreeDNA, Living DNA and
+      the vendors writing 23andMe's layout, an Illumina GenomeStudio report, a PLINK
+      fileset (.bed with .bim and .fam, or .ped with .map, uploaded together), or a
+      plain rsID/genotype table. Read the same way. A .zip or a .txt.gz/.csv.gz is
+      unpacked first, and a file holding several samples needs ``sample_identifier`` to
+      name the one analyzed, or it is refused with 400.
     - GVCF: genotyped, then processed exactly like a VCF. Detected from the name
       (.gvcf, .g.vcf, either gzipped) and, whatever the name, from a ##GVCFBlock record
       or the reference-confidence ALT allele in the content — the stored name is
@@ -2015,6 +2039,7 @@ async def upload_genomic_data(
             pypgx_enabled=pypgx_enabled,
             report_enabled=report_enabled,
             mtdna_enabled=effective_mtdna_enabled,
+            sample_identifier=sample_identifier,
         )
         # Every part is saved under /data/uploads by now. Starlette keeps each part's
         # spooled copy open until the response's background tasks end, and the whole
@@ -2384,11 +2409,123 @@ async def get_upload_status(job_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=f"Error getting status: {str(e)}")
 
 
+_UNPACKED_ON_UPLOAD = (".zip", ".txt.gz", ".csv.gz", ".tsv.gz")
+
+
+def _is_plink_primary(path: str, name: str) -> bool:
+    """A PLINK fileset's .bed (by its magic bytes: a BED of regions is not one) or .ped."""
+    if name.endswith(".ped"):
+        return True
+    if not name.endswith(".bed"):
+        return False
+    try:
+        with open(path, "rb") as handle:
+            return handle.read(2) == genotype_upload.consumer_array.PLINK_BED_MAGIC
+    except OSError:
+        return False
+
+
+# How much the preview unpacks from a whole archive it was sent. The page sends at
+# most 16 MiB, and deflate packs a run of zeros about a thousandfold, so the upload's
+# own 16 GB allowance would let one request fill the server's temporary directory.
+# 256 MiB is roomier than any single raw-data download (a 23andMe export unzips to
+# about 25 MB); a larger archive is unpacked, under the full allowance, on upload.
+PREVIEW_UNPACK_BYTES = 256 * 1024 * 1024
+
+
+def _preview_stub(note: str) -> Dict[str, Any]:
+    return {
+        "status": "success",
+        "workflow": {
+            "recommendations": [note],
+            "warnings": [],
+            "unsupported": False,
+            "unsupported_reason": None,
+        },
+    }
+
+
+async def _preview_workflow(
+    path: str,
+    filename: str,
+    partial: bool,
+    file_size: Optional[int],
+    sample: Optional[str],
+) -> tuple:
+    """The plan the preview shows: (process_upload-shaped result, notes, files written).
+
+    The upload unpacks an archive and reads a PLINK fileset before planning
+    (genotype_upload), so the preview does the same where it can. It cannot for a PLINK
+    fileset -- only the .bed or .ped is sent here, never its companions -- so that plan
+    is the genotype-array plan the upload will reach, said as such; nor for an archive
+    larger than the start the page sends, which cannot be opened from its start.
+    """
+    name = filename.lower()
+    if _is_plink_primary(path, name):
+        workflow = file_processor.determine_workflow(
+            PlannedFileAnalysis(
+                file_type=FileType.GENOTYPE_ARRAY,
+                is_compressed=False,
+                has_index=False,
+                array_vendor="plink",
+            )
+        )
+        companions = "its .bim and .fam" if name.endswith(".bed") else "its .map"
+        note = (
+            "<p>A PLINK fileset is read when it is uploaded, together with "
+            f"{companions} chosen alongside it.</p>"
+        )
+        return {"status": "success", "workflow": workflow}, [note], []
+    if partial and name.endswith(_UNPACKED_ON_UPLOAD):
+        return (
+            _preview_stub(
+                "<p>This file is unpacked when it is uploaded, and its plan decided "
+                "then: it is too large for the preview to open.</p>"
+            ),
+            [],
+            [],
+        )
+    if not partial:
+        try:
+            prepared = await asyncio.to_thread(
+                genotype_upload.prepare_genotype_upload,
+                Path(path),
+                (),
+                sample,
+                filename or None,
+                PREVIEW_UNPACK_BYTES,
+            )
+        except genotype_upload.UnpackLimit:
+            return (
+                _preview_stub(
+                    "<p>This file is unpacked when it is uploaded, and its plan "
+                    "decided then: it unpacks to more than the preview opens.</p>"
+                ),
+                [],
+                [],
+            )
+        except genotype_upload.GenotypeUploadRefusal as refusal:
+            # The panel renders the reason with innerHTML.
+            stub = _preview_stub("")
+            stub["workflow"]["recommendations"] = []
+            stub["refusal"] = html.escape(str(refusal))
+            return stub, [], []
+        if prepared is not None:
+            result = await file_processor.process_upload(str(prepared.path))
+            notes = [f"<p>{html.escape(note)}</p>" for note in prepared.notes]
+            return result, notes, list(prepared.created)
+    result = await file_processor.process_upload(
+        path, declared_size=file_size if partial else None
+    )
+    return result, [], []
+
+
 @router.post("/inspect-header")
 async def inspect_file_header(
     file: UploadFile = File(...),
     index_names: Optional[List[str]] = Form(None),
     file_size: Optional[int] = Form(None),
+    sample_identifier: Optional[str] = Form(None),
     db: Session = Depends(get_db),
 ):
     """
@@ -2417,6 +2554,7 @@ async def inspect_file_header(
         temp_file = tempfile.NamedTemporaryFile(
             delete=False, suffix=f"_{safe_upload_basename(file.filename)}"
         )
+        prepared_files: List[Path] = []
         try:
             # Stream to disk in bounded chunks rather than buffering the whole
             # upload in memory -- the same UPLOAD_CHUNK_BYTES idiom the sidecars
@@ -2460,15 +2598,27 @@ async def inspect_file_header(
                 "refused": False,
                 "refusal_reason": None,
             }
+            preview_notes: List[str] = []
             try:
-                workflow_result = await file_processor.process_upload(
-                    str(temp_file.name), declared_size=file_size if partial else None
+                (
+                    workflow_result,
+                    preview_notes,
+                    prepared_files,
+                ) = await _preview_workflow(
+                    str(temp_file.name),
+                    str(file.filename or ""),
+                    partial,
+                    file_size,
+                    sample_identifier,
                 )
                 if workflow_result.get("status") == "success":
                     wf = workflow_result.get("workflow", {})
-                    refusal = _unanalysable_upload_reason(wf)
+                    refusal = workflow_result.get(
+                        "refusal"
+                    ) or _unanalysable_upload_reason(wf)
                     compat_workflow = {
-                        "recommendations": wf.get("recommendations", []),
+                        "recommendations": preview_notes
+                        + list(wf.get("recommendations", [])),
                         "warnings": wf.get("warnings", []),
                         "unsupported": wf.get("unsupported", False),
                         "unsupported_reason": wf.get("unsupported_reason"),
@@ -2540,9 +2690,10 @@ async def inspect_file_header(
             }
 
         finally:
-            # Clean up temp file
+            # Clean up temp file, and whatever the preview unpacked beside it.
             if os.path.exists(temp_file.name):
                 os.unlink(temp_file.name)
+            genotype_upload.discard(prepared_files)
 
     except HTTPException:
         raise
