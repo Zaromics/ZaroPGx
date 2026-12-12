@@ -1,4 +1,4 @@
-# htslib/bcftools/samtools 1.24 built from the upstream tarballs rather than taken from
+# htslib/bcftools/samtools 1.25 built from the upstream tarballs rather than taken from
 # Debian: trixie ships 1.21, listed vulnerable to the CRAM-decoder and GZI CVEs fixed
 # upstream in 1.21.1. The same version the pharmcat and app images build. See
 # docker/common/build-htslib-suite.sh.
@@ -16,7 +16,7 @@ LABEL description="GATK 4.7.0.0 service for the ZaroPGx pipeline"
 #
 # samtools and bcftools produce clinical output here (CRAM/SAM->BAM, its sort and
 # index; the BCF->VCF conversion, the liftover's contig rename, every tabix index), so
-# they are version-pinned: built at 1.24 in the builder stage above, not taken from
+# they are version-pinned: built at 1.25 in the builder stage above, not taken from
 # apt, where the version moves with the Debian release.
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
