@@ -68,7 +68,7 @@ uv run pytest -q -m "not e2e"
 ```
 
 The suite runs against PostgreSQL, never SQLite: `tests/postgres.py` starts a throwaway
-`postgres:18.6` container built from `db/init`, or uses the database at
+`postgres:18.7` container built from `db/init`, or uses the database at
 `ZAROPGX_TEST_POSTGRES_URL`. See {doc}`testing` for the end-to-end suite.
 
 ## Database changes

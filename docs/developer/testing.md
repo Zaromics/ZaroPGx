@@ -10,7 +10,7 @@ title: Testing
 uv run pytest -q -m "not e2e"
 ```
 
-It needs Docker: `tests/postgres.py` starts a throwaway `postgres:18.6` container, its data on
+It needs Docker: `tests/postgres.py` starts a throwaway `postgres:18.7` container, its data on
 tmpfs, built from `db/init` exactly as production is, and empties the tables each test wrote
 to after it. To use a database you already run, set `ZAROPGX_TEST_POSTGRES_URL` (the role must
 be `zaropgx_user`); the schema is built on it if missing. Under `CI=true` a missing database is

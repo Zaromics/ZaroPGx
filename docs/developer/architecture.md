@@ -18,7 +18,7 @@ set the same, and a bare port there would listen on every interface.
 | Service | Image | Host port → container | Role |
 |---|---|---|---|
 | `app` | `zaromicsresearch/zaropgx-app` | `${BIND_ADDRESS:-127.0.0.1:8765}` → 8000 | Web UI, API, job tracking, report generation, the docs at `/docs` |
-| `db` | `postgres:18.6` | 5444 → 5432 | Jobs, steps and logs; loaded PharmCAT results; HAPI FHIR's schema |
+| `db` | `postgres:18.7` | 5444 → 5432 | Jobs, steps and logs; loaded PharmCAT results; HAPI FHIR's schema |
 | `nextflow` | `zaromicsresearch/zaropgx-nextflow` | not published (5055) | Runs `pipelines/pgx/main.nf` for each job |
 | `genome-downloader` | `zaromicsresearch/zaropgx-genome-downloader` | 5050 → 5050 | Stages reference genomes, chain files, PharmCAT's position list and the CRAM reference cache into `./reference` |
 | `gatk-api` | `zaromicsresearch/zaropgx-gatk-api` | 5002 → 5000 | GATK 4.7.0.0, samtools and bcftools: CRAM/SAM to BAM, FASTQ alignment, BCF to VCF, gVCF genotyping, liftover |
