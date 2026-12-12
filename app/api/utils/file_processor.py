@@ -36,6 +36,7 @@ from app.api.models import (
     SequencingProfile,
     VCFHeaderInfo,
 )
+from app.api.utils import consumer_array, genotype_upload
 from app.api.utils.fastq_platform import (
     SHORT_READ_PLATFORMS,
     PlatformCall,
@@ -472,8 +473,9 @@ def _is_gvcf(file_path: Path) -> bool:
 
 # --- Consumer genotyping arrays (23andMe / AncestryDNA) ----------------------
 #
-# Both are refused (see determine_workflow), and telling them apart still matters:
-# an AncestryDNA export used to fall through every sniff below and be refused as
+# Both are analyzed (see _plan_consumer_array), and telling them apart matters: the
+# plan quotes each vendor's own coverage. An AncestryDNA export used to fall through
+# every sniff below and be refused as
 # "Unrecognized file format: unknown", which told the user we could not recognize
 # a file we can name exactly, and left them nothing to act on.
 #
@@ -494,46 +496,40 @@ def _is_gvcf(file_path: Path) -> bool:
 # turns an unreadable upload into a 500.
 ARRAY_HEADER_SCAN_LINES = 200
 ARRAY_HEADER_MAX_LINE_BYTES = 64 * 1024
-_ARRAY_VENDOR_BANNERS = (
-    ("23andme", FileType.TWENTYTHREE_AND_ME),
-    ("ancestrydna", FileType.ANCESTRY_DNA),
-)
+_ARRAY_FILE_TYPES = {
+    "23andme": FileType.TWENTYTHREE_AND_ME,
+    "ancestrydna": FileType.ANCESTRY_DNA,
+}
 
 
-def _detect_consumer_array(file_path: Path) -> Optional[FileType]:
-    """Which consumer array export this is, or None if it is not one."""
+def _array_vendor(file_path: Path) -> Optional[str]:
+    """Who wrote this genotype export (consumer_array.identify_export), or None."""
     try:
-        with open(file_path, "r", errors="ignore") as handle:
+        with open(file_path, "r", encoding="utf-8", errors="ignore") as handle:
+            head = []
             for _ in range(ARRAY_HEADER_SCAN_LINES):
                 raw = handle.readline(ARRAY_HEADER_MAX_LINE_BYTES)
                 if not raw:
-                    return None
-                line = raw.strip()
-                if not line:
-                    continue
-                commented = line.startswith("#")
-                lowered = line.lower()
-                if commented:
-                    for banner, file_type in _ARRAY_VENDOR_BANNERS:
-                        if banner in lowered:
-                            return file_type
-                # The column-header row: first field `rsid`, with `chromosome`
-                # and `position` after it. Its comment marker decides the vendor.
-                fields = [f.strip() for f in lowered.lstrip("#").strip().split("\t")]
-                if fields[:3] == ["rsid", "chromosome", "position"]:
-                    return (
-                        FileType.TWENTYTHREE_AND_ME
-                        if commented
-                        else FileType.ANCESTRY_DNA
-                    )
-                if not commented:
-                    # Past the comment block and this is not a header row, so
-                    # there is no header row to find. A data row on its own says
-                    # nothing: both vendors write `rsID<TAB>chrom<TAB>pos<TAB>...`.
-                    return None
+                    break
+                head.append(raw)
+        return consumer_array.identify_export(head)
     except Exception as e:
-        logger.debug(f"Could not read {file_path} as a consumer array export: {e}")
-    return None
+        logger.debug(f"Could not read {file_path} as a genotype export: {e}")
+        return None
+
+
+def _detect_consumer_array(file_path: Path) -> Optional[FileType]:
+    """Which genotype export this is, or None if it is not one.
+
+    23andMe and AncestryDNA keep their own types, because the plan quotes each one's
+    measured chip coverage. Every other export a vendor banner or a header row
+    identifies -- MyHeritage, FamilyTreeDNA, Living DNA, an Illumina report, a table
+    this app normalized -- is FileType.GENOTYPE_ARRAY, read the same way.
+    """
+    vendor = _array_vendor(file_path)
+    if vendor is None:
+        return None
+    return _ARRAY_FILE_TYPES.get(vendor, FileType.GENOTYPE_ARRAY)
 
 
 # Companion index files. The upload form invites one alongside the data file. It is
@@ -680,6 +676,10 @@ class FileAnalysis:
     # to be told what was actually seen. Same "determine_workflow never sees a
     # path" rule as gvcf_symbolic_allele above.
     fastq_platform: Optional[PlatformCall] = None
+    # ONLY for genotype exports: who wrote it (consumer_array.VENDOR_NAMES keys), so
+    # the plan names the file the way its owner does. Read here for the same reason as
+    # the two fields above.
+    array_vendor: Optional[str] = None
 
 
 # PharmCAT's own position list, as shipped: 1,226 records across 22 genes in
@@ -1066,6 +1066,17 @@ class FileProcessor:
                 else None
             )
 
+            array_vendor = (
+                _array_vendor(file_path)
+                if file_type
+                in (
+                    FileType.TWENTYTHREE_AND_ME,
+                    FileType.ANCESTRY_DNA,
+                    FileType.GENOTYPE_ARRAY,
+                )
+                else None
+            )
+
             # Create the file analysis object with all the gathered information
             analysis = FileAnalysis(
                 file_type=file_type,
@@ -1079,6 +1090,7 @@ class FileProcessor:
                 alignment_contigs=alignment_contigs,
                 gvcf_symbolic_allele=gvcf_symbolic_allele,
                 fastq_platform=fastq_platform,
+                array_vendor=array_vendor,
             )
 
             logger.info(f"Analysis complete: {analysis}")
@@ -1109,7 +1121,7 @@ class FileProcessor:
         - GVCF (.gvcf, .gvcf.gz, .g.vcf, .g.vcf.gz, or a ##GVCFBlock header)
         - BCF (.bcf, or the BCF magic bytes)
         - BED (.bed)
-        - 23andMe and AncestryDNA (.txt, .csv)
+        - 23andMe, AncestryDNA and every other genotype export (.txt, .csv, .tsv)
         """
         # Debug logging
         logger.info(f"Detecting file type for: {file_path}")
@@ -1184,7 +1196,7 @@ class FileProcessor:
         elif ext == ".bed":
             logger.info("Identified as BED file")
             return FileType.BED
-        elif ext in [".txt", ".csv"]:
+        elif ext in [".txt", ".csv", ".tsv"]:
             # Both consumer arrays, not just 23andMe. AncestryDNA was never
             # detected here, so an AncestryDNA export fell through to
             # FileType.UNKNOWN and was refused as "Unrecognized file format" -
@@ -1643,9 +1655,16 @@ class FileProcessor:
             )
 
     def _plan_consumer_array(
-        self, workflow: Dict, coverage: ConsumerArrayCoverage
+        self,
+        workflow: Dict,
+        coverage: Optional[ConsumerArrayCoverage],
+        vendor: Optional[str] = None,
     ) -> None:
-        """Plan a 23andMe or AncestryDNA upload, in place, and say what it cannot give.
+        """Plan a genotype-export upload, in place, and say what it cannot give.
+
+        ``coverage`` is the vendor's audited chip manifest, which exists for 23andMe and
+        AncestryDNA only; every other export (``vendor`` names it) is told that its own
+        coverage is counted when it is read, with the two audited figures for scale.
 
         ACCEPTED as of 2026-11-12, and what changed is not the chip -- it is that the
         two things which made a chip dangerous are now fixed:
@@ -1690,9 +1709,19 @@ class FileProcessor:
         workflow["needs_report"] = True
         workflow["unsupported"] = False
         workflow["is_provisional"] = True
+        name = (
+            coverage.vendor
+            if coverage
+            else consumer_array.VENDOR_NAMES.get(vendor or "", "genotype table")
+        )
+        subject = (
+            "Genotype tables"
+            if name == "genotype table"
+            else f"{name} genotyping files"
+        )
         workflow["recommendations"].append(
-            f"<p>{coverage.vendor} genotyping files are read onto PharmCAT's own "
-            "positions by rs identifier before analysis:</p>"
+            f"<p>{subject} are read onto PharmCAT's own positions by rs identifier "
+            "before analysis:</p>"
         )
         workflow["recommendations"].append(
             "<p>Step 0: each rs identifier in your file is matched to PharmCAT's "
@@ -1707,26 +1736,58 @@ class FileProcessor:
             "were missed — rather than as a normal result built out of positions the "
             "chip does not carry.</p>"
         )
-        workflow["warnings"].append(
-            f"<p>{CAUTION_SVG} {coverage.article} {coverage.vendor} "
-            f"{coverage.best_chip} file carries {coverage.positions} of the "
-            f"{PHARMCAT_POSITIONS:,} positions PharmCAT calls on "
-            f"({coverage.positions_pct}), and {coverage.cyp2d6_positions} of the "
-            f"{PHARMCAT_CYP2D6_POSITIONS} that define CYP2D6. Expect a short report: "
-            "most genes will not be callable from a chip.</p>"
-        )
-        if coverage.missing_core:
+        if coverage:
+            workflow["warnings"].append(
+                f"<p>{CAUTION_SVG} {coverage.article} {coverage.vendor} "
+                f"{coverage.best_chip} file carries {coverage.positions} of the "
+                f"{PHARMCAT_POSITIONS:,} positions PharmCAT calls on "
+                f"({coverage.positions_pct}), and {coverage.cyp2d6_positions} of the "
+                f"{PHARMCAT_CYP2D6_POSITIONS} that define CYP2D6. Expect a short "
+                "report: most genes will not be callable from a chip.</p>"
+            )
+        else:
+            # "a 23andMe v5 file carries 229 of them and an AncestryDNA v2 file 380"
+            first, *rest = [
+                f"{c.article.lower()} {c.vendor} {c.best_chip} file"
+                + (" carries {} of them" if not i else " {}").format(c.positions)
+                for i, c in enumerate(CONSUMER_ARRAY_COVERAGE.values())
+            ]
+            measured = " and ".join([first, *rest])
+            workflow["warnings"].append(
+                f"<p>{CAUTION_SVG} When this file is read, it is counted against the "
+                f"{PHARMCAT_POSITIONS:,} positions PharmCAT calls on, and the report "
+                f"says how many it carries. For scale, {measured}. From a consumer "
+                "genotyping chip, expect a short report: most genes will not be "
+                "callable.</p>"
+            )
+        if vendor in ("plink", "illumina", "table"):
+            workflow["warnings"].append(
+                f"<p>{CAUTION_SVG} {subject} may report alleles on either strand. "
+                "Where a genotype matches PharmCAT's alleles only once complemented, "
+                "it is complemented. A position whose two alleles are each other's "
+                "complement (A/T or C/G) reads the same on both strands, so it is kept "
+                "only when the file has shown it is on the reference's plus strand, "
+                "and otherwise left out; the report counts both.</p>"
+            )
+        if coverage and coverage.missing_core:
             workflow["warnings"].append(
                 f"<p>{CAUTION_SVG} The variants that define the common CYP2D6 star "
                 f"alleles are absent from {coverage.vendor} {coverage.best_chip} by "
                 f"name: {coverage.missing_core}. CYP2D6 will not be called.</p>"
             )
-        workflow["warnings"].append(
-            f"<p>{CAUTION_SVG} rs35742686 (CYP2D6*3) and rs3064744 (the UGT1A1*28 TA "
-            "repeat) are absent from every version of every consumer array. The TA "
-            "repeat is also not a sequence a chip can report, so it could not be "
-            "converted even if it were there.</p>"
-        )
+        if coverage:
+            workflow["warnings"].append(
+                f"<p>{CAUTION_SVG} rs35742686 (CYP2D6*3) and rs3064744 (the UGT1A1*28 "
+                "TA repeat) are absent from every version of every 23andMe and "
+                "AncestryDNA chip. The TA repeat is also not a sequence a chip can "
+                "report, so it could not be converted even if it were there.</p>"
+            )
+        else:
+            workflow["warnings"].append(
+                f"<p>{CAUTION_SVG} rs3064744, the UGT1A1*28 TA repeat, is not a "
+                "sequence a genotyping chip reports, so it cannot be converted even "
+                "where the file carries it.</p>"
+            )
         workflow["warnings"].append(
             f"<p>{CAUTION_SVG} Genotyping chips cannot detect gene duplications or "
             "deletions at all, by any method — and those decide the phenotype for "
@@ -1734,11 +1795,12 @@ class FileProcessor:
             "number from read depth, is not run on this input: a chip has no reads."
             "</p>"
         )
-        workflow["warnings"].append(
-            f"<p>{CAUTION_SVG} The coverage above is counted from the vendor's "
-            "published manifest, which is the union of every revision of the chip, so "
-            "it is an upper bound on your own file rather than a typical one.</p>"
-        )
+        if coverage:
+            workflow["warnings"].append(
+                f"<p>{CAUTION_SVG} The coverage above is counted from the vendor's "
+                "published manifest, which is the union of every revision of the chip, "
+                "so it is an upper bound on your own file rather than a typical one.</p>"
+            )
         workflow["recommendations"].append(
             "<p>PharmCAT's own maintainers say of consumer-array data that it has "
             "“limited overlap with most of the gene definitions used by PharmCAT, "
@@ -1911,8 +1973,8 @@ class FileProcessor:
         - CRAM files: conversion to BAM with specific tools and considerations
         - BAM files: OptiType/HLA typing + PyPGx pipeline with detailed recommendations
         - VCF files: direct PyPGx + PharmCAT with outside calls
-        - 23andMe / AncestryDNA files: refused (a chip carries too little of
-          PharmCAT's position list, and PyPGx reads the gaps as reference)
+        - 23andMe / AncestryDNA files: read onto PharmCAT's positions by rs
+          identifier, without PyPGx (see _plan_consumer_array)
         - GVCF files: genotyped into a plain VCF (gatk-api's /gvcf-to-vcf, two GATK
           GenotypeGVCFs passes), then the same quick pipeline a VCF gets. A gVCF whose
           reference blocks are not GATK's <NON_REF>, and a GRCh37/hg19 gVCF, are
@@ -2128,7 +2190,9 @@ class FileProcessor:
         elif analysis.file_type == FileType.VCF:
             self._plan_variant_call_workflow(workflow, analysis)
 
-        # 23andMe and AncestryDNA: refused at upload, not analyzed.
+        # 23andMe and AncestryDNA: analyzed since 0.4.3 (#236), by rs identifier and
+        # without PyPGx -- see _plan_consumer_array. What follows is why they were
+        # refused until then, which is the argument that lane answers.
         #
         # The old copy here refused 23andMe for the wrong reason - "converted to VCF
         # first, and that conversion is not implemented yet" - which promises the
@@ -2158,6 +2222,10 @@ class FileProcessor:
             self._plan_consumer_array(
                 workflow, CONSUMER_ARRAY_COVERAGE[analysis.file_type]
             )
+        # Every other genotype export, read the same way. No vendor manifest has been
+        # audited for these, so the plan quotes none.
+        elif analysis.file_type == FileType.GENOTYPE_ARRAY:
+            self._plan_consumer_array(workflow, None, analysis.array_vendor)
 
         # FASTA - reference genome files
         elif analysis.file_type == FileType.FASTA:
@@ -2653,9 +2721,15 @@ class FileProcessor:
         pypgx_enabled: Optional[str] = None,
         report_enabled: Optional[str] = None,
         mtdna_enabled: Optional[str] = None,
+        sample_identifier: Optional[str] = None,
     ) -> Dict:
         """
         Process multiple uploaded files and determine the appropriate workflow.
+
+        A genotype upload that cannot be read as it arrived -- an archive, a PLINK
+        fileset, a report holding many samples -- is unpacked first
+        (genotype_upload.prepare_genotype_upload); ``sample_identifier`` names the
+        sample to take out of a multi-sample one.
 
         Args:
             files: List of uploaded files
@@ -2683,12 +2757,25 @@ class FileProcessor:
             # FileList is commonly alphabetical, so selecting sample.bam + sample.bai put
             # the .bai first and the whole upload was refused as "Unrecognized file
             # format: unknown" without ever mentioning the BAM sitting behind it.
+            # A PLINK fileset's .bim/.fam/.map are not second data files: they are read
+            # with its .bed/.ped, so they are saved beside it and never warned about.
+            companion_files = [
+                f
+                for f in files
+                if str(f.filename or "")
+                .lower()
+                .endswith(genotype_upload.PLINK_COMPANION_SUFFIXES)
+            ]
             data_files = [
                 f
                 for f in files
                 if not str(f.filename or "").lower().endswith(INDEX_FILE_SUFFIXES)
+                and f not in companion_files
             ]
-            primary_file = data_files[0] if data_files else files[0]
+            primary_file = (
+                data_files[0] if data_files else (companion_files or files)[0]
+            )
+            companion_files = [f for f in companion_files if f is not primary_file]
             index_files = [
                 str(f.filename or "")
                 for f in files
@@ -2739,12 +2826,55 @@ class FileProcessor:
                     files, primary_file, index_files, temp_file_path, saved_paths
                 )
 
+                companion_paths = []
+                for companion in companion_files:
+                    path = (
+                        self.temp_dir
+                        / f"upload_{upload_id}_{safe_upload_basename(companion.filename)}"
+                    )
+                    saved_paths.append(str(path))
+                    with open(path, "wb") as handle:
+                        while chunk := await companion.read(8 * 1024 * 1024):
+                            handle.write(chunk)
+                    companion_paths.append(path)
+
+                # An archive, a PLINK fileset or a multi-sample report becomes the one
+                # file analyzed. The upload as sent stays among saved_paths, so a
+                # refusal from here on removes it with the rest.
+                analyzed_path = temp_file_path
+                unpack_notes: List[str] = []
+                try:
+                    prepared = await asyncio.to_thread(
+                        genotype_upload.prepare_genotype_upload,
+                        temp_file_path,
+                        companion_paths,
+                        sample_identifier,
+                        str(primary_file.filename or "") or None,
+                    )
+                except genotype_upload.GenotypeUploadRefusal as refusal:
+                    # Plain text: the page shows an upload's refusal with textContent.
+                    _discard_saved_upload(saved_paths)
+                    return {"success": False, "error": str(refusal)}
+                if prepared is not None:
+                    analyzed_path = prepared.path
+                    saved_paths.extend(
+                        str(p) for p in prepared.created if p != prepared.path
+                    )
+                    # The analyzed file goes first: file_paths[0] is the pipeline's
+                    # --input.
+                    saved_paths.insert(0, str(prepared.path))
+                    unpack_notes = [html.escape(note) for note in prepared.notes]
+
                 # Process the file
-                result = await self.process_upload(str(temp_file_path))
+                result = await self.process_upload(str(analyzed_path))
 
                 if result["status"] != "success":
                     _discard_saved_upload(saved_paths)
                     return {"success": False, "error": result["error"]}
+                for note in unpack_notes:
+                    result["workflow"].setdefault("recommendations", []).insert(
+                        0, f"<p>{note}</p>"
+                    )
 
                 # Add file paths to result. The same list: a mate saved below lands in
                 # saved_paths too.

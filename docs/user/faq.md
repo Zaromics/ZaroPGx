@@ -20,9 +20,12 @@ VCF, BCF, gVCF, BAM, CRAM, SAM, and short-read FASTQ up to 20 GB, on GRCh38; a G
 BCF is lifted over. See {doc}`file-formats`.
 
 **Can I analyze my 23andMe or AncestryDNA file?**
-Not yet. A chip carries a small fraction of the positions PharmCAT calls on, and PyPGx would
-read the missing ones as reference, so a poor metabolizer could be reported as normal. The
-refusal explains this with the numbers for your chip.
+Yes, since 0.4.3, and MyHeritage, FamilyTreeDNA, Living DNA and PLINK files too. Upload the
+raw-data download as the vendor gave it, zipped or not; it is read onto PharmCAT's positions by
+rs identifier. Expect a short report: a chip carries a small fraction of the positions
+PharmCAT calls on, so most genes are reported as not called, each naming the alleles the
+chip could not assess. PyPGx is not run on a chip, because it would read the missing
+positions as reference. See {doc}`file-formats`.
 
 **Why are so many genes "Not called" from my VCF?**
 A variant-only VCF does not say which positions match the reference. See
@@ -47,7 +50,7 @@ about 40; FASTQ adds alignment.
 
 **Which tool versions does it use?**
 PharmCAT 3.4.0, PyPGx 0.27.0 (with Beagle 5.4), GATK 4.7.0.0, OptiType 1.5.0, mtDNA-Server 2
-v2.1.16, bcftools, samtools and HTSlib 1.24, Nextflow 25.10.8. Each report's Platform and
+v2.1.16, bcftools, samtools and HTSlib 1.25, Nextflow 25.10.9. Each report's Platform and
 Citations section lists what its run used, at the versions that ran; {doc}`credits` lists
 everything, with licenses and the papers to cite.
 

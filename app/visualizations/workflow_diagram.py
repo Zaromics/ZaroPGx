@@ -78,7 +78,8 @@ def render_with_kroki(
             if init_present:
                 return src
             # Force universal font and disable HTML labels (avoid <foreignObject> which WeasyPrint can't render)
-            header = "%%{init: { 'themeVariables': { 'fontFamily': 'sans-serif' }, 'flowchart': { 'htmlLabels': false } }}%%"
+            # dagre and classic: see job_workflow.MERMAID_INIT.
+            header = "%%{init: { 'themeVariables': { 'fontFamily': 'sans-serif' }, 'layout': 'dagre', 'look': 'classic', 'flowchart': { 'htmlLabels': false } }}%%"
             return f"{header}\n{src}"
         except Exception:
             return src

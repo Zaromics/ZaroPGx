@@ -53,8 +53,7 @@ def _fake_aiohttp(requested):
 def main(monkeypatch):
     import app.main as main
 
-    main.app.router.on_startup.clear()
-    main.app.router.on_shutdown.clear()
+    main.STARTUP_HOOKS.clear()
     monkeypatch.setenv("GATK_API_URL", "http://gatk-api:5000")
     return main
 

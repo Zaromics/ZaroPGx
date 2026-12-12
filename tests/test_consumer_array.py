@@ -457,7 +457,7 @@ def test_main_nf_refuses_to_run_pypgx_on_an_array():
     ).read_text(encoding="utf-8")
 
     assert (
-        "!params.skip_pypgx && ['23andme', 'ancestry'].contains(params.input_type)"
+        "!params.skip_pypgx && ['23andme', 'ancestry', 'array'].contains(params.input_type)"
         in main_nf
     )
     assert "requires --skip_pypgx" in main_nf

@@ -29,6 +29,13 @@ services:
       # Nor the unlisted-variant check's annotation (1 GB fetched): its reports say
       # the check did not run.
       - ANNOTATION_ENABLED=false
+      # Nor the genomes. On an empty ./reference the service started downloading,
+      # unpacking and indexing hg19, hg38, GRCh37 and PharmCAT's GRCh38 the moment
+      # it came up, beside the tests, for lanes that skip without them. The one file
+      # CI's lanes read from ./reference -- PharmCAT's position list, which a
+      # genotype export is read onto -- CI stages itself, pinned. A host with
+      # ./reference staged is unaffected: its download run was already done.
+      - DOWNLOAD_ON_STARTUP=false
   pharmcat:
     ports: !reset []
     # Its reference cache: the named volume by default, filled from Zenodo at first

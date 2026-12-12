@@ -15,6 +15,7 @@ import traceback
 import uuid
 import zipfile
 from asyncio import Queue
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, AsyncGenerator, Callable, Dict, List, Optional, Tuple
@@ -379,7 +380,23 @@ def _version_served() -> str:
     return f"{version}+{commit}" if commit else version
 
 
+# What runs once the server has started, in this order: the docs build
+# (ensure_docs_built_on_start), then the database and service checks (startup_event).
+# Each appends itself where it is defined. A list so the tests can empty it: both reach
+# for Postgres and the sibling containers. FastAPI's @app.on_event, which these used,
+# is deprecated in favor of a lifespan.
+STARTUP_HOOKS: List[Callable[[], Any]] = []
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
+    for hook in list(STARTUP_HOOKS):
+        await hook()
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="ZaroPGx, an Individual Pharmacogenomic Analysis Platform",
     description="An application with an API for processing genetic data and generating pharmacogenomic reports",
     version=APP_VERSION,
@@ -545,9 +562,11 @@ def _build_docs_if_stale() -> None:
         logger.warning(f"Docs build skipped or failed: {e}")
 
 
-@app.on_event("startup")
 async def ensure_docs_built_on_start() -> None:
     _build_docs_if_stale()
+
+
+STARTUP_HOOKS.append(ensure_docs_built_on_start)
 
 
 # Front-door auth gate (outermost). Default mode is open — a no-op for existing
@@ -1453,7 +1472,6 @@ async def services_status(
 
 
 # Wait for services to be ready
-@app.on_event("startup")
 async def startup_event():
     """Check if required services are ready before starting the app"""
     print("=================== STARTING ZaroPGx ===================")
@@ -1607,6 +1625,9 @@ Welcome to ZaroPGx, an intelligent individual pharmacogenomic analysis pipeline
 ZaroPGx is ready and listening for requests!
 """)
     logger.info("ZaroPGx startup complete")
+
+
+STARTUP_HOOKS.append(startup_event)
 
 
 # Add middleware to log all requests

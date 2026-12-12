@@ -662,8 +662,8 @@
                             <form action="/upload/genomic-data" method="post" enctype="multipart/form-data" id="uploadForm">
                             <div class="mb-3">
                                 <label for="genomicFile" class="form-label">Genomic File(s)</label>
-                                    <input class="form-control" type="file" id="genomicFile" name="files" accept=".vcf,.vcf.gz,.gvcf,.gvcf.gz,.bcf,.bam,.sam,.cram,.fastq,.fq,.fastq.gz,.fq.gz,.bai,.crai,.csi,.tbi,.idx" multiple required>
-                                    <div class="form-text">Upload a VCF datafile for pharmacogenomic analysis (GRCh38/hg38 supported, GRCh37/hg19 lifted over to GRCh38, T2T-CHM13 in development.) Index file may be included. Formats BAM, SAM, CRAM, BCF, gVCF, and FASTQ are in testing. Support for BED, 23andMe, AncestryDNA, and others is in development.</div>
+                                    <input class="form-control" type="file" id="genomicFile" name="files" accept=".vcf,.vcf.gz,.gvcf,.gvcf.gz,.bcf,.bam,.sam,.cram,.fastq,.fq,.fastq.gz,.fq.gz,.txt,.csv,.tsv,.zip,.txt.gz,.csv.gz,.bed,.bim,.fam,.ped,.map,.bai,.crai,.csi,.tbi,.idx" multiple required>
+                                    <div class="form-text">Upload a VCF datafile for pharmacogenomic analysis (GRCh38/hg38 supported, GRCh37/hg19 lifted over to GRCh38, T2T-CHM13 in development.) Index file may be included. Formats BAM, SAM, CRAM, BCF, gVCF, FASTQ, and genotyping exports (23andMe, AncestryDNA, MyHeritage, FamilyTreeDNA, Living DNA, PLINK) are in testing. Support for others is in development.</div>
                             </div>
                                 
                             <div class="mb-3">
@@ -2157,10 +2157,15 @@
             // The first file that is not an index, as the upload picks it. files[0]
             // is often the index: a file list is commonly alphabetical, and
             // sample.bai sorts before sample.bam, sample.crai before sample.cram.
+            // A PLINK fileset's .bim/.fam/.map are passed over the same way: the
+            // .bed or .ped is the file (and sample.map sorts before sample.ped).
             const INDEX_SUFFIXES = ['.bai', '.crai', '.csi', '.tbi', '.idx'];
+            const COMPANION_SUFFIXES = ['.bim', '.fam', '.map'];
             const isIndex = f => INDEX_SUFFIXES.some(s => f.name.toLowerCase().endsWith(s));
+            const isCompanion = f => COMPANION_SUFFIXES.some(s => f.name.toLowerCase().endsWith(s));
             const selected = Array.from(fileInput.files);
-            const file = selected.find(f => !isIndex(f));
+            const file = selected.find(f => !isIndex(f) && !isCompanion(f))
+                || selected.find(f => !isIndex(f));
             if (!file) {
                 alert('Only an index file is selected. Select the data file (VCF, BAM, CRAM, ...) as well.');
                 return;
@@ -2184,6 +2189,12 @@
                     const formData = new FormData();
                     formData.append('file', part, file.name);
                     formData.append('file_size', String(file.size));
+                    // Names the sample to take out of a file holding several, as the
+                    // upload does.
+                    const sampleField = document.getElementById('sampleIdentifier');
+                    if (sampleField && sampleField.value.trim()) {
+                        formData.append('sample_identifier', sampleField.value.trim());
+                    }
                     // The index files by name only: enough to pair one with the file.
                     selected.filter(isIndex).forEach(f => formData.append('index_names', f.name));
 
@@ -2207,7 +2218,10 @@
                     const rawData = result.header_info;
                     const compat = result.compat || {};
                     const headerInfo = {
-                        filename: result.original_filename || (rawData.file_info ? rawData.file_info.path.split('/').pop() : 'Unknown'),
+                        // The name the file was chosen under. The header's own path is the server's
+                        // temporary copy (tmpXXXXXXXX_<name>), which is not a name the user
+                        // has ever seen.
+                        filename: result.filename || file.name || 'Unknown',
                         file_type: rawData.file_info ? rawData.file_info.format : 'Unknown',
                         file_size: rawData.file_info ? rawData.file_info.size : undefined,
                         is_compressed: rawData.file_info ? rawData.file_info.compressed : undefined,
@@ -2264,7 +2278,7 @@
                             </h6>
                             <div class="row g-2">
                                 <div class="col-sm-4"><strong class="text-muted">Filename:</strong></div>
-                                <div class="col-sm-8"><span class="badge bg-secondary">${headerInfo.filename || 'Unknown'}</span></div>
+                                <div class="col-sm-8"><span class="badge bg-secondary">${escapeHtml(headerInfo.filename || 'Unknown')}</span></div>
 
                                 <div class="col-sm-4"><strong class="text-muted">File Type:</strong></div>
                                 <div class="col-sm-8"><span class="badge bg-info">${headerInfo.file_type ? headerInfo.file_type.toUpperCase() : 'UNKNOWN'}</span></div>
@@ -2358,7 +2372,7 @@
                                                     <div class="col-sm-3"><strong class="text-muted small">Sample Count:</strong></div>
                                                     <div class="col-sm-2"><span class="badge bg-success">${vcf.sample_count !== undefined ? vcf.sample_count : 'Unknown'}</span></div>
                                                     <div class="col-sm-3"><strong class="text-muted small">Sequencing Profile:</strong></div>
-                                                    <div class="col-sm-4"><span class="badge bg-info">${vcf.sequencing_profile ? vcf.sequencing_profile.replace('_', ' ').toUpperCase() : 'UNKNOWN'}</span></div>
+                                                    <div class="col-sm-4"><span class="badge bg-info">${vcf.sequencing_profile ? escapeHtml(vcf.sequencing_profile.replaceAll('_', ' ').toUpperCase()) : 'UNKNOWN'}</span></div>
                                                 </div>
                                                 <div class="row g-2 mt-2">
                                                     <div class="col-sm-3"><strong class="text-muted small">Variant Count:</strong></div>

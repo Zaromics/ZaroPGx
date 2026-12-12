@@ -38,13 +38,20 @@ RUN curl https://packages.adoptium.net/artifactory/api/gpg/key/public | gpg --de
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
-# Install bcftools, htslib, and samtools from source (as per PharmCAT)
-ENV BCFTOOLS_VERSION=1.24
-ENV HTSLIB_VERSION=1.24
-ENV SAMTOOLS_VERSION=1.24
+# Install bcftools, htslib, and samtools from source (as per PharmCAT), each tarball
+# checked against the SHA-256 GitHub records for the asset (tests/test_htslib_suite_pins.py).
+ENV BCFTOOLS_VERSION=1.25
+ENV HTSLIB_VERSION=1.25
+ENV SAMTOOLS_VERSION=1.25
+ARG HTSLIB_SHA256=158c271e4e2986bb2dd11283b640edc10c56695b293df77a109ce99480303730
+ARG BCFTOOLS_SHA256=f96e583d2315998645bb56756f1c8f230c489512db2655b0f623198ebc8a2d99
+ARG SAMTOOLS_SHA256=8bbd2b3cb447953149a74ab0b00e3ec4e88a789a27b8373a31fa6b5b2dee02b1
 RUN wget https://github.com/samtools/htslib/releases/download/${HTSLIB_VERSION}/htslib-${HTSLIB_VERSION}.tar.bz2 && \
     wget https://github.com/samtools/bcftools/releases/download/${BCFTOOLS_VERSION}/bcftools-${BCFTOOLS_VERSION}.tar.bz2 && \
     wget https://github.com/samtools/samtools/releases/download/${SAMTOOLS_VERSION}/samtools-${SAMTOOLS_VERSION}.tar.bz2 && \
+    echo "${HTSLIB_SHA256}  htslib-${HTSLIB_VERSION}.tar.bz2" | sha256sum -c - && \
+    echo "${BCFTOOLS_SHA256}  bcftools-${BCFTOOLS_VERSION}.tar.bz2" | sha256sum -c - && \
+    echo "${SAMTOOLS_SHA256}  samtools-${SAMTOOLS_VERSION}.tar.bz2" | sha256sum -c - && \
     tar -xjf htslib-${HTSLIB_VERSION}.tar.bz2 && \
     tar -xjf bcftools-${BCFTOOLS_VERSION}.tar.bz2 && \
     tar -xjf samtools-${SAMTOOLS_VERSION}.tar.bz2 && \
@@ -145,7 +152,7 @@ RUN if [ -d "/pharmcat/pipeline/pcat" ]; then \
 
 # Install uv for modern Python package management
 # uv from Astral's image, pinned by version and digest (tests/test_dockerfile_uv_pin.py).
-COPY --from=ghcr.io/astral-sh/uv:0.12.23@sha256:61d393e44e249f2e4b526b6c7ddcecce245946826e608e11c93ad4f5bba55b21 /uv /uvx /usr/local/bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb /uv /uvx /usr/local/bin/
 
 # Install PharmCAT Python dependencies (inside the container, NOT the wrapper)
 RUN uv pip install --system -r /pharmcat/pipeline/requirements.txt
