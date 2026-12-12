@@ -21,10 +21,13 @@ SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 def _script_pins() -> tuple[str, dict[str, str]]:
     text = SCRIPT.read_text(encoding="utf-8")
-    version = re.search(r'VERSION="\$\{HTSLIB_SUITE_VERSION:-([0-9.]+)\}"', text).group(1)
+    default = re.search(r'VERSION="\$\{HTSLIB_SUITE_VERSION:-([0-9.]+)\}"', text)
+    version = default.group(1)
     hashes = {
         tool: digest
-        for tool, pinned, digest in re.findall(r"^\s*(\w+)-([0-9.]+)\) echo ([0-9a-f]+) ;;", text, re.M)
+        for tool, pinned, digest in re.findall(
+            r"^\s*(\w+)-([0-9.]+)\) echo ([0-9a-f]+) ;;", text, re.M
+        )
         if pinned == version
     }
     return version, hashes
@@ -32,8 +35,12 @@ def _script_pins() -> tuple[str, dict[str, str]]:
 
 def _dockerfile_pins(path: Path) -> tuple[dict[str, str], dict[str, str]]:
     text = path.read_text(encoding="utf-8")
-    versions = dict(re.findall(r"^ENV (HTSLIB|BCFTOOLS|SAMTOOLS)_VERSION=(\S+)$", text, re.M))
-    hashes = dict(re.findall(r"^ARG (HTSLIB|BCFTOOLS|SAMTOOLS)_SHA256=(\S+)$", text, re.M))
+    versions = dict(
+        re.findall(r"^ENV (HTSLIB|BCFTOOLS|SAMTOOLS)_VERSION=(\S+)$", text, re.M)
+    )
+    hashes = dict(
+        re.findall(r"^ARG (HTSLIB|BCFTOOLS|SAMTOOLS)_SHA256=(\S+)$", text, re.M)
+    )
     return versions, hashes
 
 
@@ -56,8 +63,12 @@ def test_in_place_builds_match_the_script():
         versions, hashes = _dockerfile_pins(path)
         assert versions, f"{image}: no *_VERSION found in {path}"
         for tool, pinned in versions.items():
-            assert pinned == version, f"{image} builds {tool.lower()} {pinned}, the script {version}"
-            assert hashes.get(tool) == script_hashes[tool.lower()], f"{image}: {tool.lower()} hash"
+            assert (
+                pinned == version
+            ), f"{image} builds {tool.lower()} {pinned}, the script {version}"
+            assert (
+                hashes.get(tool) == script_hashes[tool.lower()]
+            ), f"{image}: {tool.lower()} hash"
 
 
 def test_in_place_builds_check_every_tarball_they_fetch():
