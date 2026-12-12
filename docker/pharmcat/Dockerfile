@@ -171,13 +171,17 @@ RUN chmod +x /pharmcat/pipeline/pharmcat_pipeline && \
     pharmcat_pipeline --help | head -5
 
 # Install wrapper API dependencies
+# The web stack is pinned like the science stack, so a rebuild installs what was
+# tested (tests/test_service_web_pins.py). Last refreshed 2026-12-12.
 RUN uv pip install --system \
-    requests \
-    psutil \
-    fastapi \
-    uvicorn \
-    httpx \
-    python-multipart
+    requests==2.34.2 \
+    psutil==7.2.2 \
+    fastapi==0.168.0 \
+    starlette==1.10.0 \
+    pydantic==2.14.4 \
+    uvicorn==0.56.0 \
+    httpx==0.29.0 \
+    python-multipart==0.0.34
 
 # Copy the wrapper script, start script, and workflow client
 COPY docker/pharmcat/pharmcat.py /app/

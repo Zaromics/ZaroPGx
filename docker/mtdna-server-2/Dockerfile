@@ -12,10 +12,13 @@ FROM quay.io/genepi/mtdna-server-2:v2.1.16
 RUN groupadd -r mtuser && useradd -r -g mtuser mtuser
 
 # curl for the Docker HEALTHCHECK; the rest is the FastAPI surface. pip comes
-# from the base image's conda root env, which also owns python 3.9+.
+# from the base image's conda root env, which also owns python 3.9+. The web stack
+# is pinned, so a rebuild installs what was tested (tests/test_service_web_pins.py),
+# at the newest releases that still support Python 3.9; last refreshed 2026-12-12.
 RUN apt-get update && apt-get install -y --no-install-recommends curl \
     && pip install --no-cache-dir \
-       "uvicorn[standard]" gunicorn fastapi python-multipart httpx httptools psutil \
+       "uvicorn[standard]==0.39.0" gunicorn==23.0.0 fastapi==0.128.8 starlette==0.49.3 \
+       pydantic==2.13.5 python-multipart==0.0.20 httpx==0.28.1 httptools==0.9.0 psutil==7.2.2 \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 

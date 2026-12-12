@@ -50,10 +50,13 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121ee
 # this pipeline (2.3.x exists, untested here).
 # The scientific stack is pinned too, at what was installed and validated: PyPGx's CNV
 # callers are pickled scikit-learn models loaded from the bundle, and fuc/pysam do the
-# variant calling, so a floating version changes calls between rebuilds.
+# variant calling, so a floating version changes calls between rebuilds. The web stack
+# is pinned too, so a rebuild installs what was tested (tests/test_service_web_pins.py);
+# last refreshed 2026-12-12.
 RUN uv pip install --system setuptools==80.9.0 "pandas==2.2.3" pypgx==0.28.0 fuc==0.38.0 \
     scikit-learn==1.9.1 numpy==2.5.3 scipy==1.18.1 pysam==0.24.1 \
-    autodocsumm psutil fastapi uvicorn httpx python-multipart
+    autodocsumm==0.2.15 psutil==7.2.2 fastapi==0.168.0 starlette==1.10.0 pydantic==2.14.4 \
+    uvicorn==0.56.0 httpx==0.29.0 python-multipart==0.0.34
 
 # Clone the matching PyPGx bundle repository
 # NB: pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81

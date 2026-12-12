@@ -39,9 +39,11 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121ee
 # Create virtual environment and install Python deps
 RUN uv venv /app/venv
 ENV PATH="/app/venv/bin:$PATH"
-# Pinned; last refreshed 2026-12-11, to uv.lock's versions where the lock has them.
-RUN uv pip install fastapi==0.168.0 uvicorn==0.56.0 httpx==0.29.0 python-dotenv==1.2.4 \
-    psutil==7.2.2 sqlalchemy==2.1.10 psycopg==3.3.10 requests==2.34.2
+# Pinned, Starlette and pydantic beside FastAPI (tests/test_service_web_pins.py); last
+# refreshed 2026-12-12, to uv.lock's versions where the lock has them.
+RUN uv pip install fastapi==0.168.0 starlette==1.10.0 pydantic==2.14.4 uvicorn==0.56.0 \
+    httpx==0.29.0 python-dotenv==1.2.4 psutil==7.2.2 sqlalchemy==2.1.10 psycopg==3.3.10 \
+    requests==2.34.2
 EXPOSE 5055
 
 ENTRYPOINT ["python3", "/opt/runner.py"]
