@@ -2207,7 +2207,10 @@
                     const rawData = result.header_info;
                     const compat = result.compat || {};
                     const headerInfo = {
-                        filename: result.original_filename || (rawData.file_info ? rawData.file_info.path.split('/').pop() : 'Unknown'),
+                        // The name the file was chosen under. The header's own path is the server's
+                        // temporary copy (tmpXXXXXXXX_<name>), which is not a name the user
+                        // has ever seen.
+                        filename: result.filename || file.name || 'Unknown',
                         file_type: rawData.file_info ? rawData.file_info.format : 'Unknown',
                         file_size: rawData.file_info ? rawData.file_info.size : undefined,
                         is_compressed: rawData.file_info ? rawData.file_info.compressed : undefined,
@@ -2264,7 +2267,7 @@
                             </h6>
                             <div class="row g-2">
                                 <div class="col-sm-4"><strong class="text-muted">Filename:</strong></div>
-                                <div class="col-sm-8"><span class="badge bg-secondary">${headerInfo.filename || 'Unknown'}</span></div>
+                                <div class="col-sm-8"><span class="badge bg-secondary">${escapeHtml(headerInfo.filename || 'Unknown')}</span></div>
 
                                 <div class="col-sm-4"><strong class="text-muted">File Type:</strong></div>
                                 <div class="col-sm-8"><span class="badge bg-info">${headerInfo.file_type ? headerInfo.file_type.toUpperCase() : 'UNKNOWN'}</span></div>
@@ -2358,7 +2361,7 @@
                                                     <div class="col-sm-3"><strong class="text-muted small">Sample Count:</strong></div>
                                                     <div class="col-sm-2"><span class="badge bg-success">${vcf.sample_count !== undefined ? vcf.sample_count : 'Unknown'}</span></div>
                                                     <div class="col-sm-3"><strong class="text-muted small">Sequencing Profile:</strong></div>
-                                                    <div class="col-sm-4"><span class="badge bg-info">${vcf.sequencing_profile ? vcf.sequencing_profile.replace('_', ' ').toUpperCase() : 'UNKNOWN'}</span></div>
+                                                    <div class="col-sm-4"><span class="badge bg-info">${vcf.sequencing_profile ? escapeHtml(vcf.sequencing_profile.replaceAll('_', ' ').toUpperCase()) : 'UNKNOWN'}</span></div>
                                                 </div>
                                                 <div class="row g-2 mt-2">
                                                     <div class="col-sm-3"><strong class="text-muted small">Variant Count:</strong></div>
