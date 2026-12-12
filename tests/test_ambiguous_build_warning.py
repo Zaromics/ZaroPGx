@@ -205,8 +205,7 @@ def _upload_ambiguous_vcf_and_capture_response(monkeypatch, tmp_path) -> dict:
     import app.main as main
     from app.api.routes import upload_router
 
-    main.app.router.on_startup.clear()
-    main.app.router.on_shutdown.clear()
+    main.STARTUP_HOOKS.clear()
 
     monkeypatch.setattr(
         upload_router, "create_patient", lambda db, identifier: uuid.uuid4()
