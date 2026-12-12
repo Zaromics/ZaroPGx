@@ -20,9 +20,11 @@ VCF, BCF, gVCF, BAM, CRAM, SAM, and short-read FASTQ up to 20 GB, on GRCh38; a G
 BCF is lifted over. See {doc}`file-formats`.
 
 **Can I analyze my 23andMe or AncestryDNA file?**
-Not yet. A chip carries a small fraction of the positions PharmCAT calls on, and PyPGx would
-read the missing ones as reference, so a poor metabolizer could be reported as normal. The
-refusal explains this with the numbers for your chip.
+Yes, since 0.4.3. Upload the raw-data `.txt` export; it is read onto PharmCAT's positions by
+rs identifier. Expect a short report: a chip carries a small fraction of the positions
+PharmCAT calls on, so most genes are reported as not called, each naming the alleles the
+chip could not assess. PyPGx is not run on a chip, because it would read the missing
+positions as reference. See {doc}`file-formats`.
 
 **Why are so many genes "Not called" from my VCF?**
 A variant-only VCF does not say which positions match the reference. See
