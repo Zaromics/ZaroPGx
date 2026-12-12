@@ -119,7 +119,7 @@ GNOMAD_CHROMS = frozenset(f"chr{c}" for c in (*(str(n) for n in range(1, 23)), "
 # installs, from the repository tag of that release rather than the wheel, and the
 # two are byte-identical (checked 2026-11-04).
 PHARMCAT_VERSION = "3.4.0"
-PYPGX_VERSION = "0.27.0"
+PYPGX_VERSION = "0.28.0"
 
 ENSEMBL = "https://ftp.ensembl.org/pub/release-116/gff3/homo_sapiens"
 GIAB = (
