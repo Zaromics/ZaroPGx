@@ -16,6 +16,7 @@ RUN groupadd -r zarouser && useradd -r -g zarouser zarouser
 # - glpk-utils: needed for OptiType ILP solver (glpsol)
 # - seqan-apps: provides yara_mapper and razers3
 # - samtools (BAM to FASTQ, the HLA-locus probe): built in the htslib stage above
+# OptiType itself is v1.5.0, installed by that tag's commit: a tag can be moved.
 # OptiType's scientific deps are pinned at what was installed and validated: the ILP
 # solve goes through pyomo, and a floating version could resolve a tie differently.
 # The web stack is pinned too, so a rebuild installs what was tested
@@ -28,7 +29,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     seqan-apps \
     curl \
     && pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir git+https://github.com/FRED-2/OptiType.git@v1.5.0 \
+    && pip install --no-cache-dir git+https://github.com/FRED-2/OptiType.git@407872e0eaf49fa3bc3112ebb71c4d739f0d6330 \
        pyomo==6.10.1 pandas==3.0.6 numpy==2.5.3 pysam==0.24.1 matplotlib==3.11.2 \
        "uvicorn[standard]==0.56.0" gunicorn==27.0.1 fastapi==0.168.0 starlette==1.10.0 \
        pydantic==2.14.4 python-multipart==0.0.34 httpx==0.29.0 httptools==0.9.0 psutil==7.2.2 \

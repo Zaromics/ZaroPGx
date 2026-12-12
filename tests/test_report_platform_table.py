@@ -129,9 +129,11 @@ def test_the_pinned_version_matches_the_dockerfile():
         Path(__file__).resolve().parents[1] / "docker" / "zarohla" / "Dockerfile"
     ).read_text(encoding="utf-8")
 
-    assert "OptiType.git@v" in dockerfile, (
-        "OptiType is no longer installed from a pinned tag; the reported version "
-        "would become whatever HEAD happened to be at build time"
+    import re
+
+    assert re.search(r"OptiType\.git@[0-9a-f]{40} ", dockerfile), (
+        "OptiType is no longer installed from a pinned commit; the reported "
+        "version would become whatever the tag or HEAD named at build time"
     )
 
 

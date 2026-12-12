@@ -74,6 +74,11 @@ def test_in_place_builds_match_the_script():
 def test_in_place_builds_check_every_tarball_they_fetch():
     for image, path in IN_PLACE.items():
         text = path.read_text(encoding="utf-8")
-        fetched = set(re.findall(r"releases/download/\$\{(\w+)_VERSION\}", text))
-        checked = set(re.findall(r'echo "\$\{(\w+)_SHA256\}  ', text))
+        # The htslib suite's own tarballs; every other download is
+        # test_image_downloads_verified.py's.
+        suite = r"(HTSLIB|BCFTOOLS|SAMTOOLS)"
+        fetched = set(
+            re.findall(r"releases/download/\$\{" + suite + r"_VERSION\}", text)
+        )
+        checked = set(re.findall(r'echo "\$\{' + suite + r"_SHA256\}  ", text))
         assert fetched and fetched == checked, (image, fetched, checked)
