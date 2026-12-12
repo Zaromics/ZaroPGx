@@ -76,10 +76,10 @@ def test_jobs_not_finished_are_counted(db_session):
 def test_the_route_answers_inside_the_container_only(
     override_db_dependency, db_session
 ):
+    from app import main as app_main
     from app.main import app
 
-    app.router.on_startup.clear()
-    app.router.on_shutdown.clear()
+    app_main.STARTUP_HOOKS.clear()
     JobService(db_session).create_job(
         JobCreate(workflow_type="genomic_analysis", name="busy")
     )

@@ -28,8 +28,7 @@ INDEX = Path("app/templates/index.html")
 def client():
     import app.main as main
 
-    main.app.router.on_startup.clear()
-    main.app.router.on_shutdown.clear()
+    main.STARTUP_HOOKS.clear()
     return TestClient(main.app)
 
 

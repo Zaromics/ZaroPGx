@@ -193,8 +193,7 @@ def test_inline_script_cannot_close_its_element(tmp_path, monkeypatch):
 def client():
     import app.main as main
 
-    main.app.router.on_startup.clear()
-    main.app.router.on_shutdown.clear()
+    main.STARTUP_HOOKS.clear()
     return TestClient(main.app)
 
 
