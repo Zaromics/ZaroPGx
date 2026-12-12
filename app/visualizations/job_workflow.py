@@ -340,10 +340,13 @@ def _mermaid_text(text: str) -> str:
 # Drawn large (30px type) because Kroki's PNG is exactly the size Mermaid lays the
 # diagram out at: at its 16px default, a run's diagram was about 650px wide and
 # soft printed across an A4 page. Labels are SVG text, not HTML (WeasyPrint cannot
-# draw HTML inside SVG), wrapping at 520px.
+# draw HTML inside SVG), wrapping at 520px. Layout and look are named: Mermaid 12
+# (Kroki 0.33 and later) defaults to the ELK layout and the "neo" look, which redraw
+# this diagram narrower and with right-angled edges and their labels bunched together;
+# dagre and classic draw it as Mermaid 11 did. Mermaid 11 accepts both and changes nothing.
 MERMAID_INIT = (
     "%%{init: {'themeVariables': {'fontFamily': 'Arial, sans-serif', "
-    "'fontSize': '30px'}, "
+    "'fontSize': '30px'}, 'layout': 'dagre', 'look': 'classic', "
     "'flowchart': {'htmlLabels': false, 'nodeSpacing': 60, 'rankSpacing': 80, "
     "'padding': 24, 'wrappingWidth': 520}}}%%"
 )

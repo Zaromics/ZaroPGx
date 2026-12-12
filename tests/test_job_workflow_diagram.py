@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
@@ -419,3 +420,17 @@ def test_each_step_is_coloured_by_its_stage_and_the_key_names_the_stages_run():
 )
 def test_durations_read_as_time(seconds, text):
     assert format_duration(seconds) == text
+
+
+def test_the_diagram_names_its_layout_and_look():
+    """Mermaid 12, which Kroki 0.33 and later carry, lays a flowchart out with ELK
+    and draws it in the "neo" look unless told otherwise: this diagram came out
+    narrower, its edges right-angled and their labels bunched. Both renderers'
+    headers name dagre and classic, which draw it as Mermaid 11 did."""
+    source = to_mermaid(build_job_graph(CRAM_STEPS, "cram"))
+    header = source.splitlines()[0]
+    assert "'layout': 'dagre'" in header and "'look': 'classic'" in header
+
+    root = Path(__file__).resolve().parents[1]
+    fallback = (root / "app" / "visualizations" / "workflow_diagram.py").read_text()
+    assert "'layout': 'dagre', 'look': 'classic'" in fallback
