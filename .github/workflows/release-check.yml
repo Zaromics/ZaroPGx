@@ -1,0 +1,58 @@
+name: Release check
+
+# A release starts by pushing an annotated tag vX.Y.Z on main's release commit
+# (docs/developer/contributing.md), and every image is then built from that tag.
+# A tag on the wrong commit, or on a tree whose version bump missed a file, is
+# found here, before anything is built from it rather than after an install
+# reports the wrong version.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    name: Tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # checkout can leave a lightweight copy of the tag; fetch the tag object itself.
+      - name: Fetch the tag and main
+        run: |
+          git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+          git fetch origin main
+
+      - name: The tag is annotated
+        run: |
+          kind="$(git cat-file -t "refs/tags/${GITHUB_REF_NAME}")"
+          if [ "$kind" != "tag" ]; then
+            echo "::error::${GITHUB_REF_NAME} is a lightweight tag (${kind}); releases use git tag -a"
+            exit 1
+          fi
+
+      - name: The tag is on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::${GITHUB_REF_NAME} points at ${GITHUB_SHA}, which is not on main"
+            exit 1
+          fi
+
+      - name: The tag names the version the tree declares
+        run: |
+          declared="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          if [ "v${declared}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::the tag is ${GITHUB_REF_NAME} but pyproject.toml declares ${declared}"
+            exit 1
+          fi
+
+      # The 15 files that declare the version, held to pyproject.toml's. Stdlib and
+      # pytest only, so no project install: --noconftest skips tests/conftest.py,
+      # which imports the app.
+      - name: Every version declaration agrees
+        run: pipx run --spec pytest==9.1.1 pytest -q -p no:cacheprovider --noconftest tests/test_version_declarations_agree.py

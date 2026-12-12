@@ -128,6 +128,32 @@ def test_a_bcf_or_gvcf_is_converted_first(step, fmt, label):
     assert (step, "pypgx_analysis") in _edges(graph)
 
 
+@pytest.mark.parametrize(
+    "fmt, label",
+    [
+        ("23andme", "23andMe file"),
+        ("ancestry", "AncestryDNA file"),
+        ("array", "genotype file"),
+        ("vcf", "genotype file"),
+    ],
+)
+def test_a_genotype_export_is_drawn_as_one_and_its_conversion_is_drawn(fmt, label):
+    """Every 23andMe and AncestryDNA job since 0.4.3 was drawn as an uploaded VCF going
+    straight to PharmCAT: the diagram knew no array_to_vcf step, so it dropped it."""
+    graph = build_job_graph(
+        [
+            ("header_analysis", C),
+            ("array_to_vcf", C),
+            ("pharmcat_analysis", C),
+            ("report_generation", C),
+        ],
+        fmt,
+    )
+    assert graph.node(INPUT).title == f"Uploaded {label}"
+    assert ("header_analysis", "array_to_vcf") in _edges(graph)
+    assert _labelled(graph)[("array_to_vcf", "pharmcat_analysis")] == "VCF"
+
+
 def test_a_skipped_or_failed_step_sits_off_the_data_path():
     graph = build_job_graph(
         [

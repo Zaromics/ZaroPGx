@@ -7,8 +7,8 @@ title: Development setup
 ## Requirements
 
 - Python 3.12 (exactly: `pyproject.toml` requires `>=3.12,<3.13`) and
-  [uv](https://docs.astral.sh/uv/) 0.12.23 or newer (`pyproject.toml`'s
-  `required-version`; CI and the images use exactly 0.12.23).
+  [uv](https://docs.astral.sh/uv/) 0.13.12 or newer (`pyproject.toml`'s
+  `required-version`; CI and the images use exactly 0.13.12).
 - Docker with Compose v2.24 or later. The test suite starts a PostgreSQL container, and the
   stack runs in Docker.
 - Git.
@@ -55,8 +55,16 @@ genome downloader stages).
 ```bash
 uv tool run black==26.10.0 --check app tests
 uv tool run isort==9.0.2 --check-only --profile black app tests
-uv tool run flake8==7.4.1 --select=E9,F63,F7,F82 app tests
+uv tool run flake8==7.4.1 --select=E9,F63,F7,F82 app tests docker scripts
+uv tool run --from shellcheck-py==0.11.0.1 shellcheck --severity=warning \
+  bootstrap.sh start-docker.sh scripts/*.sh scripts/getrm/*.sh \
+  pipelines/pgx/bin/input-args pipelines/pgx/bin/shared-path
+uv tool run --from shellcheck-py==0.11.0.1 shellcheck --severity=error docker/*/*.sh
 ```
+
+The services' scripts under `docker/` are held to shellcheck's errors only, since changing
+one means rebuilding its image. `tests/test_ci_shellcheck_covers_scripts.py` fails if a
+shell script is outside both lists.
 
 The versions are pinned to `uv.lock`; `tests/test_ci_lint_pins.py` fails if they drift.
 CI also runs a full `flake8 app tests` for information; it does not fail the build.
@@ -68,7 +76,7 @@ uv run pytest -q -m "not e2e"
 ```
 
 The suite runs against PostgreSQL, never SQLite: `tests/postgres.py` starts a throwaway
-`postgres:18.6` container built from `db/init`, or uses the database at
+`postgres:18.7` container built from `db/init`, or uses the database at
 `ZAROPGX_TEST_POSTGRES_URL`. See {doc}`testing` for the end-to-end suite.
 
 ## Database changes

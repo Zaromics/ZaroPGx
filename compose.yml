@@ -75,7 +75,7 @@ services:
   db:
     # Pinned to the minor: 18.x updates are in-place (no pg_upgrade), but a floating
     # tag changes the server under a live volume on any pull.
-    image: postgres:18.6
+    image: postgres:18.7
     container_name: pgx_db
     restart: unless-stopped
     environment:

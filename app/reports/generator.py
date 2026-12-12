@@ -2835,7 +2835,6 @@ def create_interactive_html_report(
             "pharmcat_assume_ref_methodology": pharmcat_assume_ref_methodology,
             "gvcf_provenance": gvcf_provenance,
             "array_provenance": array_provenance,
-            "array_provenance": array_provenance,
             "read_phase_coverage": read_phase_coverage,
             "pharmcat_phase_coverage": pharmcat_phase_coverage,
             "liftover_provenance": liftover_provenance,
@@ -4313,6 +4312,7 @@ def generate_report(
         "workflow_warnings": workflow_warnings,
         "pharmcat_assume_ref_methodology": pharmcat_assume_ref_methodology,
         "gvcf_provenance": gvcf_provenance,
+        "array_provenance": array_provenance,
         "liftover_provenance": liftover_provenance,
         # 159: run-derived provenance (each rendered only if resolved)
         "genome_build": matcher_meta["genome_build"],
@@ -5418,6 +5418,7 @@ def generate_report(
                 pharmcat_assume_ref_methodology=pharmcat_assume_ref_methodology,
                 liftover_provenance=liftover_provenance,
                 gvcf_provenance=gvcf_provenance,
+                array_provenance=array_provenance,
                 read_phase_coverage=_read_phase_coverage,
                 pharmcat_phase_coverage=_pharmcat_phase_coverage,
                 missing_positions_not_assumed=missing_positions_not_assumed,

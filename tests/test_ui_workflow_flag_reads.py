@@ -100,8 +100,7 @@ def _upload_grch37_and_capture_response(monkeypatch, tmp_path) -> dict:
     from app.api.routes import upload_router
     from app.api.utils.file_processor import FileProcessor
 
-    main.app.router.on_startup.clear()
-    main.app.router.on_shutdown.clear()
+    main.STARTUP_HOOKS.clear()
 
     monkeypatch.setattr(
         upload_router, "create_patient", lambda db, identifier: uuid.uuid4()

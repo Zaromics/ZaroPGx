@@ -214,11 +214,11 @@ def override_db_dependency(request, engine):
 
 @pytest.fixture
 def client(override_db_dependency, db_session):
+    from app import main as app_main
     from app.main import app
 
-    # Startup/shutdown hooks reach for Postgres and sibling containers.
-    app.router.on_startup.clear()
-    app.router.on_shutdown.clear()
+    # The startup hooks reach for Postgres and sibling containers.
+    app_main.STARTUP_HOOKS.clear()
     with TestClient(app) as test_client:
         yield test_client
 

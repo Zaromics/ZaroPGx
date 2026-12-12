@@ -64,6 +64,11 @@ git tag -a v<version> -m "ZaroPGx <version>"
 git push origin v<version>
 ```
 
+Pushing the tag runs the **Release check** workflow (`.github/workflows/release-check.yml`).
+It fails if the tag is not annotated, is not on `main`, or names a version other than the
+one `pyproject.toml` and the other version declarations give. Wait for it to pass before
+building: every image is built from this tag.
+
 **3. Build and push the bake targets together, from a tree that is on the tag.** Every
 target's build context is the repository root, so a release is only as correct as the tree
 it is built in; a second working tree is the straightforward way to be sure of that. Pass
