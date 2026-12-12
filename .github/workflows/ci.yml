@@ -45,7 +45,7 @@ jobs:
       # it), the versions `uv sync --all-extras --dev` gives a developer. flake8's own
       # plugins (pyflakes, pycodestyle) still float within its ranges.
       - name: Install lint tools
-        run: uv tool install black==26.10.0 && uv tool install isort==9.0.2 && uv tool install flake8==7.4.1
+        run: uv tool install black==26.12.0 && uv tool install isort==9.0.2 && uv tool install flake8==7.5.0
 
       - name: black
         run: uv tool run black --check app tests

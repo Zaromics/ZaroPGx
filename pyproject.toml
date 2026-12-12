@@ -32,7 +32,7 @@ dependencies = [
   "weasyprint>=70.0,<71.0", # Capped at major: each major has changed page layout.
   "jinja2>=3.1.6,<4.0.0",
   # WeasyPrint and ReportLab draw images with it; the tests read the diagram's PNG.
-  "pillow>=11.3.0,<13.0.0",
+  "pillow>=11.3.0,<14.0.0",
   "reportlab>=4.4.3,<6.0.0", # Professional PDF generation lane
   # HTTP and async utilities
   "requests>=2.32.4,<3.0.0",
