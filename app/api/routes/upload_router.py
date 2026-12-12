@@ -1245,12 +1245,127 @@ async def stop_job_work(job_service: JobService, job_id: str) -> None:
         logger.warning(f"Could not stop the sidecars for failed job {job_id}: {exc}")
 
 
+# What a job interrupted by a restart says, on the page and in its log. Its files are
+# released when it fails (JobService._release_job_files), so the way on is a new upload.
+INTERRUPTED_REASON = (
+    "Interrupted: ZaroPGx restarted while this job was running, and its run was "
+    "lost. Upload the file again to analyze it."
+)
+
+
+async def fail_interrupted_job(job_service: JobService, job_id: str) -> None:
+    """Fail a job whose run a restart lost, naming the restart in the step it stopped.
+
+    The page prints the first failed step's own error (JobService.get_job_progress),
+    so the reason goes on the step that was running, or, caught between steps, on
+    the next one due. Whatever is still working on the job is stopped first, as for
+    any failure (stop_job_work).
+    """
+    await stop_job_work(job_service, job_id)
+    steps = await asyncio.to_thread(job_service.get_job_steps, job_id) or []
+    states = [(step, str(getattr(step.status, "value", step.status))) for step in steps]
+    stopped = [step for step, state in states if state == StepStatus.RUNNING.value]
+    if not stopped:
+        stopped = [step for step, state in states if state == StepStatus.PENDING.value][
+            :1
+        ]
+    for step in stopped:
+        job_service.update_job_step(
+            job_id,
+            step.step_name,
+            JobStepUpdate(
+                status=StepStatus.FAILED, error_details={"error": INTERRUPTED_REASON}
+            ),
+        )
+    job_service.update_job(job_id, JobUpdate(status=JobStatus.FAILED))
+    job_service.log_job_event(
+        job_id,
+        JobLogCreate(
+            step_name=stopped[0].step_name if stopped else None,
+            log_level=LogLevel.ERROR,
+            message=INTERRUPTED_REASON,
+        ),
+    )
+
+
+def _open_job_service():
+    """A JobService on its own session, for a watch that outlives any request."""
+    db = SessionLocal()
+    return JobService(db), db
+
+
+def _unfinished_jobs():
+    """(job id, patient id, started) for every job not yet completed, failed or cancelled."""
+    from app.api.db import Job
+
+    db = SessionLocal()
+    try:
+        rows = (
+            db.query(Job)
+            .filter(Job.status.in_([JobStatus.PENDING, JobStatus.RUNNING]))
+            .all()
+        )
+        return [
+            (
+                str(row.id),
+                (row.job_metadata or {}).get("patient_id"),
+                row.started_at or row.created_at,
+            )
+            for row in rows
+        ]
+    finally:
+        db.close()
+
+
+async def _watch_resumed_job(
+    job_id: str, patient_id: Optional[str], started_at: Optional[datetime]
+) -> None:
+    """Watch one unfinished job again, by the run key and outdir its submission used."""
+    job_service, db = _open_job_service()
+    try:
+        if not patient_id:
+            # The run key is "<patient>_<job>"; without the patient there is no run
+            # to ask about, and nothing else will ever finish this job.
+            logger.error(f"Job {job_id} names no patient; failing it as interrupted")
+            await fail_interrupted_job(job_service, job_id)
+            return
+        await wait_for_nextflow_completion(
+            job_service,
+            job_id,
+            os.getenv("NEXTFLOW_RUNNER_URL", "http://nextflow:5055"),
+            f"{patient_id}_{job_id}",
+            f"/data/reports/{patient_id}/{job_id}",
+            started_at=started_at,
+        )
+    finally:
+        if db is not None:
+            db.close()
+
+
+async def resume_unfinished_jobs() -> int:
+    """Watch every unfinished job again; run when the app starts.
+
+    The poll in wait_for_nextflow_completion was the only thing watching a run, and it
+    lived in the app's memory: an app restart left the job `running` for good, even
+    when Nextflow finished it. Each unfinished job is watched again from where its run
+    is now. A run that completed goes on to its reports; one the runner still has is
+    followed to its end; one the runner no longer knows, because it restarted too, is
+    failed with that reason. Returns how many jobs were picked up.
+    """
+    unfinished = await asyncio.to_thread(_unfinished_jobs)
+    for job_id, patient_id, started_at in unfinished:
+        logger.info(f"Watching unfinished job {job_id} again after a restart")
+        schedule_coroutine(_watch_resumed_job(job_id, patient_id, started_at))
+    return len(unfinished)
+
+
 async def wait_for_nextflow_completion(
     job_service: JobService,
     job_id: str,
     nextflow_url: str,
     job_key: str,
     outdir: str,
+    started_at: Optional[datetime] = None,
 ):
     """
     Wait for Nextflow job completion and coordinate with WorkflowProgressCalculator.
@@ -1263,24 +1378,39 @@ async def wait_for_nextflow_completion(
     :func:`_nextflow_max_wait_seconds`). A job that never reaches a terminal Nextflow
     state is marked FAILED with a JobLog naming the limit, rather than polling forever.
 
+    A runner that answers 404 for the run has lost it: it keeps its runs in memory, so
+    it restarted. Nothing can carry that run on, and the job is failed with the restart
+    named in the step it stopped (fail_interrupted_job).
+
     Args:
         job_service: Workflow service instance
         job_id: The workflow ID
         nextflow_url: Nextflow runner URL
         job_key: Nextflow job key
         outdir: Output directory path
+        started_at: When the run started, for a watch resumed after the app
+            restarted (resume_unfinished_jobs). The deadline counts from it, so
+            resuming never grants a fresh window. None for a run started just now.
     """
     try:
         logger.info(f"Waiting for Nextflow completion for job {job_id}")
 
         max_wait_seconds = _nextflow_max_wait_seconds()
         deadline = time.monotonic() + max_wait_seconds
+        if started_at is not None:
+            if started_at.tzinfo is None:
+                started_at = started_at.replace(tzinfo=timezone.utc)
+            elapsed = (datetime.now(timezone.utc) - started_at).total_seconds()
+            deadline -= max(0.0, elapsed)
 
-        # Log that Nextflow execution has started
         log_data = JobLogCreate(
             step_name="nextflow_executor",
             log_level=LogLevel.INFO,
-            message="Nextflow pipeline started - individual containers will report progress",
+            message=(
+                "Watching the Nextflow run again after the app restarted"
+                if started_at is not None
+                else "Nextflow pipeline started - individual containers will report progress"
+            ),
         )
         job_service.log_job_event(job_id, log_data)
 
@@ -1416,6 +1546,21 @@ async def wait_for_nextflow_completion(
                         )
                         job_service.log_job_event(job_id, log_data)
                         break
+
+                elif response.status_code == 404:
+                    current_status = getattr(job, "status", None)
+                    if current_status in TERMINAL_JOB_STATUSES:
+                        logger.warning(
+                            f"Nextflow no longer knows run {job_key}, but job "
+                            f"{job_id} is already {current_status}; leaving it"
+                        )
+                        break
+                    logger.error(
+                        f"Nextflow no longer knows run {job_key} for job {job_id}; "
+                        "the runner restarted while it ran"
+                    )
+                    await fail_interrupted_job(job_service, job_id)
+                    break
 
                 # Wait before next check, but never sleep past the deadline
                 await asyncio.sleep(min(5, max(0.0, deadline - time.monotonic())))

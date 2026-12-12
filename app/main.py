@@ -1630,6 +1630,26 @@ ZaroPGx is ready and listening for requests!
 STARTUP_HOOKS.append(startup_event)
 
 
+async def resume_unfinished_jobs_on_start():
+    """Watch again every job a restart left unfinished (upload_router.resume_unfinished_jobs).
+
+    After startup_event, which migrates the database the jobs are read from. The
+    watches run in the background; startup does not wait for any of them. A failure
+    here is logged and never stops the app from starting.
+    """
+    from app.api.routes.upload_router import resume_unfinished_jobs
+
+    try:
+        count = await resume_unfinished_jobs()
+        if count:
+            logger.info("Watching %d unfinished job(s) again after a restart", count)
+    except Exception as exc:
+        logger.error("Could not resume unfinished jobs: %s", exc)
+
+
+STARTUP_HOOKS.append(resume_unfinished_jobs_on_start)
+
+
 # Add middleware to log all requests
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
