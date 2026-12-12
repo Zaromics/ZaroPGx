@@ -10,7 +10,7 @@ title: Testing
 uv run pytest -q -m "not e2e"
 ```
 
-It needs Docker: `tests/postgres.py` starts a throwaway `postgres:18.6` container, its data on
+It needs Docker: `tests/postgres.py` starts a throwaway `postgres:18.7` container, its data on
 tmpfs, built from `db/init` exactly as production is, and empties the tables each test wrote
 to after it. To use a database you already run, set `ZAROPGX_TEST_POSTGRES_URL` (the role must
 be `zaropgx_user`); the schema is built on it if missing. Under `CI=true` a missing database is
@@ -84,10 +84,16 @@ holds `reference.fna.bgz` and its `.fai` and `.gzi`.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push and pull request:
+`.github/workflows/ci.yml` runs on every pull request, testing its merge with `main`, and
+on every push to `main`. A branch without a pull request can be run from the repository's
+Actions tab (**Run workflow**).
 
-- **Lint**: black, isort and flake8 at the versions in {doc}`development-setup`.
+- **Lint**: black, isort and flake8 at the versions in {doc}`development-setup`; shellcheck
+  on every shell script; actionlint on the workflow itself.
+- **Docs**: this documentation, built as Read the Docs builds it, warnings as errors.
 - **Tests**: the unit suite, with Node 22, Pango and the Liberation fonts installed.
 - **E2E (compose)**: the VCF lane, through the API and through the web page in Chromium.
   It keeps PharmCAT's reference in the Actions cache and downloads it from Zenodo only
-  when the cache is empty.
+  when the cache is empty. The genome downloader does not run there; CI stages the one
+  file those lanes read from `./reference`, PharmCAT's position list, from its pinned
+  release asset.

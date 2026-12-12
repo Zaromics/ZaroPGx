@@ -51,14 +51,20 @@ RUN apt-get update && \
 
 # Install uv package manager
 # uv from Astral's image, pinned by version and digest (tests/test_dockerfile_uv_pin.py).
-COPY --from=ghcr.io/astral-sh/uv:0.12.23@sha256:61d393e44e249f2e4b526b6c7ddcecce245946826e608e11c93ad4f5bba55b21 /uv /uvx /usr/local/bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb /uv /uvx /usr/local/bin/
 
 # Install htslib + bcftools from pinned release tarballs
-# (reproducible and faster than building git HEAD; matches the pharmcat container)
-ENV HTSLIB_VERSION=1.24
-ENV BCFTOOLS_VERSION=1.24
+# (reproducible and faster than building git HEAD; matches the pharmcat container),
+# each checked against the SHA-256 GitHub records for the asset
+# (tests/test_htslib_suite_pins.py).
+ENV HTSLIB_VERSION=1.25
+ENV BCFTOOLS_VERSION=1.25
+ARG HTSLIB_SHA256=158c271e4e2986bb2dd11283b640edc10c56695b293df77a109ce99480303730
+ARG BCFTOOLS_SHA256=f96e583d2315998645bb56756f1c8f230c489512db2655b0f623198ebc8a2d99
 RUN curl -fsSL -O https://github.com/samtools/htslib/releases/download/${HTSLIB_VERSION}/htslib-${HTSLIB_VERSION}.tar.bz2 && \
     curl -fsSL -O https://github.com/samtools/bcftools/releases/download/${BCFTOOLS_VERSION}/bcftools-${BCFTOOLS_VERSION}.tar.bz2 && \
+    echo "${HTSLIB_SHA256}  htslib-${HTSLIB_VERSION}.tar.bz2" | sha256sum -c - && \
+    echo "${BCFTOOLS_SHA256}  bcftools-${BCFTOOLS_VERSION}.tar.bz2" | sha256sum -c - && \
     tar -xjf htslib-${HTSLIB_VERSION}.tar.bz2 && \
     tar -xjf bcftools-${BCFTOOLS_VERSION}.tar.bz2 && \
     cd htslib-${HTSLIB_VERSION} && \

@@ -1,4 +1,4 @@
-# htslib/bcftools/samtools 1.24 built from the upstream tarballs rather than taken from
+# htslib/bcftools/samtools 1.25 built from the upstream tarballs rather than taken from
 # Debian: trixie ships 1.21, listed vulnerable to the CRAM-decoder and GZI CVEs fixed
 # upstream in 1.21.1. The same version the pharmcat and app images build. See
 # docker/common/build-htslib-suite.sh.
@@ -42,7 +42,7 @@ RUN mkdir -p /app /data /reference /tmp/pypgx
 
 # Install uv and use it for Python deps
 # uv from Astral's image, pinned by version and digest (tests/test_dockerfile_uv_pin.py).
-COPY --from=ghcr.io/astral-sh/uv:0.12.23@sha256:61d393e44e249f2e4b526b6c7ddcecce245946826e608e11c93ad4f5bba55b21 /uv /uvx /usr/local/bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb /uv /uvx /usr/local/bin/
 # Install PyPGx and dependencies (ensure compatibility with Python 3.12).
 # pandas is pinned <3: pypgx 0.26+ breaks on pandas 3.x with
 # "ValueError: setting an array element with a sequence" in its string handling,

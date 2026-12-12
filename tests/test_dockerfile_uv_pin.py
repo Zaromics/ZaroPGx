@@ -141,6 +141,9 @@ def test_ci_installs_the_uv_the_images_copy():
     for with_block in steps:
         versions = re.findall(r'^\s+version: "([^"]+)"$', with_block, re.M)
         assert versions == [_pinned_version()], with_block
+        # Without it setup-uv installs a uv it has no checksum for, unverified (it
+        # did: setup-uv 10.2.0 knew none for 0.12.23).
+        assert re.search(r"^\s+require-checksums: true$", with_block, re.M), with_block
 
 
 def test_pyproject_requires_at_least_that_uv():

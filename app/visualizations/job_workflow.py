@@ -41,6 +41,11 @@ INPUT = "input"
 # report's Platform table gives that component; it is dropped when unknown.
 STEP_LABELS = {
     "header_analysis": ("Read the file's header", "ZaroPGx {v}", "ZaroPGx"),
+    "array_to_vcf": (
+        "Read onto PharmCAT's positions by rs identifier",
+        "ZaroPGx {v}",
+        "ZaroPGx",
+    ),
     "bcf_to_vcf": ("BCF to VCF", "bcftools", ""),
     "gvcf_to_vcf": (
         "Genotype the gVCF, at PharmCAT's positions and genome-wide",
@@ -73,6 +78,7 @@ STAGES = (
         "preparation",
         "Preparation",
         (
+            "array_to_vcf",
             "bcf_to_vcf",
             "gvcf_to_vcf",
             "liftover",
@@ -136,6 +142,11 @@ INPUT_FORMATS = {
     "cram": "CRAM",
     "sam": "SAM",
     "fastq": "FASTQ",
+    # Genotype exports, by the job's recorded type; a job recorded as anything else
+    # whose steps include array_to_vcf is a genotype file of unrecorded origin.
+    "23andme": "23andMe",
+    "ancestry": "AncestryDNA",
+    "array": "genotype",
     # The steps say "converted to BAM" but the job does not say from what.
     "cram_or_sam": "CRAM or SAM",
 }
@@ -184,13 +195,15 @@ def input_format(file_type: Optional[str], step_names: Iterable[str]) -> str:
     """The uploaded file's format: from the steps where they settle it, else the
     job's recorded file type when the steps agree with it."""
     steps = set(step_names)
+    declared = str(file_type or "").lower()
+    if "array_to_vcf" in steps:
+        return declared if declared in {"23andme", "ancestry", "array"} else "array"
     if "gvcf_to_vcf" in steps:
         return "gvcf"
     if "bcf_to_vcf" in steps:
         return "bcf"
     if "gatk_alignment" in steps:
         return "fastq"
-    declared = str(file_type or "").lower()
     converted = "gatk_cram_sam_to_bam" in steps
     if converted:
         return declared if declared in {"cram", "sam"} else "cram_or_sam"
@@ -300,7 +313,8 @@ def build_job_graph(
             pharmcat_inputs.append(("pypgx_bam2vcf", "VCF", ""))
         mtdna_source = bam
     else:
-        converted = step("bcf_to_vcf", current)
+        converted = step("array_to_vcf", current)
+        converted = step("bcf_to_vcf", converted)
         converted = step("gvcf_to_vcf", converted)
         vcf = step("liftover", converted)
         pharmcat_inputs.append((vcf, "VCF", ""))
@@ -340,10 +354,13 @@ def _mermaid_text(text: str) -> str:
 # Drawn large (30px type) because Kroki's PNG is exactly the size Mermaid lays the
 # diagram out at: at its 16px default, a run's diagram was about 650px wide and
 # soft printed across an A4 page. Labels are SVG text, not HTML (WeasyPrint cannot
-# draw HTML inside SVG), wrapping at 520px.
+# draw HTML inside SVG), wrapping at 520px. Layout and look are named: Mermaid 12
+# (Kroki 0.33 and later) defaults to the ELK layout and the "neo" look, which redraw
+# this diagram narrower and with right-angled edges and their labels bunched together;
+# dagre and classic draw it as Mermaid 11 did. Mermaid 11 accepts both and changes nothing.
 MERMAID_INIT = (
     "%%{init: {'themeVariables': {'fontFamily': 'Arial, sans-serif', "
-    "'fontSize': '30px'}, "
+    "'fontSize': '30px'}, 'layout': 'dagre', 'look': 'classic', "
     "'flowchart': {'htmlLabels': false, 'nodeSpacing': 60, 'rankSpacing': 80, "
     "'padding': 24, 'wrappingWidth': 520}}}%%"
 )

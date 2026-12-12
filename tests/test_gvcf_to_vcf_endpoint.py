@@ -2515,13 +2515,23 @@ def test_a_tampered_reverse_chain_is_refused(gatk_api, tmp_path):
 def test_counting_records_reads_plain_and_gzipped(gatk_api, tmp_path):
     """The all-or-nothing guard and the cache-hit check both rest on this count."""
     plain = tmp_path / "a.vcf"
-    plain.write_text("##h\n#CHROM\nchr1\t1\t.\tA\tG\t.\t.\t.\n", encoding="utf-8")
+    # A trailing blank line is not a record.
+    plain.write_text("##h\n#CHROM\nchr1\t1\t.\tA\tG\t.\t.\t.\n\n", encoding="utf-8")
     squashed = tmp_path / "b.vcf.gz"
     squashed.write_bytes(gzip.compress(plain.read_bytes()))
 
     assert gatk_api.count_vcf_records(str(plain)) == 1
     assert gatk_api.count_vcf_records(str(squashed)) == 1
     assert gatk_api.count_vcf_records(str(tmp_path / "absent.vcf")) == 0
+
+
+def test_counting_records_is_defined_once():
+    """It was defined twice; the second replaced the first at import, and the two
+    disagreed on blank lines, so the one a reader found first was not the one run."""
+    source = (
+        Path(__file__).resolve().parents[1] / "docker" / "gatk-api" / "gatk_api.py"
+    ).read_text(encoding="utf-8")
+    assert source.count("\ndef count_vcf_records(") == 1
 
 
 def test_the_step_row_says_the_rename_happened(client, tools, gatk_api, monkeypatch):

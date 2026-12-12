@@ -75,7 +75,7 @@ services:
   db:
     # Pinned to the minor: 18.x updates are in-place (no pg_upgrade), but a floating
     # tag changes the server under a live volume on any pull.
-    image: postgres:18.6
+    image: postgres:18.7
     container_name: pgx_db
     restart: unless-stopped
     environment:
@@ -488,7 +488,7 @@ services:
 
   # Kroki Service for diagram and visual rendering
   kroki:
-    image: yuzutech/kroki:0.32.1
+    image: yuzutech/kroki:0.38.0
     container_name: pgx_kroki
     restart: unless-stopped
     depends_on:
@@ -512,7 +512,7 @@ services:
 
 
   mermaid:
-    image: yuzutech/kroki-mermaid:0.32.1
+    image: yuzutech/kroki-mermaid:0.38.0
     container_name: pgx_kroki_mermaid
     restart: unless-stopped
     command: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-software-rasterizer", "--disable-gpu", "--disable-features=GlobalMediaControls"]

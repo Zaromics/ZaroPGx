@@ -175,8 +175,9 @@ COLD_BOOT_PROBE = textwrap.dedent("""
     from app.main import app
 
     app.dependency_overrides[get_db] = lambda: iter([None])
-    app.router.on_startup.clear()
-    app.router.on_shutdown.clear()
+    from app import main as app_main
+
+    app_main.STARTUP_HOOKS.clear()
 
     out = {}
     with TestClient(app) as client:
