@@ -8,7 +8,7 @@ never one holding data you keep (the test writes a synthetic patient to it):
       -e hapi.fhir.implementationguides.gr.version=3.0.0 \\
       -e hapi.fhir.implementationguides.gr.installMode=STORE_AND_INSTALL \\
       -e hapi.fhir.implementationguides.gr.fetchDependencies=true \\
-      hapiproject/hapi:v8.12.0-2
+      hapiproject/hapi:v9.0.0-1
     ZAROPGX_FHIR_TEST_URL=http://127.0.0.1:18090/fhir \\
       pytest tests/test_fhir_push_hapi.py
 

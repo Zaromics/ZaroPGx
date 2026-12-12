@@ -136,7 +136,7 @@ genome-downloader:
                among them), installed by uv (MIT OR Apache-2.0), which the
                image keeps.
 Unmodified upstream images: PostgreSQL 18.7 (PostgreSQL License), HAPI FHIR JPA
-Server 8.12.0 (Apache-2.0), Kroki 0.38.0 with Mermaid 12.3.0 (MIT).
+Server 9.0.0 (Apache-2.0), Kroki 0.38.0 with Mermaid 12.3.0 (MIT).
 
 uv and uvx 0.13.12 (MIT OR Apache-2.0), https://github.com/astral-sh/uv, copied
 unmodified from Astral's image ghcr.io/astral-sh/uv, are in the app, gatk-api,
