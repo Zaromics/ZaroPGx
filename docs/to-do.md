@@ -626,7 +626,9 @@ Open:
   8%, and on to 100); (3) only then consider visual snapshots.
 
 - [DONE Nov 2026, fix/failed-job-reason] A failed job's page shows the failing step's own
-  error message. Still silent: a job that fails with no step marked failed.
+  error message. [DONE Dec 2026, fix/every-failure-names-its-reason] So does a job that
+  fails outside any service: Nextflow's own failure, a crash in report generation, the
+  wait deadline, a run that never started.
 
 ## Data & Database
 
