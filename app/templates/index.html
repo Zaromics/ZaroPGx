@@ -1102,8 +1102,20 @@
                 return `${value.toFixed(decimals)} ${units[unit]}`;
             };
 
-            // Function to add log message - make it globally available
+            // Function to add log message - make it globally available.
+            // A line said again within the last few is not printed twice: the
+            // services report a step's start both as the step's message and as a
+            // log line, and the two arrive back to back.
+            const recentLogLines = [];
             window.addLogMessage = function(message, type = 'info') {
+                const said = String(message).trim();
+                if (said && recentLogLines.includes(said)) {
+                    return;
+                }
+                recentLogLines.push(said);
+                if (recentLogLines.length > 6) {
+                    recentLogLines.shift();
+                }
                 const timestamp = new Date().toLocaleTimeString();
                 const logEntry = document.createElement('div');
                 logEntry.className = `text-${type}`;
@@ -3303,6 +3315,10 @@
                 return;
             }
             
+            // The state each step was last shown in, so a step's header is printed
+            // when its state changes, not on every message it sends while running.
+            const stepStateShown = {};
+
             // Stop any existing workflow monitoring
             if (workflowMonitor) {
                 console.log('Disconnecting existing workflow monitor');
@@ -3523,18 +3539,16 @@
                         console.log('Step name:', data.step_name, 'Status:', data.status);
                         // Update stage indicators using simple glyph system
                         window.GlyphManager.updateStageIndicators(data.step_name, data.status);
-                        window.addLogMessage(`Step ${data.step_name}: ${data.status}`, 'info');
+                        if (stepStateShown[data.step_name] !== data.status) {
+                            stepStateShown[data.step_name] = data.status;
+                            const took = data.status === 'completed' && data.duration_seconds
+                                ? ` (${data.duration_seconds}s)` : '';
+                            window.addLogMessage(`Step ${data.step_name}: ${data.status}${took}`, 'info');
+                        }
                         // The sidecar's own account of what the step did. Carries the
                         // liftover drop count, which is otherwise never shown.
                         if (data.message) {
                             window.addLogMessage(`  ${data.message}`, 'info');
-                        }
-                        // Also add more detailed step information to the log
-                        if (data.container_name) {
-                            window.addLogMessage(`  Container: ${data.container_name}`, 'info');
-                        }
-                        if (data.duration_seconds) {
-                            window.addLogMessage(`  Duration: ${data.duration_seconds}s`, 'info');
                         }
                     },
                     onLogUpdate: (data) => {
@@ -3549,6 +3563,11 @@
                             'critical': 'danger'
                         };
                         const alertClass = levelMap[data.log_level] || 'info';
+                        // The page says the job is complete itself, with its report
+                        // count; the server's own line would say it a second time.
+                        if (data.step_name === 'workflow_completion') {
+                            return;
+                        }
                         window.addLogMessage(data.message, alertClass);
                     },
                     onReconnect: (attempts) => {

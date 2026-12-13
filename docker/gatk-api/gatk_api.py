@@ -1475,12 +1475,7 @@ async def variant_call(
                     logger.info(f"Job {zaro_job_id} is cancelled, aborting GATK processing")
                     return {"success": False, "error": "Workflow has been cancelled"}
                 
-                await job_client.start_step(f"Starting GATK variant calling for {file.filename}")
-                await job_client.log_progress(f"Processing {file.filename} with GATK", {
-                    "filename": file.filename,
-                    "reference_genome": reference_genome,
-                    "regions": regions
-                })
+                await job_client.start_step("Starting GATK variant calling")
             except Exception as e:
                 logger.warning(f"Failed to initialize workflow client: {e}")
                 job_client = None
@@ -1513,10 +1508,6 @@ async def variant_call(
         # Update workflow with file information
         if job_client:
             file_size = os.path.getsize(input_path)
-            await job_client.log_progress(f"File uploaded: {file_size} bytes", {
-                "file_size_bytes": file_size,
-                "input_path": input_path
-            })
         
         # Check if file exists
         if not os.path.exists(input_path):
@@ -3129,12 +3120,7 @@ async def liftover_vcf(
         if job_id:
             try:
                 job_client = JobClient(job_id=job_id, step_name=step_name)
-                await job_client.start_step(f"Starting GRCh37->GRCh38 liftover for {file.filename}")
-                await job_client.log_progress(f"Lifting {file.filename} to GRCh38", {
-                    "filename": file.filename,
-                    "source_build": source_build,
-                    "reference_genome": reference_genome
-                })
+                await job_client.start_step("Starting GRCh37->GRCh38 liftover")
             except Exception as e:
                 logger.warning(f"Failed to initialize workflow client: {e}")
                 job_client = None
@@ -3217,12 +3203,6 @@ async def liftover_vcf(
 
         logger.info(f"Job {local_job_id}: Saved VCF for liftover to {input_path}")
 
-        if job_client:
-            file_size = os.path.getsize(input_path)
-            await job_client.log_progress(f"File uploaded: {file_size} bytes", {
-                "file_size_bytes": file_size,
-                "input_path": input_path
-            })
 
         # to_thread under the semaphore, exactly like the CRAM/SAM conversions:
         # LiftoverVcf on a WGS VCF runs for minutes, and a blocking call here would
@@ -3575,7 +3555,7 @@ async def align_fastq(
         if job_id:
             try:
                 job_client = JobClient(job_id=job_id, step_name=step_name)
-                await job_client.start_step(f"Aligning {name} to GRCh38")
+                await job_client.start_step("Aligning the reads to GRCh38")
             except Exception as e:
                 logger.warning(f"Failed to initialize workflow client: {e}")
                 job_client = None
@@ -3981,11 +3961,7 @@ async def cram_to_bam(
         if job_id:
             try:
                 job_client = JobClient(job_id=job_id, step_name=step_name)
-                await job_client.start_step(f"Starting CRAM to BAM conversion for {name}")
-                await job_client.log_progress(f"Converting {name} to BAM", {
-                    "filename": name,
-                    "reference_genome": reference_genome
-                })
+                await job_client.start_step("Starting CRAM to BAM conversion")
             except Exception as e:
                 logger.warning(f"Failed to initialize workflow client: {e}")
                 job_client = None
@@ -4049,13 +4025,6 @@ async def cram_to_bam(
             verify_cram_reference_md5, local_job_id, input_path, reference_path
         )
 
-        # Update workflow with file information
-        if job_client:
-            file_size = os.path.getsize(input_path)
-            await job_client.log_progress(f"File uploaded: {file_size} bytes", {
-                "file_size_bytes": file_size,
-                "input_path": input_path
-            })
 
         # to_thread, not a bare call: converting a whole-genome CRAM takes minutes to
         # hours, and a blocking subprocess here would stall the event loop -- taking
@@ -4148,11 +4117,7 @@ async def sam_to_bam(
         if job_id:
             try:
                 job_client = JobClient(job_id=job_id, step_name=step_name)
-                await job_client.start_step(f"Starting SAM to BAM conversion for {name}")
-                await job_client.log_progress(f"Converting {name} to BAM", {
-                    "filename": name,
-                    "reference_genome": reference_genome
-                })
+                await job_client.start_step("Starting SAM to BAM conversion")
             except Exception as e:
                 logger.warning(f"Failed to initialize workflow client: {e}")
                 job_client = None
@@ -4181,13 +4146,6 @@ async def sam_to_bam(
             + (f" (linked to {shared_input})" if shared_input is not None else "")
         )
 
-        # Update workflow with file information
-        if job_client:
-            file_size = os.path.getsize(input_path)
-            await job_client.log_progress(f"File uploaded: {file_size} bytes", {
-                "file_size_bytes": file_size,
-                "input_path": input_path
-            })
 
         # Offloaded for the same reason as the CRAM route: do not block the loop.
         # No reference is passed: SAM carries its own @SQ header. Gated by
@@ -4429,10 +4387,7 @@ async def bcf_to_vcf(
         if job_id:
             try:
                 job_client = JobClient(job_id=job_id, step_name=step_name)
-                await job_client.start_step(f"Starting BCF to VCF conversion for {file.filename}")
-                await job_client.log_progress(f"Converting {file.filename} to a bgzipped VCF", {
-                    "filename": file.filename
-                })
+                await job_client.start_step("Starting BCF to VCF conversion")
             except Exception as e:
                 logger.warning(f"Failed to initialize workflow client: {e}")
                 job_client = None
@@ -4459,12 +4414,6 @@ async def bcf_to_vcf(
 
         logger.info(f"Job {local_job_id}: Saved BCF file to {input_path}")
 
-        if job_client:
-            file_size = os.path.getsize(input_path)
-            await job_client.log_progress(f"File uploaded: {file_size} bytes", {
-                "file_size_bytes": file_size,
-                "input_path": input_path
-            })
 
         # to_thread under the semaphore, exactly like the CRAM/SAM conversions
         # and the liftover: a whole-genome re-encode runs for minutes and must
@@ -4712,7 +4661,7 @@ async def array_to_vcf(
             try:
                 job_client = JobClient(job_id=job_id, step_name=step_name)
                 await job_client.start_step(
-                    f"Reading {file.filename} onto PharmCAT's positions"
+                    "Reading the genotypes onto PharmCAT's positions"
                 )
             except Exception as e:
                 logger.warning(f"Failed to initialize workflow client: {e}")
@@ -4729,11 +4678,6 @@ async def array_to_vcf(
             while chunk := await file.read(UPLOAD_CHUNK_BYTES):
                 fh.write(chunk)
 
-        if job_client:
-            await job_client.log_progress(
-                f"File uploaded: {os.path.getsize(input_path)} bytes",
-                {"input_path": input_path},
-            )
 
         async with _to_thread_semaphore:
             result = await asyncio.to_thread(
@@ -6671,10 +6615,7 @@ async def gvcf_to_vcf(
         if job_id:
             try:
                 job_client = JobClient(job_id=job_id, step_name=step_name)
-                await job_client.start_step(f"Starting gVCF genotyping for {file.filename}")
-                await job_client.log_progress(f"Genotyping {file.filename} into a plain VCF", {
-                    "filename": file.filename
-                })
+                await job_client.start_step("Starting gVCF genotyping")
             except Exception as e:
                 logger.warning(f"Failed to initialize workflow client: {e}")
                 job_client = None
@@ -6813,12 +6754,6 @@ async def gvcf_to_vcf(
 
         logger.info(f"Job {local_job_id}: Saved gVCF to {input_path}")
 
-        if job_client:
-            file_size = os.path.getsize(input_path)
-            await job_client.log_progress(f"File uploaded: {file_size} bytes", {
-                "file_size_bytes": file_size,
-                "input_path": input_path
-            })
 
         # to_thread under the semaphore, exactly like the other conversions: two
         # GenotypeGVCFs passes over a whole-genome gVCF run for minutes and must not
@@ -6879,7 +6814,7 @@ async def gvcf_to_vcf(
             # PharmCAT's position list the gVCF actually covered. Same contract as the
             # liftover step's counts.
             await job_client.complete_step(
-                f"Genotyped {file.filename} into a plain VCF ({coverage})",
+                f"Genotyped into a plain VCF ({coverage})",
                 output_data=dict(coverage_data),
             )
 

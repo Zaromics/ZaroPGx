@@ -510,6 +510,8 @@ class WorkflowMonitor {
         // Ensure we have the required fields
         const processedLogData = {
             message: logData.message || logData.data?.message || 'No message',
+            // Which step or stage wrote it: the page leaves out what it says itself.
+            step_name: logData.step_name || logData.data?.step_name || null,
             log_level: logData.log_level || logData.data?.log_level || 'info',
             timestamp: logData.timestamp || logData.data?.timestamp || new Date().toISOString(),
             metadata: logData.metadata || logData.data?.metadata || {}

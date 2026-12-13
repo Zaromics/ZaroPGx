@@ -940,11 +940,7 @@ async def create_input_vcf(
     if job_id:
         try:
             job_client = JobClient(job_id=job_id, step_name=step_name)
-            await job_client.start_step(f"Starting BAM to VCF conversion for {filename}")
-            await job_client.log_progress(f"Converting {filename} to VCF", {
-                "filename": filename,
-                "reference_genome": reference_genome
-            })
+            await job_client.start_step("Starting BAM to VCF conversion")
         except Exception as e:
             logger.warning(f"Failed to initialize workflow client: {e}")
             job_client = None
@@ -3537,11 +3533,6 @@ async def genotype(
                 return {"success": False, "error": "Workflow has been cancelled"}
             
             await job_client.start_step(f"Starting PyPGx analysis for {len(requested_genes)} genes")
-            await job_client.log_progress(f"Processing {file.filename} with PyPGx", {
-                "genes": requested_genes,
-                "reference_genome": reference_genome,
-                "file_size_gb": 0  # Will be updated after file is saved
-            })
         except Exception as e:
             logger.warning(f"Failed to initialize workflow client: {e}")
             job_client = None
@@ -3575,13 +3566,6 @@ async def genotype(
         logger.info(f"Processing PyPGx genotyping for {len(requested_genes)} genes")
         logger.info(f"File size: {file_size_gb:.2f}GB, Available memory: {memory_info['available_gb']:.2f}GB")
         
-        # Update workflow with file information
-        if job_client:
-            await job_client.log_progress(f"File uploaded: {file_size_gb:.2f}GB", {
-                "file_size_gb": file_size_gb,
-                "available_memory_gb": memory_info['available_gb'],
-                "total_genes": len(requested_genes)
-            })
         
         # Genes the source alignment (or gVCF) never covered get no call -- see
         # UNCOVERED_GENES_HEADER_KEY. None is a VCF that carries no coverage evidence.
