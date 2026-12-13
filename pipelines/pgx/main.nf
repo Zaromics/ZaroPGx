@@ -24,8 +24,8 @@ nextflow.enable.dsl=2
   call while keeping the server's message, which the caller echoes to stderr. -sS
   replaces the old `2>service.log` redirect, which was swallowing curl's own diagnostic
   into a work-dir file nobody reads; on stderr it reaches .command.err and therefore
-  Nextflow's error report. Four call sites are deliberately exempt and say so inline:
-  PyPGxGenotypeAll, PharmCATRun, UnlistedVariants and PyPGxReadPhase.
+  Nextflow's error report. Three call sites are deliberately exempt and say so inline:
+  PyPGxGenotypeAll, UnlistedVariants and PyPGxReadPhase.
 
   A 4xx is the service refusing this input (a CRAM compressed against another FASTA,
   a file too large, a malformed VCF), and the same input is refused again. Those calls
@@ -898,12 +898,17 @@ process PharmCATRun {
     # missing -- which is how an alignment run would get them back on.
     CURL_ARGS+=( -F pharmcat_absent_to_ref=!{absent_to_ref} )
     CURL_ARGS+=( -F pharmcat_unspecified_to_ref=!{unspecified_to_ref} )
-    # DELIBERATELY EXEMPT from the --fail-with-body rule in the header: the trailing
-    # `|| true` already discards curl's exit status, so adding the flag would change
-    # nothing, and removing `|| true` would turn a tolerated PharmCAT error into a hard
-    # run failure - a behavior change that cannot be validated without a live run.
-    # Left as-is on purpose; making PharmCAT failures fail the run is its own change.
-    curl "${CURL_ARGS[@]}" http://pharmcat:5000/genotype > pharmcat_result.json 2>pharmcat.log || true
+    # Under the --fail-with-body rule in the header. This call used to end `|| true`:
+    # a PharmCAT that failed or did not answer let the run finish, and the job was
+    # reported complete with no drug guidance, its report listing 24 of 25 genes
+    # "Not called" and crediting PharmCAT with the one PyPGx called. PharmCAT is
+    # where every phenotype and recommendation comes from, so its failure is the run's.
+    if ! HTTP_CODE=$(curl -sS --fail-with-body -o pharmcat_result.json -w '%{http_code}' "${CURL_ARGS[@]}" http://pharmcat:5000/genotype); then
+      echo "PharmCAT returned an error (HTTP $HTTP_CODE):" >&2
+      cat pharmcat_result.json >&2 || true
+      case "$HTTP_CODE" in 4??) exit 65 ;; esac  # refused: not retried (see header)
+      exit 1
+    fi
     
     # Copy outputs from mounted volume.
     #

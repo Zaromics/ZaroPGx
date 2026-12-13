@@ -210,12 +210,12 @@ def test_main_nf_rejects_skip_gatk_for_conversion_inputs():
     assert guard, "main.nf must fail fast when skip_gatk conflicts with input_type"
 
 
-# PyPGxGenotypeAll degrades to PharmCAT-only on purpose; PharmCATRun ends in `|| true`;
-# UnlistedVariants and PyPGxReadPhase write "failed" into their JSON rather than fail
-# the run.
+# PyPGxGenotypeAll degrades to PharmCAT-only on purpose; UnlistedVariants and
+# PyPGxReadPhase write "failed" into their JSON rather than fail the run. PharmCATRun
+# was exempt too, ending in `|| true`, until a PharmCAT that failed left a job
+# "complete" with no drug guidance (2026-12-13): it is guarded now.
 EXEMPT_CURL_ENDPOINTS = (
     "http://pypgx:5000/genotype",
-    "http://pharmcat:5000/genotype",
     "http://pypgx:5000/unlisted-variants",
     "http://pypgx:5000/read-phase",
 )
@@ -246,8 +246,8 @@ def test_every_curl_call_site_fails_on_http_errors_or_is_annotated_exempt():
         if any(endpoint in call for endpoint in EXEMPT_CURL_ENDPOINTS):
             continue
         assert "--fail-with-body" in call, f"unguarded curl: {call}"
-    # The four exemptions must stay deliberate, not drift into being accidental.
-    assert text.count("DELIBERATELY EXEMPT") == 4
+    # The three exemptions must stay deliberate, not drift into being accidental.
+    assert text.count("DELIBERATELY EXEMPT") == 3
 
 
 def test_guarded_curl_failures_surface_the_server_message():
@@ -257,10 +257,10 @@ def test_guarded_curl_failures_surface_the_server_message():
     # 10: MtdnaCall (Task 9), BcfToVCF and GVCFToVCF are guarded like every other
     # call site except the two DELIBERATELY EXEMPT ones. One fewer than before because
     # OptiTypeHLAFromFastq -- a guarded site -- was removed with its process; one more
-    # with ArrayToVCF (2026-11-12).
-    assert len(guarded) == 10, f"{len(guarded)} guarded call sites, expected 10"
+    # with ArrayToVCF (2026-11-12), and one more with PharmCATRun (2026-12-13).
+    assert len(guarded) == 11, f"{len(guarded)} guarded call sites, expected 11"
     echo = "returned an error (HTTP $HTTP_CODE):"
-    assert text.count(echo) == 10, "each guarded call must echo the body"
+    assert text.count(echo) == 11, "each guarded call must echo the body"
     # `2>service.log` buried curl's own error in a work-dir file nobody reads; -sS puts
     # it on stderr, where Nextflow picks it up into .command.err and the error report.
     for swallowed in ("2>gatk.log", "2>hla.log", "2>pypgx_bam2vcf.log"):
