@@ -852,8 +852,8 @@ class JobService:
             ]
 
             # Get workflow metadata for configuration
-            workflow_config = (
-                job.job_metadata.get("workflow", {}) if job.job_metadata else {}
+            workflow_config = WorkflowProgressCalculator.config_from_metadata(
+                job.job_metadata
             )
 
             # Calculate progress using centralized calculator

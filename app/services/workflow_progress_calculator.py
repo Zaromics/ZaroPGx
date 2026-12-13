@@ -150,6 +150,37 @@ class WorkflowProgressCalculator:
     _ALIGNMENT_FILE_TYPES = frozenset(
         {"bam", "cram", "sam", "fastq", "fq", "fastq.gz", "fq.gz"}
     )
+    # The size of the input each table above was measured on: NA12878's 30x BAM
+    # (41.2 GB) and CRAM (15.8 GB), and the 237 MB whole-genome VCF. A step whose
+    # work grows with the input weighs its share of that, so a 57 KB VCF's PyPGx run
+    # (5 s) is not weighed as a genome's (320 s). Before, the 57 KB VCF's bar was at
+    # 91% ten seconds in and stayed there for the 22 seconds PharmCAT and the report
+    # took; a 19 KB CRAM's sat at 99% for the last 18 of its 28 seconds.
+    MEASURED_INPUT_BYTES: Dict[str, int] = {
+        "bam": 41_195_285_204,
+        "cram": 15_797_182_294,
+        "vcf": 237_000_000,
+    }
+    # The steps whose work grows with the input. PharmCAT reads PharmCAT's positions
+    # only, and the report and diagram take what they take on any input.
+    SIZE_SCALED_STEPS = frozenset(
+        {
+            "header_analysis",
+            "bcf_to_vcf",
+            "gvcf_to_vcf",
+            "liftover",
+            "gatk_cram_sam_to_bam",
+            "hla_typing",
+            "gatk_alignment",
+            "pypgx_bam2vcf",
+            "pypgx_analysis",
+            "mtdna_analysis",
+        }
+    )
+    # What a scaled step weighs at least: a step on a few kilobytes still starts a
+    # tool and answers over HTTP (PyPGx on the 57 KB VCF, 5 s; bam2vcf on the 19 KB
+    # CRAM, 4 s).
+    MIN_STEP_SECONDS = 5
     # A step the table does not name still counts rather than vanishing from the bar
     # (unlisted, liftover once froze it for a whole lift).
     DEFAULT_STEP_SECONDS = 60
@@ -188,15 +219,49 @@ class WorkflowProgressCalculator:
         ).lower()
         if step_name == "mtdna_analysis":
             if file_type and file_type not in self._ALIGNMENT_FILE_TYPES:
-                return self.VARIANT_INPUT_MTDNA_SECONDS
+                return self._scaled_to_the_input(
+                    step_name, self.VARIANT_INPUT_MTDNA_SECONDS, file_type, cfg
+                )
         if file_type == "bam" and step_name in self.BAM_STEP_SECONDS:
-            return self.BAM_STEP_SECONDS[step_name]
-        return self.STEP_EXPECTED_SECONDS.get(step_name, self.DEFAULT_STEP_SECONDS)
+            seconds = self.BAM_STEP_SECONDS[step_name]
+        else:
+            seconds = self.STEP_EXPECTED_SECONDS.get(
+                step_name, self.DEFAULT_STEP_SECONDS
+            )
+        return self._scaled_to_the_input(step_name, seconds, file_type, cfg)
+
+    def _scaled_to_the_input(
+        self, step_name: str, seconds: int, file_type: str, cfg: Dict
+    ) -> int:
+        """`seconds` scaled by the input's size against the one it was measured on,
+        never above it and never below MIN_STEP_SECONDS. Unchanged when the size or
+        the measured size is not known."""
+        measured = self.MEASURED_INPUT_BYTES.get(file_type)
+        size = cfg.get("file_size") or (cfg.get("file_analysis") or {}).get("file_size")
+        if step_name not in self.SIZE_SCALED_STEPS or not measured:
+            return seconds
+        try:
+            share = min(1.0, float(size) / measured)
+        except (TypeError, ValueError):
+            return seconds
+        if share <= 0:
+            return seconds
+        return max(min(seconds, self.MIN_STEP_SECONDS), round(seconds * share))
+
+    @staticmethod
+    def config_from_metadata(metadata: Optional[Dict]) -> Dict:
+        """The calculator's view of a job: its `workflow` dict and its input's size."""
+        metadata = metadata or {}
+        config = dict(metadata.get("workflow") or {})
+        size = (metadata.get("file_analysis") or {}).get("file_size")
+        if size and not config.get("file_size"):
+            config["file_size"] = size
+        return config
 
     def _step_fraction(self, step: Dict, expected: int, now: datetime) -> float:
         """How much of a step is done: all of it once it has ended (a failed step
-        is over too), its own reported progress while it runs, else its elapsed
-        time against what it is expected to take, up to PACED_CEILING."""
+        is over too); while it runs, the more of its own reported progress and its
+        elapsed time against what it is expected to take, up to PACED_CEILING."""
         # A StepStatus member until the row is read back; str() of it is
         # "StepStatus.COMPLETED", not its value.
         status = step.get("status")
@@ -205,9 +270,18 @@ class WorkflowProgressCalculator:
             return 1.0
         if status != "running":
             return 0.0
+        # A step's own progress counts, and so does its clock between reports: report
+        # generation says 0, then 35 once PharmCAT's output is read, then nothing
+        # until 100 just before it ends, so the whole PDF and HTML render (11 to 30 s
+        # on a small VCF) held the bar at 35% of the step.
         reported = self._extract_container_progress(step, None)
+        paced = self._paced_fraction(step, expected, now)
         if reported is not None:
-            return reported / 100.0
+            return max(reported / 100.0, paced)
+        return paced
+
+    def _paced_fraction(self, step: Dict, expected: int, now: datetime) -> float:
+        """A running step's elapsed time against its expectation, up to PACED_CEILING."""
         started = step.get("started_at")
         if isinstance(started, str):
             try:
