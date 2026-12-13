@@ -155,7 +155,7 @@ process FastqToBAM {
     # was missing, not the tool.
     if ! HTTP_CODE=$(curl -sS --fail-with-body -o align_response.json -w '%{http_code}' "${CURL_ARGS[@]}" http://gatk-api:5000/align-fastq); then
       echo "gatk-api /align-fastq returned an error (HTTP $HTTP_CODE):" >&2
-      cat align_response.json >&2 || true
+      if [ -s align_response.json ]; then cat align_response.json >&2; fi  # no body when nothing answered
       # 507 too: too little free disk for the alignment, which a retry a moment
       # later finds the same.
       case "$HTTP_CODE" in 4??|507) exit 65 ;; esac  # refused: not retried (see header)
@@ -218,7 +218,7 @@ process CramToBAM {
     fi
     if ! HTTP_CODE=$(curl -sS --fail-with-body -o cram_response.json -w '%{http_code}' "${CURL_ARGS[@]}" http://gatk-api:5000/cram-to-bam); then
       echo "gatk-api /cram-to-bam returned an error (HTTP $HTTP_CODE):" >&2
-      cat cram_response.json >&2 || true
+      if [ -s cram_response.json ]; then cat cram_response.json >&2; fi  # no body when nothing answered
       case "$HTTP_CODE" in 4??) exit 65 ;; esac  # refused: not retried (see header)
       exit 1
     fi
@@ -261,7 +261,7 @@ process SamToBAM {
     fi
     if ! HTTP_CODE=$(curl -sS --fail-with-body -o sam_response.json -w '%{http_code}' "${CURL_ARGS[@]}" http://gatk-api:5000/sam-to-bam); then
       echo "gatk-api /sam-to-bam returned an error (HTTP $HTTP_CODE):" >&2
-      cat sam_response.json >&2 || true
+      if [ -s sam_response.json ]; then cat sam_response.json >&2; fi  # no body when nothing answered
       case "$HTTP_CODE" in 4??) exit 65 ;; esac  # refused: not retried (see header)
       exit 1
     fi
@@ -310,7 +310,7 @@ process OptiTypeHLAFromBAM {
     # (--skip_hla) to opt out of HLA typing; a failing service is not that.
     if ! HTTP_CODE=$(curl -sS --fail-with-body -o hla_result.json -w '%{http_code}' "${CURL_ARGS[@]}" http://zarohla:5000/call-hla); then
       echo "zarohla /call-hla returned an error (HTTP $HTTP_CODE):" >&2
-      cat hla_result.json >&2 || true
+      if [ -s hla_result.json ]; then cat hla_result.json >&2; fi  # no body when nothing answered
       case "$HTTP_CODE" in 4??) exit 65 ;; esac  # refused: not retried (see header)
       exit 1
     fi
@@ -376,7 +376,7 @@ process MtdnaCall {
     # mtDNA (--skip_mtdna) to opt out; a failing service is not that.
     if ! HTTP_CODE=$(curl -sS --fail-with-body -o mtdna_result.json -w '%{http_code}' "${CURL_ARGS[@]}" http://mtdna:5000/call-mtdna); then
       echo "mtdna /call-mtdna returned an error (HTTP $HTTP_CODE):" >&2
-      cat mtdna_result.json >&2 || true
+      if [ -s mtdna_result.json ]; then cat mtdna_result.json >&2; fi  # no body when nothing answered
       case "$HTTP_CODE" in 4??) exit 65 ;; esac  # refused: not retried (see header)
       exit 1
     fi
@@ -442,7 +442,7 @@ process ArrayToVCF {
     fi
     if ! HTTP_CODE=$(curl -sS --fail-with-body -o array_response.json -w '%{http_code}' "${CURL_ARGS[@]}" http://gatk-api:5000/array-to-vcf); then
       echo "gatk-api /array-to-vcf returned an error (HTTP $HTTP_CODE):" >&2
-      cat array_response.json >&2 || true
+      if [ -s array_response.json ]; then cat array_response.json >&2; fi  # no body when nothing answered
       case "$HTTP_CODE" in 4??) exit 65 ;; esac  # refused: not retried (see header)
       exit 1
     fi
@@ -454,7 +454,7 @@ PY
 )
     if [ -z "$VCF_PATH" ]; then
       echo "array-to-vcf response carried no vcf_path" >&2
-      cat array_response.json >&2 || true
+      if [ -s array_response.json ]; then cat array_response.json >&2; fi  # no body when nothing answered
       exit 1
     fi
     cp "$VCF_PATH" converted.vcf.gz
@@ -489,7 +489,7 @@ process BcfToVCF {
     fi
     if ! HTTP_CODE=$(curl -sS --fail-with-body -o bcf_response.json -w '%{http_code}' "${CURL_ARGS[@]}" http://gatk-api:5000/bcf-to-vcf); then
       echo "gatk-api /bcf-to-vcf returned an error (HTTP $HTTP_CODE):" >&2
-      cat bcf_response.json >&2 || true
+      if [ -s bcf_response.json ]; then cat bcf_response.json >&2; fi  # no body when nothing answered
       case "$HTTP_CODE" in 4??) exit 65 ;; esac  # refused: not retried (see header)
       exit 1
     fi
@@ -501,7 +501,7 @@ PY
 )
     if [ -z "$VCF_PATH" ]; then
       echo "bcf-to-vcf response carried no vcf_path" >&2
-      cat bcf_response.json >&2 || true
+      if [ -s bcf_response.json ]; then cat bcf_response.json >&2; fi  # no body when nothing answered
       exit 1
     fi
     cp "$VCF_PATH" converted.vcf.gz
@@ -556,7 +556,7 @@ process GVCFToVCF {
     fi
     if ! HTTP_CODE=$(curl -sS --fail-with-body -o gvcf_response.json -w '%{http_code}' "${CURL_ARGS[@]}" http://gatk-api:5000/gvcf-to-vcf); then
       echo "gatk-api /gvcf-to-vcf returned an error (HTTP $HTTP_CODE):" >&2
-      cat gvcf_response.json >&2 || true
+      if [ -s gvcf_response.json ]; then cat gvcf_response.json >&2; fi  # no body when nothing answered
       case "$HTTP_CODE" in 4??) exit 65 ;; esac  # refused: not retried (see header)
       exit 1
     fi
@@ -573,7 +573,7 @@ PY
 )
     if [ -z "$VCF_PATH" ] || [ -z "$PHARMCAT_VCF_PATH" ]; then
       echo "gvcf-to-vcf response carried no vcf_path or pharmcat_vcf_path" >&2
-      cat gvcf_response.json >&2 || true
+      if [ -s gvcf_response.json ]; then cat gvcf_response.json >&2; fi  # no body when nothing answered
       exit 1
     fi
     cp "$VCF_PATH" genotyped.vcf.gz
@@ -622,7 +622,7 @@ process LiftoverVCF {
     fi
     if ! HTTP_CODE=$(curl -sS --fail-with-body -o liftover_response.json -w '%{http_code}' "${CURL_ARGS[@]}" http://gatk-api:5000/liftover-vcf); then
       echo "gatk-api /liftover-vcf returned an error (HTTP $HTTP_CODE):" >&2
-      cat liftover_response.json >&2 || true
+      if [ -s liftover_response.json ]; then cat liftover_response.json >&2; fi  # no body when nothing answered
       case "$HTTP_CODE" in 4??) exit 65 ;; esac  # refused: not retried (see header)
       exit 1
     fi
@@ -634,7 +634,7 @@ PY
 )
     if [ -z "$VCF_PATH" ]; then
       echo "liftover response carried no vcf_path" >&2
-      cat liftover_response.json >&2 || true
+      if [ -s liftover_response.json ]; then cat liftover_response.json >&2; fi  # no body when nothing answered
       exit 1
     fi
     cp "$VCF_PATH" lifted.grch38.vcf.gz
@@ -682,7 +682,7 @@ process PyPGxBam2Vcf {
     fi
     if ! HTTP_CODE=$(curl -sS --fail-with-body -o response.json -w '%{http_code}' "${CURL_ARGS[@]}" http://pypgx:5000/create-input-vcf); then
       echo "pypgx /create-input-vcf returned an error (HTTP $HTTP_CODE):" >&2
-      cat response.json >&2 || true
+      if [ -s response.json ]; then cat response.json >&2; fi  # no body when nothing answered
       case "$HTTP_CODE" in 4??) exit 65 ;; esac  # refused: not retried (see header)
       exit 1
     fi
@@ -695,7 +695,7 @@ PY
 )
     if [ "$VCF_PATH" = "-" ] || [ "$PHARMCAT_VCF_PATH" = "-" ]; then
       echo "create-input-vcf response carried no vcf_path or no pharmcat_vcf_path" >&2
-      cat response.json >&2 || true
+      if [ -s response.json ]; then cat response.json >&2; fi  # no body when nothing answered
       exit 1
     fi
     cp "$VCF_PATH" .
@@ -905,7 +905,7 @@ process PharmCATRun {
     # where every phenotype and recommendation comes from, so its failure is the run's.
     if ! HTTP_CODE=$(curl -sS --fail-with-body -o pharmcat_result.json -w '%{http_code}' "${CURL_ARGS[@]}" http://pharmcat:5000/genotype); then
       echo "PharmCAT returned an error (HTTP $HTTP_CODE):" >&2
-      cat pharmcat_result.json >&2 || true
+      if [ -s pharmcat_result.json ]; then cat pharmcat_result.json >&2; fi  # no body when nothing answered
       case "$HTTP_CODE" in 4??) exit 65 ;; esac  # refused: not retried (see header)
       exit 1
     fi

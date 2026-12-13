@@ -30,7 +30,8 @@ while [ $# -gt 0 ]; do
   if [ "$1" = "-o" ]; then out="$2"; shift; fi
   shift
 done
-[ -n "$out" ] && echo '{"detail": "from the fake service"}' > "$out"
+# Nothing answered (000): curl writes no body, as the real one does not.
+[ -n "$out" ] && [ "$FAKE_STATUS" != 000 ] && echo '{"detail": "from the fake service"}' > "$out"
 printf '%s' "$FAKE_STATUS"
 case "$FAKE_STATUS" in
   000) exit 7 ;;
@@ -64,14 +65,15 @@ def _run(block: str, status: str, tmp_path: Path) -> subprocess.CompletedProcess
 
 
 def test_every_guarded_call_site_is_covered():
-    """All ten --fail-with-body sites; none left on the old exit-1-for-all form.
+    """All eleven --fail-with-body sites; none left on the old exit-1-for-all form.
 
     Ten since 2026-11-12, when ArrayToVCF added gatk-api's /array-to-vcf for consumer
-    genotyping arrays. The count is the point: a new call site that forgets the
+    genotyping arrays; eleven since 2026-12-13, when PharmCATRun stopped ignoring a
+    PharmCAT that failed. The count is the point: a new call site that forgets the
     `case "$HTTP_CODE" in 4??) exit 65` arm would retry a refusal.
     """
     text = MAIN_NF.read_text(encoding="utf-8")
-    assert len(_call_sites()) == 10
+    assert len(_call_sites()) == 11
     assert "if ! curl -sS --fail-with-body" not in text
 
 
@@ -89,7 +91,11 @@ def test_a_refusal_exits_65_and_anything_else_exits_1(
     assert result.returncode == exit_code
     # The server's message and the status still reach .command.err.
     assert f"(HTTP {status})" in result.stderr
-    assert "from the fake service" in result.stderr
+    # With nothing to print, nothing is said about it: the reason the page shows is
+    # the process's stderr, and "cat: x.json: No such file or directory" was in it.
+    assert "No such file" not in result.stderr, result.stderr
+    if status != "000":
+        assert "from the fake service" in result.stderr
 
 
 @pytest.mark.parametrize("block", _call_sites()[:1])
