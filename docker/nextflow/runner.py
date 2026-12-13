@@ -332,6 +332,37 @@ async def run(request: NextflowRunRequest):
         "message": "Nextflow job started"
     }
 
+_FAILED_PROCESS = re.compile(r"Error executing process > '([^'(]+?)\s*(?:\([^']*\))?'")
+
+
+def _section(text: str, header: str, limit: int = 12) -> str:
+    """The indented lines under `header` in Nextflow's error report, unindented."""
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if line.strip() == header:
+            body = []
+            for following in lines[i + 1:]:
+                if following.strip() and not following[:1].isspace():
+                    break
+                if following.strip():
+                    body.append(following.strip())
+            return "\n".join(body[-limit:])
+    return ""
+
+
+def failed_process_summary(stdout: str) -> str:
+    """"<process> failed: <its stderr>" from Nextflow's report of a failed process,
+    or "" when the run did not fail in a process."""
+    found = _FAILED_PROCESS.search(stdout)
+    if not found:
+        return ""
+    process = found.group(1).strip()
+    said = _section(stdout, "Command error:")
+    if not said or said == "(empty)":
+        said = _section(stdout, "Caused by:")
+    return f"{process} failed: {said}" if said else f"{process} failed"
+
+
 def summarize_nextflow_failure(stdout: Optional[str], stderr: Optional[str], tail: int = 1000) -> str:
     """Build the user-facing reason a Nextflow run failed.
 
@@ -344,7 +375,17 @@ def summarize_nextflow_failure(stdout: Optional[str], stderr: Optional[str], tai
 
     Both streams are kept and each is truncated to its tail, because whatever
     ended the run is at the end of it.
+
+    A process that failed is the exception. Nextflow's report of it runs to
+    thousands of characters -- the whole script, the work dir, a "-resume" tip --
+    and the 1000-character tail began inside the script, past the line naming the
+    process; the reason itself sat in "Command error:". So that case is said as
+    the process and what it wrote on stderr: "PharmCATRun failed: curl: (6) Could
+    not resolve host: pharmcat".
     """
+    failed = failed_process_summary(stdout or "")
+    if failed:
+        return failed
     parts = []
     for label, stream in (('stdout', stdout), ('stderr', stderr)):
         if stream and stream.strip():
