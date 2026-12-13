@@ -491,11 +491,7 @@ async def process_genotype(
                     logger.info(f"Workflow {job_id} is cancelled, aborting PharmCAT processing")
                     return {"success": False, "error": "Workflow has been cancelled"}
                 
-                await job_client.start_step(f"Starting PharmCAT analysis for {file.filename}")
-                await job_client.log_progress(f"Processing {file.filename} with PharmCAT", {
-                    "filename": file.filename,
-                    "file_size": 0  # Will be updated after file is saved
-                })
+                await job_client.start_step("Starting PharmCAT analysis")
             except Exception as e:
                 logger.warning(f"Failed to initialize workflow client: {e}")
                 job_client = None
@@ -517,13 +513,6 @@ async def process_genotype(
         logger.info(f"File size after save: {os.path.getsize(file_path)}")
         logger.info(f"File permissions: {oct(os.stat(file_path).st_mode)}")
         
-        # Update workflow with file information
-        if job_client:
-            file_size = os.path.getsize(file_path)
-            await job_client.log_progress(f"File uploaded: {file_size} bytes", {
-                "file_size_bytes": file_size,
-                "file_path": file_path
-            })
         
         # Now process the file with PharmCAT
         try:

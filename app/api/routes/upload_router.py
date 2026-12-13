@@ -1509,31 +1509,9 @@ async def wait_for_nextflow_completion(
                 if response.status_code == 200:
                     status_data = response.json()
 
-                    # Log Nextflow status for monitoring purposes
-                    status = status_data.get("status", "unknown")
-                    message = status_data.get("message", "Processing...")
-
-                    # Only log significant status changes to avoid spam
-                    # Only log when status changes or when it's a final status
-                    if status in ["completed", "failed", "cancelled"]:
-                        log_data = JobLogCreate(
-                            step_name="nextflow_executor",
-                            log_level=LogLevel.INFO,
-                            message=f"Nextflow executor: {message}",
-                        )
-                        job_service.log_job_event(job_id, log_data)
-
                     # Check if completed
                     if status_data.get("status") == "completed":
                         logger.info(f"Nextflow job {job_key} completed successfully")
-
-                        # Log that Nextflow execution completed
-                        log_data = JobLogCreate(
-                            step_name="nextflow_executor",
-                            log_level=LogLevel.INFO,
-                            message="Nextflow pipeline completed - proceeding to report generation",
-                        )
-                        job_service.log_job_event(job_id, log_data)
 
                         # Handle final stages (report generation)
                         await handle_final_stages_progression(
