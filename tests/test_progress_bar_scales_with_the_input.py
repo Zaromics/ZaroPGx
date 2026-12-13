@@ -36,6 +36,27 @@ SMALL_CRAM = (
 )
 
 
+# A 57 KB VCF (test_data/pharmcat.example.vcf). Report generation reports its own
+# progress: 0 when it starts, 35 a second later, then nothing until it ends 31 s in.
+SMALL_VCF = (
+    {"file_type": "vcf", "needs_pypgx": True, "file_size": 56_983},
+    [
+        ("header_analysis", 0, 0, False),
+        ("pypgx_analysis", 4, 9, True),
+        ("pharmcat_analysis", 9, 13, False),
+        ("report_generation", 15, 46, False),
+    ],
+)
+
+
+def _with_report_checkpoints(rows, t):
+    """The report step's own progress at second t of SMALL_VCF: 0, then 35."""
+    for row in rows:
+        if row["step_name"] == "report_generation" and row["status"] == "running":
+            row["output_data"] = {"progress_percent": 35 if t >= 16 else 0}
+    return rows
+
+
 def _replay(job, label):
     cfg, plan = job
     end = max(e for _, _, e, _ in plan)
@@ -45,7 +66,7 @@ def _replay(job, label):
             t,
             WorkflowProgressCalculator()
             .calculate_progress_from_steps(
-                _steps_at(plan, t),
+                _with_report_checkpoints(_steps_at(plan, t), t),
                 cfg,
                 workflow_id=label,
                 now=T0 + timedelta(seconds=t),
@@ -56,9 +77,8 @@ def _replay(job, label):
     ]
 
 
-@pytest.mark.parametrize("job, label", [(SMALL_CRAM, "small-cram")])
-def test_a_small_input_s_bar_follows_its_own_time(job, label):
-    curve = _replay(job, label)
+def test_a_small_cram_s_bar_follows_its_own_time():
+    curve = _replay(SMALL_CRAM, "small-cram")
     end = curve[-1][0]
     values = [p for _, p in curve]
     assert values == sorted(values), "the bar ran backwards"
@@ -66,8 +86,19 @@ def test_a_small_input_s_bar_follows_its_own_time(job, label):
     # Was 99% from second 9 of 28 to the end.
     assert _longest_flat_seconds([(t * 5, p) for t, p in curve]) <= 5 * 4, curve
     assert max(abs(p - 100 * t / end) for t, p in curve) <= 30, curve
+    assert dict(curve)[15] < 80, "the report's 13 seconds are a real share of this job"
+
+
+def test_a_small_vcf_s_bar_moves_through_its_report():
+    """Was 91% at 10 s, held to the end; with sizes alone, 73% at 17 s, held for
+    the 29 seconds the report took past its last checkpoint."""
+    curve = _replay(SMALL_VCF, "small-vcf")
     at = dict(curve)
-    assert at[15] < 80, "the report's 13 seconds are a real share of this job"
+    values = [p for _, p in curve]
+    assert values == sorted(values), "the bar ran backwards"
+    assert values[-1] == 100
+    assert at[10] < 60, curve
+    assert at[28] - at[17] >= 10, "the render moves the bar"
 
 
 def test_without_the_size_nothing_changes():

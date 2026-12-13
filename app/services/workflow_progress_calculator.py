@@ -260,8 +260,8 @@ class WorkflowProgressCalculator:
 
     def _step_fraction(self, step: Dict, expected: int, now: datetime) -> float:
         """How much of a step is done: all of it once it has ended (a failed step
-        is over too), its own reported progress while it runs, else its elapsed
-        time against what it is expected to take, up to PACED_CEILING."""
+        is over too); while it runs, the more of its own reported progress and its
+        elapsed time against what it is expected to take, up to PACED_CEILING."""
         # A StepStatus member until the row is read back; str() of it is
         # "StepStatus.COMPLETED", not its value.
         status = step.get("status")
@@ -270,9 +270,18 @@ class WorkflowProgressCalculator:
             return 1.0
         if status != "running":
             return 0.0
+        # A step's own progress counts, and so does its clock between reports: report
+        # generation says 0, then 35 once PharmCAT's output is read, then nothing
+        # until 100 just before it ends, so the whole PDF and HTML render (11 to 30 s
+        # on a small VCF) held the bar at 35% of the step.
         reported = self._extract_container_progress(step, None)
+        paced = self._paced_fraction(step, expected, now)
         if reported is not None:
-            return reported / 100.0
+            return max(reported / 100.0, paced)
+        return paced
+
+    def _paced_fraction(self, step: Dict, expected: int, now: datetime) -> float:
+        """A running step's elapsed time against its expectation, up to PACED_CEILING."""
         started = step.get("started_at")
         if isinstance(started, str):
             try:
