@@ -22,12 +22,13 @@ by `docker compose up -d`.
 **The images change**: `docker compose pull`, then `docker compose up -d`. The bootstrap
 update command above does both, in that order.
 
-**The HAPI FHIR server stays on 8.12 until you move it.** Its image tag comes from
-`HAPI_FHIR_TAG` in your `.env`, and an install made before this release has
-`HAPI_FHIR_TAG=v8.12.0-2` there. Set it to `v9.0.0-1`, then `docker compose up -d`, to
-move to HAPI FHIR 9.0, which carries the Spring fixes for six critical and six high CVEs.
-Started on an 8.12 database, 9.0 changed nothing in its schema, so moving back is setting
-the tag back.
+**The HAPI FHIR server moves only if your `.env` lets it.** Its image tag comes from
+`HAPI_FHIR_TAG` in your `.env`. If that line is there, HAPI stays on the version it names:
+set it to `v9.0.0-1`, then `docker compose up -d`, to move to HAPI FHIR 9.0, which carries
+the Spring fixes for six critical and six high CVEs. If it is not (an install made before
+v0.2.8), compose's default applies and `docker compose up -d` moves HAPI to 9.0. Started on
+an 8.12 database, 9.0 changed nothing in its schema, so moving back is setting
+`HAPI_FHIR_TAG` to the version you were on.
 
 **PostgreSQL moves to 18.7**, a minor release: no dump or restore. Its release notes
 recommend reindexing GIN indexes that two VACUUM bugs may have damaged, "if you suspect
