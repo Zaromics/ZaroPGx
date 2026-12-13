@@ -118,9 +118,15 @@ def copies(dockerfile: str) -> List[Tuple[List[str], str]]:
     `--from=` copies come from another stage or image, not from this tree, so they say
     nothing about whether it reached the image. A destination is resolved against the
     WORKDIR in force, which is how `COPY x.py .` lands in /app rather than in /.
+
+    Only the final stage is the image. A builder stage's COPY (the htslib stage copies
+    its build script to /tmp/) never reaches it, unless the final stage is built FROM
+    that stage, in which case it starts with that stage's files and WORKDIR.
     """
     out: List[Tuple[List[str], str]] = []
     workdir = "/"
+    stages: Dict[str, Tuple[List[Tuple[List[str], str]], str]] = {}
+    current = ""
     pending = ""
     for raw in dockerfile.splitlines():
         line = pending + raw.rstrip()
@@ -147,11 +153,24 @@ def copies(dockerfile: str) -> List[Tuple[List[str], str]]:
             raise Unparsed(
                 f"ADD from the build context is not read by this checker: {stripped[:70]}"
             )
+        if word == "FROM":
+            words = [w for w in rest.split() if not w.startswith("--")]
+            base = words[0].lower() if words else ""
+            out, workdir = stages.get(base, ([], "/"))
+            out = list(out)
+            if len(words) >= 3 and words[1].upper() == "AS":
+                name = words[2].lower()
+            else:
+                name = str(len(stages))
+            current = name
+            stages[current] = (out, workdir)
+            continue
         if word == "WORKDIR":
             target = rest.strip()
             workdir = (
                 target if target.startswith("/") else f"{workdir.rstrip('/')}/{target}"
             )
+            stages[current] = (out, workdir)
         elif word == "COPY":
             parts = shlex.split(rest)
             if any(p.startswith("--from=") for p in parts):

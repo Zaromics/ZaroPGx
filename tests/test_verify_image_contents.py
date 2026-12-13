@@ -57,6 +57,31 @@ def test_a_stage_copy_says_nothing_about_this_tree(verify):
     assert [sources for sources, _ in verify.copies(text)] == [["app/utils/x.py"]]
 
 
+def test_a_builder_stage_copy_is_not_in_the_image(verify):
+    # The htslib stage copies its build script to /tmp/; only the binaries it builds
+    # reach the final image, by a --from copy.
+    text = (
+        "FROM python:3.12 AS htslib\n"
+        "COPY docker/common/build-htslib-suite.sh /tmp/\n"
+        "FROM python:3.12\n"
+        "COPY --from=htslib /usr/local/bin/ /usr/local/bin/\n"
+        "WORKDIR /app\n"
+        "COPY app.py .\n"
+    )
+    assert verify.copies(text) == [(["app.py"], "/app/")]
+
+
+def test_a_final_stage_built_from_a_stage_keeps_its_files(verify):
+    text = (
+        "FROM python:3.12 AS base\n"
+        "WORKDIR /srv\n"
+        "COPY lib.py .\n"
+        "FROM base\n"
+        "COPY app.py .\n"
+    )
+    assert verify.copies(text) == [(["lib.py"], "/srv/"), (["app.py"], "/srv/")]
+
+
 def test_a_continued_line_is_one_instruction(verify):
     text = "FROM x\nWORKDIR /app\nCOPY docker/pypgx/a.py \\\n     docker/pypgx/b.py /app/\n"
     instructions = verify.copies(text)
