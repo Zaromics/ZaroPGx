@@ -17,6 +17,51 @@ pins its own release and updates to nothing newer.
 Development installs that deliberately track a branch can continue to use `git pull` followed
 by `docker compose up -d`.
 
+## v0.4.5 → v0.4.6
+
+**The images change**: `docker compose pull`, then `docker compose up -d`. The bootstrap
+update command above does both, in that order.
+
+**The HAPI FHIR server stays on 8.12 until you move it.** Its image tag comes from
+`HAPI_FHIR_TAG` in your `.env`, and an install made before this release has
+`HAPI_FHIR_TAG=v8.12.0-2` there. Set it to `v9.0.0-1`, then `docker compose up -d`, to
+move to HAPI FHIR 9.0, which carries the Spring fixes for six critical and six high CVEs.
+Started on an 8.12 database, 9.0 changed nothing in its schema, so moving back is setting
+the tag back.
+
+**PostgreSQL moves to 18.7**, a minor release: no dump or restore. Its release notes
+recommend reindexing GIN indexes that two VACUUM bugs may have damaged, "if you suspect
+this has happened". ZaroPGx has two GIN indexes, both small. Reindexing them is optional
+and takes seconds:
+
+```bash
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "REINDEX INDEX pharmcat.idx_pharmcat_results_raw_data_gin; REINDEX INDEX public.idx_gfh_header_info_gin;"'
+```
+
+`scripts/db-restore.sh` now replaces the database volume. Before, the old volume could
+not be removed while its stopped container held it, so the backup was copied over the
+current files and every file made since the backup stayed behind. A restore now removes
+the `db` container first, and stops, naming them, if other containers still hold the
+volume.
+
+New uploads, read by rs identifier like 23andMe's: MyHeritage, FamilyTreeDNA, Living DNA
+and other vendors' raw-data downloads, Illumina GenomeStudio reports, and PLINK filesets,
+each as the vendor gave it, zipped or not (see the file formats page). Several of these
+vendors write exactly 23andMe's column header, and until now their files were taken for
+23andMe's and their reports quoted 23andMe's chip coverage; the vendor is now read from
+the file. The file picker now offers 23andMe and AncestryDNA exports too.
+
+A job no longer stays "running" forever after a restart. When the app starts, it checks
+on every unfinished job: one whose run survived is followed to its end and its reports,
+and one whose run the restart lost fails, saying so, so its file can be uploaded again.
+A job left "running" by an earlier version is handled the same way at the first start of
+this one.
+
+The upload preview reads a BAM's header from the file's first 16 MiB. Before, it failed on
+every BAM start and asked for longer ones until it had sent the whole BAM.
+
+Nothing else to do by hand: no other configuration change, no data migration.
+
 ## v0.4.4 → v0.4.5
 
 **The images change**: `docker compose pull`, then `docker compose up -d`. The bootstrap
