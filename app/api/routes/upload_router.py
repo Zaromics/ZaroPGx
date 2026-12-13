@@ -2499,7 +2499,7 @@ async def get_upload_status(job_id: str, db: Session = Depends(get_db)):
 
         # Get workflow metadata for configuration
         metadata = job.job_metadata or {}
-        workflow_config = metadata.get("workflow", {})
+        workflow_config = WorkflowProgressCalculator.config_from_metadata(metadata)
 
         # Calculate progress using centralized calculator
         progress_calculator = WorkflowProgressCalculator()
