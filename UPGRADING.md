@@ -17,7 +17,20 @@ pins its own release and updates to nothing newer.
 Development installs that deliberately track a branch can continue to use `git pull` followed
 by `docker compose up -d`.
 
-## v0.4.5 → v0.4.6
+## v0.4.6 → v0.4.7
+
+**The images change**: `docker compose pull`, then `docker compose up -d`. The bootstrap
+update command above does both, in that order. Nothing in `.env` or the database changes.
+
+**A job whose PharmCAT call fails now fails.** Before, the pipeline ignored PharmCAT's
+answer, so with PharmCAT down or refusing the input the job still completed, and its report
+showed nearly every PharmCAT gene as "Not called" and no drug recommendations. A report
+from an earlier version that looks like that may be one of these; upload its file again.
+
+A failed job now says why on the page, whatever stopped it: the pipeline step that failed
+and its error, the deadline it ran past, or the report generation that broke. Before, six
+of these paths left only "Workflow ended: failed", with the reason in the app's log.
+
 
 **The images change**: `docker compose pull`, then `docker compose up -d`. The bootstrap
 update command above does both, in that order.

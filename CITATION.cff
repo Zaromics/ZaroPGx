@@ -8,7 +8,7 @@ type: software
 authors:
   - family-names: Yaroshevskiy
     given-names: Iliya
-version: 0.4.6
+version: 0.4.7
 date-released: 2026-12-13
 license: AGPL-3.0-only
 repository-code: "https://github.com/Zaromics/ZaroPGx"
