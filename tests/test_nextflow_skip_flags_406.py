@@ -171,6 +171,72 @@ def test_failure_summary_keeps_the_tail_and_handles_empty_streams():
     assert runner.summarize_nextflow_failure("   ", "  ") == "Unknown error"
 
 
+# Nextflow's console report of a failed process, as the runner received it on
+# 2026-12-13 with PharmCAT down (the script and paths shortened).
+FAILED_PROCESS_STDOUT = (
+    """\
+N E X T F L O W  ~  version 25.10.9
+Launching `pipelines/pgx/main.nf` [mad_turing] DSL2 - revision: 1a2b3c4d
+[c4/117694] Submitted process > PharmCATRun (pharmcat_3d62a719)
+ERROR ~ Error executing process > 'PharmCATRun (pharmcat_3d62a719)'
+
+Caused by:
+  Process `PharmCATRun (pharmcat_3d62a719)` terminated with an exit status (1)
+
+
+Command executed:
+
+  set -euo pipefail
+  CURL_ARGS=( -X POST )
+"""
+    + "  echo filler\n" * 200
+    + """
+Command exit status:
+  1
+
+Command output:
+  (empty)
+
+Command error:
+  curl: (6) Could not resolve host: pharmcat
+  PharmCAT returned an error (HTTP 000):
+
+Work dir:
+  /workspace/data/nextflow/work/c4/1176948f3ae2fb4713f312396aa9e1
+
+Tip: when you have fixed the problem you can continue the execution adding the option `-resume` to the run command line
+
+ -- Check '.nextflow.log' file for details
+"""
+)
+
+
+def test_a_failed_process_is_said_as_its_name_and_its_stderr():
+    """The 1000-character tail began inside the script, past the line naming the
+    process, and carried the work dir, the -resume tip and the upgrade nag."""
+    summary = runner.summarize_nextflow_failure(
+        FAILED_PROCESS_STDOUT,
+        "Nextflow 26.10.8 is available - Please consider updating",
+    )
+    assert summary == (
+        "PharmCATRun failed: curl: (6) Could not resolve host: pharmcat\n"
+        "PharmCAT returned an error (HTTP 000):"
+    )
+
+
+def test_a_failed_process_with_nothing_on_stderr_gives_its_cause():
+    stdout = FAILED_PROCESS_STDOUT.replace(
+        "  curl: (6) Could not resolve host: pharmcat\n"
+        "  PharmCAT returned an error (HTTP 000):\n",
+        "  (empty)\n",
+    )
+    summary = runner.summarize_nextflow_failure(stdout, "")
+    assert summary == (
+        "PharmCATRun failed: Process `PharmCATRun (pharmcat_3d62a719)` terminated "
+        "with an exit status (1)"
+    )
+
+
 def test_main_nf_is_honest_that_the_pipeline_does_not_honour_skip_report():
     """The param is carried and declared here; the gate that acts on it is app-side.
 

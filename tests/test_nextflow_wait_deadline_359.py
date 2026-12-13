@@ -77,6 +77,14 @@ class _FakeJobService:
         self.logs.append(log_data)
         return None
 
+    # A failure's reason goes on the step it stopped (record_job_failure); this job
+    # has none.
+    def get_job_steps(self, job_id):
+        return []
+
+    def update_job_step(self, job_id, step_name, update):
+        return None
+
 
 class _RunningResponse:
     """A Nextflow /status payload that never reaches a terminal state."""

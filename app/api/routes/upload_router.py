@@ -1204,15 +1204,12 @@ def _handle_final_stages_progression_sync(job_id: str, outdir: str):
 
     except Exception as e:
         logger.error(f"Error in final stages progression for job {job_id}: {e}")
-        workflow_update = JobUpdate(status=JobStatus.FAILED)
-        job_service.update_job(job_id, workflow_update)
-
-        log_data = JobLogCreate(
-            step_name=None,
-            log_level=LogLevel.ERROR,
-            message=f"Error in final stages: {str(e)}",
+        record_job_failure(
+            job_service,
+            job_id,
+            f"Report generation failed: {e}",
+            step_name="report_generation",
         )
-        job_service.log_job_event(job_id, log_data)
     finally:
         db.close()
 
@@ -1253,39 +1250,88 @@ INTERRUPTED_REASON = (
 )
 
 
-async def fail_interrupted_job(job_service: JobService, job_id: str) -> None:
-    """Fail a job whose run a restart lost, naming the restart in the step it stopped.
+def record_job_failure(
+    job_service: JobService,
+    job_id: str,
+    reason: str,
+    step_name: Optional[str] = None,
+) -> None:
+    """Fail a job with its reason where the page reads it.
 
-    The page prints the first failed step's own error (JobService.get_job_progress),
-    so the reason goes on the step that was running, or, caught between steps, on
-    the next one due. Whatever is still working on the job is stopped first, as for
-    any failure (stop_job_work).
+    The page prints the first failed step's own error (JobService.get_job_progress).
+    A job marked failed with no step failed printed only "Workflow ended: failed",
+    while its reason went to the job's log alone: Nextflow's own failure, a crash in
+    report generation, the wait deadline, a run that never started. So the reason
+    goes on the step it stopped -- `step_name` when the caller knows it, else the
+    steps running, else the next one due -- and on the job as `failure_reason`, for a
+    job that has no step to carry it. A step a service already failed keeps its own
+    words: they say more than any of these.
+
+    Before the job is marked failed, because that update is what the page is sent.
     """
-    await stop_job_work(job_service, job_id)
-    steps = await asyncio.to_thread(job_service.get_job_steps, job_id) or []
+    # Recording a failure must not fail: a job whose steps cannot be read is still
+    # failed, with its reason on the job.
+    try:
+        steps = job_service.get_job_steps(job_id) or []
+    except Exception as exc:
+        logger.warning(f"Could not read job {job_id}'s steps to fail them: {exc}")
+        steps = []
     states = [(step, str(getattr(step.status, "value", step.status))) for step in steps]
-    stopped = [step for step, state in states if state == StepStatus.RUNNING.value]
-    if not stopped:
-        stopped = [step for step, state in states if state == StepStatus.PENDING.value][
-            :1
-        ]
+    stopped = []
+    if not any(state == StepStatus.FAILED.value for _, state in states):
+        if step_name:
+            stopped = [step for step, _ in states if step.step_name == step_name]
+        if not stopped:
+            stopped = [s for s, state in states if state == StepStatus.RUNNING.value]
+        if not stopped:
+            stopped = [s for s, state in states if state == StepStatus.PENDING.value][
+                :1
+            ]
     for step in stopped:
-        job_service.update_job_step(
-            job_id,
-            step.step_name,
-            JobStepUpdate(
-                status=StepStatus.FAILED, error_details={"error": INTERRUPTED_REASON}
-            ),
-        )
-    job_service.update_job(job_id, JobUpdate(status=JobStatus.FAILED))
+        try:
+            job_service.update_job_step(
+                job_id,
+                step.step_name,
+                JobStepUpdate(
+                    status=StepStatus.FAILED, error_details={"error": reason}
+                ),
+            )
+        except Exception as exc:
+            logger.warning(f"Could not fail job {job_id}'s {step.step_name}: {exc}")
+    try:
+        job = job_service.get_job(job_id)
+    except Exception as exc:
+        logger.warning(f"Could not read job {job_id} to record its reason: {exc}")
+        job = None
+    metadata = dict(getattr(job, "job_metadata", None) or {})
+    metadata["failure_reason"] = reason
+    job_service.update_job(
+        job_id, JobUpdate(status=JobStatus.FAILED, metadata=metadata)
+    )
     job_service.log_job_event(
         job_id,
         JobLogCreate(
-            step_name=stopped[0].step_name if stopped else None,
+            step_name=stopped[0].step_name if stopped else step_name,
             log_level=LogLevel.ERROR,
-            message=INTERRUPTED_REASON,
+            message=reason,
         ),
     )
+
+
+async def fail_job(
+    job_service: JobService,
+    job_id: str,
+    reason: str,
+    step_name: Optional[str] = None,
+) -> None:
+    """Stop the job's work (stop_job_work), then fail it with its reason."""
+    await stop_job_work(job_service, job_id)
+    await asyncio.to_thread(record_job_failure, job_service, job_id, reason, step_name)
+
+
+async def fail_interrupted_job(job_service: JobService, job_id: str) -> None:
+    """Fail a job whose run a restart lost, naming the restart in the step it stopped."""
+    await fail_job(job_service, job_id, INTERRUPTED_REASON)
 
 
 def _open_job_service():
@@ -1445,21 +1491,15 @@ async def wait_for_nextflow_completion(
                         f"Nextflow job {job_key} for job {job_id} exceeded the "
                         f"{max_wait_seconds:g}s wait deadline; marking it failed"
                     )
-                    await stop_job_work(job_service, job_id)
-                    job_service.update_job(job_id, JobUpdate(status=JobStatus.FAILED))
-                    log_data = JobLogCreate(
-                        step_name="nextflow_executor",
-                        log_level=LogLevel.ERROR,
-                        message=(
-                            "Nextflow wait deadline exceeded: the pipeline did not "
-                            f"reach a terminal state within {max_wait_seconds:g} "
-                            "seconds "
-                            f"(NEXTFLOW_MAX_WAIT_SECONDS={max_wait_seconds:g}). "
-                            "Marking the job failed. Raise NEXTFLOW_MAX_WAIT_SECONDS "
-                            "if this input legitimately needs longer."
-                        ),
+                    await fail_job(
+                        job_service,
+                        job_id,
+                        "The pipeline did not finish by its deadline of "
+                        f"{max_wait_seconds:g} seconds "
+                        f"(NEXTFLOW_MAX_WAIT_SECONDS={max_wait_seconds:g}), so it "
+                        "was stopped. Raise NEXTFLOW_MAX_WAIT_SECONDS if this input "
+                        "needs longer.",
                     )
-                    job_service.log_job_event(job_id, log_data)
                     break
 
                 # Check Nextflow job status (off the event loop)
@@ -1504,16 +1544,9 @@ async def wait_for_nextflow_completion(
                         error_msg = status_data.get("error", "Nextflow job failed")
                         logger.error(f"Nextflow job {job_key} failed: {error_msg}")
 
-                        await stop_job_work(job_service, job_id)
-                        workflow_update = JobUpdate(status=JobStatus.FAILED)
-                        job_service.update_job(job_id, workflow_update)
-
-                        log_data = JobLogCreate(
-                            step_name=None,
-                            log_level=LogLevel.ERROR,
-                            message=f"Nextflow job failed: {error_msg}",
+                        await fail_job(
+                            job_service, job_id, f"Nextflow job failed: {error_msg}"
                         )
-                        job_service.log_job_event(job_id, log_data)
                         break
                     elif status_data.get("status") == "cancelled":
                         logger.info(f"Nextflow job {job_key} was cancelled")
@@ -1571,16 +1604,7 @@ async def wait_for_nextflow_completion(
 
     except Exception as e:
         logger.error(f"Error waiting for Nextflow completion: {e}")
-        await stop_job_work(job_service, job_id)
-        workflow_update = JobUpdate(status=JobStatus.FAILED)
-        job_service.update_job(job_id, workflow_update)
-
-        log_data = JobLogCreate(
-            step_name=None,
-            log_level=LogLevel.ERROR,
-            message=f"Error waiting for completion: {str(e)}",
-        )
-        job_service.log_job_event(job_id, log_data)
+        await fail_job(job_service, job_id, f"Error waiting for completion: {e}")
 
 
 async def process_file_nextflow_background_with_db(
@@ -2044,28 +2068,12 @@ async def process_file_nextflow_background(
 
         except Exception as e:
             logger.error(f"Nextflow execution failed: {e}")
-            workflow_update = JobUpdate(status=JobStatus.FAILED)
-            job_service.update_job(job_id, workflow_update)
-
-            log_data = JobLogCreate(
-                step_name=None,
-                log_level=LogLevel.ERROR,
-                message=f"Nextflow execution failed: {str(e)}",
-            )
-            job_service.log_job_event(job_id, log_data)
+            await fail_job(job_service, job_id, f"Nextflow execution failed: {e}")
             return
 
     except Exception as e:
         logger.error(f"Error in Nextflow background processing: {e}")
-        workflow_update = JobUpdate(status=JobStatus.FAILED)
-        job_service.update_job(job_id, workflow_update)
-
-        log_data = JobLogCreate(
-            step_name=None,
-            log_level=LogLevel.ERROR,
-            message=f"Background processing error: {str(e)}",
-        )
-        job_service.log_job_event(job_id, log_data)
+        await fail_job(job_service, job_id, f"Background processing error: {e}")
 
 
 @router.post("/genomic-data", response_model=UploadResponse)

@@ -922,6 +922,14 @@ class JobService:
                         message = str(said) if said else f"{failed.step_name} failed."
                 elif cancelled:
                     message = "Cancelled before any step reported."
+                if error is None and not cancelled:
+                    # A failure with no step to carry it (the upload router's
+                    # record_job_failure keeps it on the job as well).
+                    said = (job.job_metadata or {}).get("failure_reason")
+                    if said:
+                        error = str(said)
+                        if failed is None:
+                            message = error
 
                     # Deliberately not scraped out of the job's log. The reason is
                     # there -- "mtDNA calling failed: bcftools failed: [E::vcf_parse]

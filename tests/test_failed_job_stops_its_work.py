@@ -38,6 +38,14 @@ class _FakeJobService:
     def log_job_event(self, job_id, log_data):
         self.logs.append(log_data)
 
+    # A failure's reason goes on the step it stopped (record_job_failure); this job
+    # has none.
+    def get_job_steps(self, job_id):
+        return []
+
+    def update_job_step(self, job_id, step_name, update):
+        return None
+
 
 class _FailedResponse:
     status_code = 200
