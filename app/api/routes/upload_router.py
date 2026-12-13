@@ -1269,7 +1269,13 @@ def record_job_failure(
 
     Before the job is marked failed, because that update is what the page is sent.
     """
-    steps = job_service.get_job_steps(job_id) or []
+    # Recording a failure must not fail: a job whose steps cannot be read is still
+    # failed, with its reason on the job.
+    try:
+        steps = job_service.get_job_steps(job_id) or []
+    except Exception as exc:
+        logger.warning(f"Could not read job {job_id}'s steps to fail them: {exc}")
+        steps = []
     states = [(step, str(getattr(step.status, "value", step.status))) for step in steps]
     stopped = []
     if not any(state == StepStatus.FAILED.value for _, state in states):
@@ -1282,12 +1288,21 @@ def record_job_failure(
                 :1
             ]
     for step in stopped:
-        job_service.update_job_step(
-            job_id,
-            step.step_name,
-            JobStepUpdate(status=StepStatus.FAILED, error_details={"error": reason}),
-        )
-    job = job_service.get_job(job_id)
+        try:
+            job_service.update_job_step(
+                job_id,
+                step.step_name,
+                JobStepUpdate(
+                    status=StepStatus.FAILED, error_details={"error": reason}
+                ),
+            )
+        except Exception as exc:
+            logger.warning(f"Could not fail job {job_id}'s {step.step_name}: {exc}")
+    try:
+        job = job_service.get_job(job_id)
+    except Exception as exc:
+        logger.warning(f"Could not read job {job_id} to record its reason: {exc}")
+        job = None
     metadata = dict(getattr(job, "job_metadata", None) or {})
     metadata["failure_reason"] = reason
     job_service.update_job(

@@ -177,6 +177,23 @@ def test_a_job_with_no_steps_still_records_its_reason():
     )
 
 
+def test_a_job_whose_steps_cannot_be_read_is_still_failed_with_its_reason():
+    """Recording a failure must not fail: it runs in except blocks, and a raise
+    there left the job running."""
+    service = _FakeJobService(steps=[("pypgx_analysis", StepStatus.RUNNING)])
+
+    def _unreadable(job_id):
+        raise RuntimeError("connection reset")
+
+    service.get_job_steps = _unreadable
+
+    ur.record_job_failure(service, JOB_ID, "Report generation failed: x")
+
+    (job_update,) = service.job_updates()
+    assert job_update.status == JobStatus.FAILED
+    assert job_update.metadata["failure_reason"] == "Report generation failed: x"
+
+
 # --- the paths that used to stay silent --------------------------------------------
 
 
