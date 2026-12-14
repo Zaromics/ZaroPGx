@@ -15,7 +15,7 @@ title: Input formats
 | 23andMe, AncestryDNA | accepted, read onto PharmCAT's positions by rs identifier; most genes will not be callable | matched by rs identifier (no liftover) |
 | MyHeritage, FamilyTreeDNA, Living DNA, other rsID genotype tables, Illumina GenomeStudio reports | as 23andMe | matched by rs identifier (no liftover) |
 | PLINK (`.bed` + `.bim` + `.fam`, or `.ped` + `.map`) | as 23andMe; the files are uploaded together | read into one genotype table, then matched by rs identifier |
-| `.zip`, `.txt.gz`, `.csv.gz` holding one of the above | as what is inside | unpacked |
+| `.zip`, `.txt.gz`, `.csv.gz`, `.tsv.gz` holding one of the above | as what is inside | unpacked |
 | BED of regions, FASTA, T2T-CHM13 | refused, with the reason | |
 
 One data file per analysis; a FASTQ's two mates count as one, and so do a PLINK fileset's files.
@@ -25,7 +25,8 @@ is analyzed for the one named as the sample identifier. Index files (`.bai`, `.c
 indexes that file; if it does not, the page says so and the pipeline indexes the
 BAM itself. For every other input the pipeline makes its own index — a CRAM, SAM
 or FASTQ becomes a BAM that is indexed as it is written, and a VCF is indexed in
-moments. Only FASTQ has a size limit.
+moments. Only FASTQ has a size limit, and an archive that unpacks to more than 16 GB is
+refused.
 
 Every input then runs the same steps: PyPGx, mitochondrial calling (unless switched off),
 PharmCAT with PyPGx's and the other tools' calls as outside calls, and the reports.
