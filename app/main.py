@@ -997,17 +997,6 @@ async def health_check():
     }
 
 
-# Legacy call_gatk_variants function removed - replaced by GATK API service
-
-# Legacy process_file_in_background function removed - replaced by process_file_background in upload_router.py
-
-# Legacy SSE progress endpoint removed - use workflow monitoring system instead
-
-# Legacy event_generator function removed - use workflow monitoring system instead
-
-# Legacy job-status endpoint removed - use workflow monitoring system instead
-
-
 @app.post("/api/variant-call")
 async def call_variants(
     file: UploadFile = File(...),
@@ -1098,9 +1087,6 @@ async def get_cleanup_status():
     except Exception as e:
         logger.error(f"Failed to get cleanup status: {e}")
         raise HTTPException(status_code=500, detail=str(e))
-
-
-# Legacy GATK test endpoint removed - use proper test endpoints in services
 
 
 @app.get("/api-status", response_class=JSONResponse)
@@ -1517,8 +1503,8 @@ async def startup_event():
         "PyPGx": f"{os.getenv('PYPGX_API_URL', 'http://pypgx:5000')}/health",
     }
 
-    max_retries = 12  # Increased from 6 to 12
-    retry_delay = 5  # Reduced from 10 to 5 seconds
+    max_retries = 12
+    retry_delay = 5
 
     for service_name, service_url in services.items():
         logger.info(f"Checking if {service_name} is ready at {service_url}...")
@@ -1692,7 +1678,7 @@ async def check_reports(job_id: str):
         pdf_exists = pdf_path.exists()
         html_exists = html_path.exists()
 
-        # Check workflow status using the new workflow system
+        # Check workflow status
         try:
             from app.api.db import SessionLocal
             from app.services.job_service import JobService

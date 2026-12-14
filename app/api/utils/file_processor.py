@@ -1304,8 +1304,6 @@ class FileProcessor:
         logger.warning(f"Could not determine file type for {file_path}")
         return FileType.UNKNOWN
 
-    # Removed: VCF header analysis is handled by header_inspector.inspect_header
-
     def _plan_variant_call_workflow(
         self, workflow: Dict, analysis: FileAnalysis
     ) -> None:

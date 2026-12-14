@@ -1132,8 +1132,6 @@ class GenomicHeaderInspector:
         except Exception as e:
             return {"error": f"Failed to read FASTA file: {str(e)}"}
 
-    # Removed legacy inspect_file/print_results; normalized API is inspect_header()
-
 
 def extract_raw_header_text(filepath: str) -> Optional[str]:
     """Return the raw textual header for supported formats.
