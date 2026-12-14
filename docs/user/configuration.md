@@ -30,7 +30,7 @@ Where a template ships a different value from the code's default, both are given
 | `ZAROPGX_AUTH_MODE` | `open` | `open`: no login. `password`: every request needs the shared password (a session cookie from `/login`, or a Bearer token from `/token`). `audit`: no login, but logs what `password` would refuse |
 | `ZAROPGX_AUTH_PASSWORD` | | The shared password for `password` mode. Anyone who has it can read every report on the instance |
 | `ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES` | `HS256`, `30` | Login token signing and lifetime |
-| `ZAROPGX_DEV_MODE` | `true` | Legacy; it no longer turns authentication on or off |
+| `ZAROPGX_DEV_MODE` | `true` (`.env.production`: `false`) | Legacy; it no longer turns authentication on or off |
 
 ## Images and network
 
@@ -56,7 +56,8 @@ Where a template ships a different value from the code's default, both are given
 | `ANNOTATION_ENABLED` | `true` | Build the annotation the check for variants outside the allele definitions reads (about 1 GB fetched once, 3 MB kept, in `reference/annotation`): Ensembl's MANE transcripts, AlphaMissense, gnomAD v4.1 and ClinVar, cut to the pharmacogenes' coding exons. Its sources are pinned (ClinVar to a dated release) and refreshed with each ZaroPGx release, which rebuilds it. Without it, reports say the check did not run |
 | `NEXTFLOW_MAX_WAIT_SECONDS` | `86400` | How long the app waits for a pipeline run before failing the job |
 | `FASTQ_MAX_UPLOAD_BYTES` | `21474836480` (20 GB) | The largest FASTQ aligned, both mates together, in bytes; the app and the GATK service both read it. What limits it is disk and time: aligning needs about 9 times the FASTQ's size in free disk, which the GATK service checks before it starts, and a whole genome takes hours. Whether duplicate marking fits the GATK service's memory at whole-genome scale has not been tested |
-| `PYPGX_MEMORY_LIMIT`, `PYPGX_MAX_PARALLEL_GENES`, `PYPGX_BATCH_SIZE` | `7G`, `8`, `4` | PyPGx's memory and parallelism |
+| `PYPGX_MAX_PARALLEL_GENES`, `PYPGX_BATCH_SIZE` | `8`, `4` | PyPGx's parallelism |
+| `PYPGX_MEMORY_LIMIT` | `7G` (`.env.production`, `.env.example`: `12G`) | Reported by the PyPGx service's `/health`; it limits nothing. The container's memory limit is set in `compose.yml` (20 GB) |
 | `MAX_MEMORY` | `20g` | The GATK service's Java heap for variant calling. For an input over 2 GB, 70% of the host's memory (as the container reads it) if that is less |
 | `PYPGX_PHARMCAT_PREFERENCE` | `auto` | Which genes PyPGx genotypes. `pharmcat`: not those PharmCAT calls itself (it still calls CYP2D6, which PharmCAT takes from it). `pypgx`: all 87, and PharmCAT uses PyPGx's calls over its own. `auto`: the first for a VCF, BCF or gVCF; all 87 for reads (BAM, CRAM, SAM, FASTQ), so PyPGx measures copy number for PharmCAT's CYP2B6 and CYP4F2 too, but PharmCAT keeps its own calls |
 | `OUTSIDECALLSOVERRIDE` | off | Use a hand-written outside-calls file instead of the generated one |
