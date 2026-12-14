@@ -682,7 +682,7 @@ def _handle_final_stages_progression_sync(job_id: str, outdir: str):
         workflow_config = metadata.get("workflow", {})
 
         if not patient_id or not data_id:
-            raise RuntimeError(f"Missing patient_id or data_id in workflow metadata")
+            raise RuntimeError("Missing patient_id or data_id in workflow metadata")
 
         # Extract sample identifier from workflow metadata
         sample_identifier = None
@@ -1060,7 +1060,7 @@ def _handle_final_stages_progression_sync(job_id: str, outdir: str):
 
         if needs_report:
             # Generate reports using the main report generation function with database integration
-            logger.info(f"Generating reports using main report generation function")
+            logger.info("Generating reports using main report generation function")
 
             # A second, *fresh* session -- deliberately not the long-lived `db` this
             # function opened at the top. generate_report's Job read carries no

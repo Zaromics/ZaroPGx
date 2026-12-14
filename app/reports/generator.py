@@ -4955,7 +4955,7 @@ def generate_report(
             )
 
             # Log what we have for the template
-            logger.info(f"Workflow content prepared for HTML template:")
+            logger.info("Workflow content prepared for HTML template:")
             logger.info(f"  Kroki Mermaid SVG: {len(workflow_kroki_svg_in_html)} chars")
             logger.info(f"  PNG data URI: {len(workflow_png_data_uri_html)} chars")
             logger.info(f"  HTML fallback: {len(workflow_html_fallback_html)} chars")
@@ -5128,7 +5128,7 @@ def generate_report(
                     f"Workflow PNG URL added: {report_paths['workflow_png_path']}"
                 )
 
-            logger.info(f"=== HTML REPORT GENERATION COMPLETE ===")
+            logger.info("=== HTML REPORT GENERATION COMPLETE ===")
         else:
             logger.info("HTML report generation disabled in config")
 
@@ -5229,7 +5229,7 @@ def generate_report(
                             try:
                                 generate_pdf_from_html(pdf_html_content, pdf_path)
                                 logger.info(
-                                    f"PDF generated successfully using WeasyPrint fallback"
+                                    "PDF generated successfully using WeasyPrint fallback"
                                 )
                                 pdf_generated = True
                             except Exception as fallback_error:
@@ -5243,7 +5243,7 @@ def generate_report(
                         try:
                             generate_pdf_from_html(pdf_html_content, pdf_path)
                             logger.info(
-                                f"PDF generated successfully using WeasyPrint fallback"
+                                "PDF generated successfully using WeasyPrint fallback"
                             )
                             pdf_generated = True
                         except Exception as fallback_error:
@@ -5261,7 +5261,7 @@ def generate_report(
                 try:
                     txt_path = pdf_path.replace(".pdf", ".txt")
                     with open(txt_path, "w", encoding="utf-8") as f:
-                        f.write(f"PDF GENERATION FAILED: All engines failed\n\n")
+                        f.write("PDF GENERATION FAILED: All engines failed\n\n")
                         f.write("Report content would be here.\n")
                         f.write("Please check the HTML report instead.\n")
                     logger.info(f"Created fallback text file: {txt_path}")
@@ -5414,7 +5414,7 @@ def generate_report(
         # Add the processed data to the report paths for reference
         report_paths["processed_data"] = data
 
-        logger.info(f"Report generation completed successfully")
+        logger.info("Report generation completed successfully")
         logger.info(f"Generated {len(report_paths)} report paths")
         logger.info(f"Report paths keys: {list(report_paths.keys())}")
 

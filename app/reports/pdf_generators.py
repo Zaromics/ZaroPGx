@@ -297,12 +297,12 @@ class ReportLabGenerator(PDFGenerator):
                         else:
                             # Not SVG content, might be PNG or other binary
                             logger.info(
-                                f"Workflow diagram is binary data (likely PNG), using fallback text"
+                                "Workflow diagram is binary data (likely PNG), using fallback text"
                             )
                     except UnicodeDecodeError:
                         # Binary data (PNG, etc.) - can't extract text
                         logger.info(
-                            f"Workflow diagram is binary data (likely PNG), using fallback text"
+                            "Workflow diagram is binary data (likely PNG), using fallback text"
                         )
                 except Exception as e:
                     logger.warning(f"Failed to process workflow_diagram: {e}")

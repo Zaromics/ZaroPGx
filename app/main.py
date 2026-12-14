@@ -1185,7 +1185,7 @@ async def services_status(
 ):
     """Check the status of all services"""
     # Log the request details for debugging
-    logger.info(f"==== SERVICE STATUS CHECK REQUEST ====")
+    logger.info("==== SERVICE STATUS CHECK REQUEST ====")
     logger.info(
         f"Client IP: {request.client.host}, Method: {request.method}, Path: {request.url.path}"
     )
@@ -1411,7 +1411,7 @@ async def services_status(
                 }
 
     # Log the final results
-    logger.info(f"==== SERVICE STATUS CHECK RESULTS ====")
+    logger.info("==== SERVICE STATUS CHECK RESULTS ====")
     for service, result in service_check_results.items():
         logger.info(f"{service}: {result}")
 

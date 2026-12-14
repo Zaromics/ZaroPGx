@@ -625,7 +625,7 @@ async def quick_save_fhir_export(
 
         return {
             "success": True,
-            "message": f"FHIR export saved successfully",
+            "message": "FHIR export saved successfully",
             "files_saved": result.get("files_saved", []),
             "report_directory": result.get("report_directory"),
         }

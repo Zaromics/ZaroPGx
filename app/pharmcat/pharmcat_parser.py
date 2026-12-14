@@ -1325,7 +1325,7 @@ if __name__ == "__main__":
 
         # Get summary
         summary = get_pharmcat_summary(run_id)
-        print(f"\n=== PharmCAT Summary ===")
+        print("\n=== PharmCAT Summary ===")
         print(f"Total genes analyzed: {summary['total_genes']}")
         print(f"Total diplotypes: {summary['total_diplotypes']}")
         print(f"Actionable findings: {summary['actionable_findings']}")
@@ -1333,14 +1333,14 @@ if __name__ == "__main__":
 
         # Show actionable findings
         if summary["actionable_findings"]:
-            print(f"\n=== Actionable Findings ===")
+            print("\n=== Actionable Findings ===")
             for finding in summary["actionable_findings"][:5]:  # Show first 5
                 print(f"  {finding['gene_symbol']} - {finding['diplotype_label']}")
                 print(f"    Phenotype: {finding['phenotype']}")
                 if finding["activity_score"]:
                     print(f"    Activity Score: {finding['activity_score']}")
 
-        print(f"\nAnalysis complete!")
+        print("\nAnalysis complete!")
 
     except Exception as e:
         print(f"Error: {e}")

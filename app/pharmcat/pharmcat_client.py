@@ -123,7 +123,7 @@ def normalize_pharmcat_results(response):
     """
     logger = get_logger()
 
-    logger.info(f"=== NORMALIZE PHARMCAT RESULTS START ===")
+    logger.info("=== NORMALIZE PHARMCAT RESULTS START ===")
     logger.info(f"Input response keys: {list(response.keys())}")
 
     # Initialize normalized response structure
@@ -479,7 +479,7 @@ def normalize_pharmcat_results(response):
                     logger.info(
                         f"Final normalized response: {json.dumps(normalized_response, indent=2)}"
                     )
-                    logger.info(f"=== NORMALIZE PHARMCAT RESULTS END (SUCCESS) ===")
+                    logger.info("=== NORMALIZE PHARMCAT RESULTS END (SUCCESS) ===")
                     return normalized_response
                 else:
                     logger.warning(
@@ -589,7 +589,7 @@ def normalize_pharmcat_results(response):
             }
         )
 
-        logger.info(f"=== NORMALIZE PHARMCAT RESULTS END (FAILURE) ===")
+        logger.info("=== NORMALIZE PHARMCAT RESULTS END (FAILURE) ===")
         return normalized_response
 
     except Exception as e:
@@ -696,7 +696,7 @@ async def async_call_pharmcat_api(
 
             # Parse response
             results = response.json()
-            logger.info(f"Async PharmCAT API call successful")
+            logger.info("Async PharmCAT API call successful")
             logger.info(f"Response structure: {list(results.keys())}")
             logger.info(f"Full response: {json.dumps(results, indent=2)}")
 
@@ -745,7 +745,7 @@ async def async_call_pharmcat_api(
                                     f"Found report file at absolute path: {file_path}"
                                 )
                             else:
-                                logger.warning(f"Report file not found at either path")
+                                logger.warning("Report file not found at either path")
                                 continue
 
                             try:
@@ -791,7 +791,7 @@ async def async_call_pharmcat_api(
                                     f"Found TSV file at absolute path: {file_path}"
                                 )
                             else:
-                                logger.warning(f"TSV file not found at either path")
+                                logger.warning("TSV file not found at either path")
                                 continue
 
                             try:
