@@ -4110,10 +4110,8 @@ async def sam_to_bam(
 # no sort decision to get wrong (unlike SAM) and no coordinate arithmetic
 # (unlike the liftover above). It exists because the rest of the stack reads
 # filenames rather than content -- docker/pharmcat's /genotype refuses any name
-# that does not end .vcf/.vcf.gz/.vcf.bgz, and main.nf's PharmCAT curl ends in
-# `|| true`, so a `.bcf` carried that far produces no PharmCAT output AND no
-# error. Renaming the file was tried and reverted for exactly that reason; the
-# bytes have to actually change, which is what this endpoint does.
+# that does not end .vcf/.vcf.gz/.vcf.bgz. Renaming the file was tried and
+# reverted; the bytes have to actually change, which is what this endpoint does.
 # ---------------------------------------------------------------------------
 
 
@@ -4689,8 +4687,8 @@ async def array_to_vcf(
 # pcat/utilities.py:is_gvcf_file. Matched against the BASENAME of anything this
 # endpoint is about to hand back: a correct conversion published under a name like
 # `sample.g.vcf.gz` is refused by PharmCAT on the name alone, whatever its content,
-# and the failure arrives at the far end of the pipeline behind main.nf's `|| true`.
-# Checking here turns that into a 500 at the step that caused it.
+# and the failure arrives at the far end of the pipeline. Checking here turns that
+# into a 500 at the step that caused it.
 PHARMCAT_GVCF_NAME_RE = re.compile(r'\.(g|genomic)\.vcf(\.b?gz)?$', re.IGNORECASE)
 
 
@@ -6623,8 +6621,8 @@ async def gvcf_to_vcf(
         # Belt and braces on the name rule. safe_upload_name() strips the dots out of
         # the stem, so `sample.g.vcf.gz` is already stored as `sampleg_<uuid>.vcf.gz`
         # and this can only fire if that sanitiser changes -- which is exactly when it
-        # needs to, because the symptom otherwise is a PharmCAT refusal swallowed by
-        # main.nf's `|| true` at the other end of the run.
+        # needs to, because the symptom otherwise is a PharmCAT refusal at the other
+        # end of the run.
         if PHARMCAT_GVCF_NAME_RE.search(os.path.basename(output_vcf)):
             raise HTTPException(
                 status_code=500,

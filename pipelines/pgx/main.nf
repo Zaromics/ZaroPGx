@@ -401,9 +401,8 @@ PY
 }
 
 // BCF -> bgzipped VCF, via gatk-api's bcftools endpoint. A real re-encode, not a
-// rename: docker/pharmcat's /genotype gates on the filename and its 400 is swallowed
-// by the PharmCAT curl's `|| true`, so a `.bcf` carried downstream verbatim ends the
-// run with no PharmCAT output and no error. BCF and VCF hold the same records, so
+// rename: docker/pharmcat's /genotype gates on the filename, so a `.bcf` carried
+// downstream verbatim is refused there. BCF and VCF hold the same records, so
 // nothing is lost here - the endpoint refuses (HTTP 4xx/5xx -> --fail-with-body ->
 // run failure) rather than returning a file it cannot vouch for as non-empty BGZF.
 // Consumer genotyping array (23andMe, AncestryDNA) -> GRCh38 VCF on PharmCAT's own
