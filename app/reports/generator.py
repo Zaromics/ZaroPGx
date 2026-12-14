@@ -3727,7 +3727,6 @@ def generate_report(
             logger.info(
                 f"Attempting to get PharmCAT data from database for job {job_id}"
             )
-            logger.info(f"Database session type: {type(db_session)}")
             pharmcat_service = PharmCATDataService(db_session)
             data = pharmcat_service.get_pharmcat_data_for_workflow(job_id)
             if data:

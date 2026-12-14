@@ -287,7 +287,6 @@ def init_db():
     # This is just to verify connection at startup
     with engine.connect() as conn:
         conn.execute(text("SELECT 1"))
-    print("Database connection established successfully")
 
 
 # Function to create a new patient or get existing one
@@ -296,8 +295,6 @@ def create_patient(db, patient_identifier):
 
     logger = logging.getLogger(__name__)
 
-    logger.info(f"create_patient called with identifier: {patient_identifier}")
-
     # First check if patient exists
     existing = db.execute(
         text(
@@ -305,8 +302,6 @@ def create_patient(db, patient_identifier):
         ),
         {"identifier": patient_identifier},
     ).scalar()
-
-    logger.info(f"Existing patient query result: {existing} (type: {type(existing)})")
 
     if existing:
         logger.info(f"Returning existing patient: {existing}")
@@ -321,8 +316,6 @@ def create_patient(db, patient_identifier):
         {"identifier": patient_identifier},
     )
     patient_id = result.scalar()
-    logger.info(f"INSERT result: {patient_id} (type: {type(patient_id)})")
-
     db.commit()
 
     # Ensure we return the UUID as a string
@@ -356,11 +349,6 @@ def register_genetic_data(
 
     logger = logging.getLogger(__name__)
 
-    logger.info(
-        f"register_genetic_data called with patient_id: {patient_id} (type: {type(patient_id)})"
-    )
-    logger.info(f"file_type: {file_type}, file_path: {file_path}")
-
     # Use explicit UUID generation for data_id
     result = db.execute(
         text("""
@@ -378,8 +366,6 @@ def register_genetic_data(
         },
     )
     data_id = result.scalar()
-    logger.info(f"INSERT result: {data_id} (type: {type(data_id)})")
-
     db.commit()
 
     # Ensure we return the UUID as a string

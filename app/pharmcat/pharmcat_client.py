@@ -125,7 +125,6 @@ def normalize_pharmcat_results(response):
 
     logger.info(f"=== NORMALIZE PHARMCAT RESULTS START ===")
     logger.info(f"Input response keys: {list(response.keys())}")
-    logger.info(f"Input response type: {type(response)}")
 
     # Initialize normalized response structure
     normalized_response = {
@@ -164,13 +163,11 @@ def normalize_pharmcat_results(response):
             if "report_json" in response:
                 json_data = response["report_json"]
                 logger.info("Found JSON data in response.report_json")
-                logger.info(f"JSON data type: {type(json_data)}")
                 if isinstance(json_data, dict):
                     logger.info(f"JSON data keys: {list(json_data.keys())}")
             elif "data" in response and "report_json" in response["data"]:
                 json_data = response["data"]["report_json"]
                 logger.info("Found JSON data in response.data.report_json")
-                logger.info(f"JSON data type: {type(json_data)}")
                 if isinstance(json_data, dict):
                     logger.info(f"JSON data keys: {list(json_data.keys())}")
             elif (
@@ -180,13 +177,11 @@ def normalize_pharmcat_results(response):
             ):
                 json_data = response["data"]["results"]["report_json"]
                 logger.info("Found JSON data in response.data.results.report_json")
-                logger.info(f"JSON data type: {type(json_data)}")
                 if isinstance(json_data, dict):
                     logger.info(f"JSON data keys: {list(json_data.keys())}")
             elif "results" in response and "report_json" in response["results"]:
                 json_data = response["results"]["report_json"]
                 logger.info("Found JSON data in response.results.report_json")
-                logger.info(f"JSON data type: {type(json_data)}")
                 if isinstance(json_data, dict):
                     logger.info(f"JSON data keys: {list(json_data.keys())}")
             else:

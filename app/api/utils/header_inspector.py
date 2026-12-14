@@ -13,6 +13,7 @@ import argparse
 import bz2
 import gzip
 import json
+import logging
 import os
 import re
 import shlex
@@ -38,10 +39,9 @@ try:
 except Exception:
     pysam = None  # type: ignore
     _HAS_PYSAM = False
-    print(
-        "Warning: pysam not installed; header inspection will fall back to bcftools. "
-        "Install with: pip install pysam, or build it from source.",
-        file=sys.stderr,
+    logging.getLogger(__name__).warning(
+        "pysam not installed; header inspection will fall back to bcftools. "
+        "Install with: pip install pysam, or build it from source."
     )
 
 try:
@@ -50,7 +50,9 @@ try:
     BIOPYTHON_AVAILABLE = True
 except ImportError:
     BIOPYTHON_AVAILABLE = False
-    print("Warning: BioPython not available. FASTA/FASTQ support limited.")
+    logging.getLogger(__name__).warning(
+        "BioPython not available. FASTA/FASTQ support limited."
+    )
 
 # Environment caps (defaults: 1GB, 300s)
 DEFAULT_MAX_BYTES = int(os.getenv("MAX_HEADER_READ_BYTES", str(1_000_000_000)))
