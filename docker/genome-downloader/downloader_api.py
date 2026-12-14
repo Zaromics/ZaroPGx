@@ -573,7 +573,6 @@ def _download_once(url, dest_path, genome_name, sha256=None, what=None):
             os.remove(stale)
     part_path = None
     try:
-        # Get file size
         response = requests.head(url, allow_redirects=True, timeout=REQUEST_TIMEOUT)
         file_size = int(response.headers.get('content-length', 0))
         file_size_mb = file_size / (1024 * 1024)
@@ -582,7 +581,6 @@ def _download_once(url, dest_path, genome_name, sha256=None, what=None):
         download_status["genomes"][genome_name]["status"] = "downloading"
         save_status()
         
-        # Download with progress tracking
         response = requests.get(url, stream=True, timeout=REQUEST_TIMEOUT)
         # raise_for_status() was missing entirely, and the pharmcat_positions entry made
         # that reachable: its URL is templated on PHARMCAT_VERSION, so a bump to a
@@ -709,7 +707,6 @@ def index_genome(fasta_path, genome_name):
         download_status["genomes"][genome_name]["status"] = "indexing"
         save_status()
         
-        # Create samtools index
         subprocess.run(["samtools", "faidx", fasta_path], check=True)
         
         # Note: We no longer create GATK dictionary here
@@ -925,7 +922,6 @@ def _download_genomes():
         entry.pop("sha256_verified", None)
     save_status()
     
-    # Create required directories
     for dir_name in ["hg19", "hg38", "grch37", "grch38", "pharmcat", "chain"]:
         os.makedirs(os.path.join(REFERENCE_DIR, dir_name), exist_ok=True)
 
@@ -938,7 +934,6 @@ def _download_genomes():
         # otherwise ride along on an item this run completes.
         download_status["genomes"][genome["name"]].pop("error", None)
 
-        # Skip if already completed
         if os.path.exists(genome["fasta_path"] + ".fai"):
             discard_archive(genome)
             download_status["genomes"][genome["name"]]["status"] = "ready"
@@ -1005,7 +1000,6 @@ def _download_genomes():
             continue
         discard_archive(genome)
     
-    # Create symlink for GRCh38
     if success:
         try:
             grch38 = os.path.join(REFERENCE_DIR, "grch38", "Homo_sapiens_assembly38.fasta")
@@ -1048,7 +1042,6 @@ def schedule_download(delay_seconds=5):
         print("Starting delayed genome downloads...")
         download_genomes()
     
-    # Check if downloads were already completed
     if os.path.exists(DOWNLOAD_COMPLETE_FLAG):
         cache = REF_CACHE_ENABLED and ref_cache_pending()
         annotation = annotation_pending()
@@ -1081,12 +1074,10 @@ def schedule_download(delay_seconds=5):
         download_status["completed"] = True
         return
         
-    # Check if downloads are in progress
     if download_status["in_progress"]:
         print("Downloads already in progress.")
         return
         
-    # Start the download in a new thread after delay
     threading.Thread(target=delayed_start).start()
     print(f"Scheduled genome downloads to start in {delay_seconds} seconds.")
 
@@ -1098,7 +1089,6 @@ def health():
 @app.get('/status')
 def status():
     """Return current download status"""
-    # Load from file if exists
     if os.path.exists(STATUS_FILE):
         try:
             with open(STATUS_FILE, 'r') as f:
@@ -1106,7 +1096,6 @@ def status():
         except Exception as e:
             print(f"Error reading status file: {str(e)}")
     
-    # Otherwise return current status
     return download_status
 
 @app.post('/start-download')
@@ -1120,7 +1109,6 @@ def start_download():
     return {"status": "already_running" if download_status["in_progress"] else "already_completed"}
 
 if __name__ == "__main__":
-    # Load existing status if available
     load_saved_status()
 
     sweep_archives()
@@ -1140,11 +1128,8 @@ if __name__ == "__main__":
     except OSError as e:
         print(f"Startup check for files to backfill failed: {e}")
 
-    # Schedule downloads to start after the server has fully initialized
     if repinned or os.environ.get('DOWNLOAD_ON_STARTUP', 'true').lower() == 'true':
-        # Schedule downloads to start after a delay (10 seconds after server startup)
         print("Scheduling reference genome downloads to start shortly after server startup")
         threading.Thread(target=lambda: schedule_download(10)).start()
     
-    # Start the FastAPI server
     uvicorn.run(app, host='0.0.0.0', port=5050) 
