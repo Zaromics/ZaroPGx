@@ -311,7 +311,7 @@ class GeneConfig:
             return self._config
 
     def get_supported_genes(self) -> List[str]:
-        """Get list of all supported genes (maintains backward compatibility)"""
+        """Every gene the configuration lists: its "all" set, else its "genes" entries."""
         if self._supported_genes is not None:
             return self._supported_genes
 
@@ -539,10 +539,10 @@ def pypgx_preferred_genes() -> set:
       Before adding any gene here, check that PyPGx's allele names for it are a
       subset of PharmCAT's, or that the ones that are not can be translated as above.
 
-    Read straight from the config rather than through get_gene_set, which answers a
-    name it does not know with *every* gene -- here that would hand PharmCAT every
-    PyPGx call, silently turning `auto` into `pypgx`. Anything unreadable means nothing
-    is preferred, which is how the pipeline behaved before this existed.
+    Read straight from the config rather than through get_gene_set, which raises on a
+    name the configuration does not define: an install whose genes.json has no such
+    set prefers nothing, which is how the pipeline behaved before this existed, and
+    so does anything unreadable.
     """
     try:
         sets = gene_config.load_config().get('sets') or {}
@@ -779,7 +779,6 @@ os.makedirs(TEMP_DIR, exist_ok=True)
 # upload before the first byte is written.
 UPLOAD_CHUNK_BYTES = 8 * 1024 * 1024
 
-# Load supported genes from configuration (replaces hardcoded SUPPORTED_GENES list)
 SUPPORTED_GENES = gene_config.get_supported_genes()
 
 # Store running processes by workflow_id for cancellation
@@ -4359,14 +4358,8 @@ async def read_phase_endpoint(
 @app.post("/cancel")
 async def cancel_workflow_job(request: CancelRequest):
     """
-    Cancel a running workflow job.
-    
-    This is the standardized cancel endpoint that all containers should implement.
-    It should:
-    1. Find running processes for the given workflow_id/patient_id
-    2. Terminate those processes gracefully
-    3. Clean up any temporary files
-    4. Return success/failure status
+    Cancel a running workflow job: terminate each PyPGx process registered under its
+    job id (SIGKILL after 5 s) and delete the paths registered with it.
     """
     try:
         job_id = request.job_id
@@ -4379,7 +4372,6 @@ async def cancel_workflow_job(request: CancelRequest):
         # Find and terminate processes
         terminated_count = 0
         
-        # Check our stored process registry for all processes with this workflow_id
         processes_to_terminate = []
         # A snapshot: run_pypgx threads register and unregister while this runs.
         for process_key, process_info in list(running_processes.items()):
