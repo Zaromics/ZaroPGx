@@ -133,9 +133,6 @@ from app.visualizations.job_workflow import (
 )
 from app.visualizations.workflow_diagram import render_with_kroki
 
-# Keep below import commented out; this prevents circular import
-# from app.reports.pdf_generators import generate_pdf_report_dual_lane
-
 # FHIR Export - imported lazily to avoid circular imports; see fhir_export_enabled()
 # below and the FHIRExportService import inside generate_report. There is no
 # FHIR_EXPORT_ENABLED constant to import anywhere: the flag is resolved per call.
@@ -211,23 +208,6 @@ def get_license_url() -> str:
 
 def get_source_url() -> str:
     return os.getenv("SOURCE_URL", "https://github.com/Zaromics/ZaroPGx")
-
-
-def _normalize_version_text(version_text: str) -> str:
-    """Extract a clean, numeric version string from arbitrary text.
-
-    Examples:
-    - "The Genome Analysis Toolkit () v4.7.0.0" -> "4.7.0.0"
-    - "v6.8.0" -> "6.8.0"
-    - "3.0.0" -> "3.0.0"
-    - "N/A" -> "N/A"
-    """
-    if not version_text:
-        return "N/A"
-    text = str(version_text).strip()
-    # Find the first dotted numeric sequence (at least major.minor)
-    match = re.search(r"\d+(?:\.\d+)+", text)
-    return match.group(0) if match else text
 
 
 def _responsive_svg(svg_str: str) -> str:

@@ -20,7 +20,7 @@ Note: File uploading has its own progress bar; ``WorkflowStage.UPLOAD`` is soft 
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 
 from app.services.workflow_stages import (
     WorkflowStage,
@@ -385,33 +385,6 @@ class WorkflowProgressCalculator:
             current_step_name=current_step_name,
         )
 
-    def get_stage_progress_range(self, stage: WorkflowStage) -> Tuple[int, int]:
-        """
-        Get the progress range for a specific stage.
-        Args:
-            stage: The workflow stage
-        Returns:
-            Tuple of (min_progress, max_progress)
-        """
-        if stage not in self.STAGE_DEFINITIONS:
-            return (0, 0)
-
-        definition = self.STAGE_DEFINITIONS[stage]
-        return (definition["min_progress"], definition["max_progress"])
-
-    def is_stage_skippable(self, stage: WorkflowStage) -> bool:
-        """
-        Check if a stage can be skipped based on workflow configuration.
-        Args:
-            stage: The workflow stage
-        Returns:
-            True if the stage can be skipped, False otherwise
-        """
-        if stage not in self.STAGE_DEFINITIONS:
-            return False
-
-        return self.STAGE_DEFINITIONS[stage]["is_skippable"]
-
     def _determine_current_stage(
         self, steps: List[Dict], workflow_config: Optional[Dict] = None
     ) -> WorkflowStage:
@@ -637,21 +610,3 @@ class WorkflowProgressCalculator:
             return f"{base_message} - All processing finished"
 
         return base_message
-
-    def _is_vcf_workflow(self, workflow_config: Optional[Dict] = None) -> bool:
-        """
-        Determine if this is a VCF-based workflow by checking the file type in workflow metadata.
-        Args: workflow_config: Workflow configuration containing file analysis data
-        Returns: True if this is a VCF workflow, False otherwise
-        """
-        if not workflow_config:
-            return False
-
-        # Check file_analysis.file_type in workflow metadata
-        file_analysis = workflow_config.get("file_analysis", {})
-        file_type = file_analysis.get("file_type", "").lower()
-
-        # VCF file types that don't need bam2vcf conversion
-        vcf_types = ["vcf", "vcf.gz", "bcf", "bcf.gz"]
-
-        return file_type in vcf_types

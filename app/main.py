@@ -401,9 +401,6 @@ API_DOCS_OAUTH2_REDIRECT_URL = "/api/docs/oauth2-redirect"
 # Set up static file serving for application static assets
 app.mount("/static", RevalidatedStaticFiles(directory=str(STATIC_DIR)), name="static")
 
-# Static file serving for reports is now handled by custom routes
-# app.mount("/reports", StaticFiles(directory=str(REPORTS_DIR)), name="reports")
-
 # Mount built Sphinx documentation (if present) at /docs
 DOCS_BUILD_DIR = BASE_DIR.parent / "docs" / "_build" / "html"
 if DOCS_BUILD_DIR.exists():

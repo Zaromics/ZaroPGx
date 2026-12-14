@@ -2046,8 +2046,3 @@ class FHIRExportService:
     def _bundle_to_xml(self, bundle: Dict[str, Any]) -> str:
         """The bundle as FHIR XML (app.services.fhir.xml_format)."""
         return xml_format.bundle_to_xml(bundle)
-
-
-def get_fhir_export_service(db: Session) -> FHIRExportService:
-    """Factory function to get FHIR export service instance."""
-    return FHIRExportService(db)

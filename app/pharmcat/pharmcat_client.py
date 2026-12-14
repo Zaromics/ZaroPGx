@@ -6,7 +6,6 @@ import traceback
 from typing import Any, Dict, Optional
 
 import httpx
-import requests
 
 from app.pharmcat.report_json import (
     annotation_conditions,
@@ -843,44 +842,6 @@ async def async_call_pharmcat_api(
 
         logger.error(traceback.format_exc())
         return {"success": False, "message": f"Error: {str(e)}"}
-
-
-def call_pharmcat_api(input_file: str) -> Dict[str, Any]:
-    """
-    Call PharmCAT REST API service.
-
-    Args:
-        input_file: Path to the input file
-
-    Returns:
-        Dictionary containing PharmCAT results
-    """
-    try:
-        # Open the file for reading
-        with open(input_file, "rb") as f:
-            # Prepare the file for upload
-            files = {"file": f}
-
-            # Make the POST request
-            response = requests.post(
-                f"{PHARMCAT_API_URL}/genotype",
-                files=files,
-                timeout=300,  # 5 minute timeout
-            )
-
-            # Check if request was successful
-            response.raise_for_status()
-
-            # Parse response
-            results = response.json()
-            logger.info(
-                f"PharmCAT API call successful: {len(results)} results returned"
-            )
-
-            return results
-    except requests.exceptions.RequestException as e:
-        logger.error(f"Error calling PharmCAT API: {str(e)}")
-        raise
 
 
 def parse_pharmcat_tsv_report(tsv_content, phenotype_data=None):

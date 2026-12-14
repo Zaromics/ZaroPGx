@@ -290,17 +290,6 @@ def init_db():
     print("Database connection established successfully")
 
 
-# Utility to check if a patient exists
-def patient_exists(db, patient_id):
-    result = db.execute(
-        text(
-            "SELECT EXISTS(SELECT 1 FROM user_data.patients WHERE patient_id = :patient_id)"
-        ),
-        {"patient_id": patient_id},
-    )
-    return result.scalar()
-
-
 # Function to create a new patient or get existing one
 def create_patient(db, patient_identifier):
     import logging
@@ -400,59 +389,6 @@ def register_genetic_data(
 
     logger.error("No data_id returned from INSERT")
     return None
-
-
-# Function to store patient allele calls
-def store_patient_alleles(
-    db,
-    patient_id,
-    gene_id,
-    diplotype,
-    phenotype,
-    activity_score,
-    confidence_score,
-    calling_method,
-):
-    result = db.execute(
-        text("""
-        INSERT INTO user_data.patient_alleles 
-        (patient_id, gene_id, diplotype, phenotype, activity_score, confidence_score, calling_method)
-        VALUES (:patient_id, :gene_id, :diplotype, :phenotype, :activity_score, 
-                :confidence_score, :calling_method)
-        RETURNING patient_allele_id
-        """),
-        {
-            "patient_id": patient_id,
-            "gene_id": gene_id,
-            "diplotype": diplotype,
-            "phenotype": phenotype,
-            "activity_score": activity_score,
-            "confidence_score": confidence_score,
-            "calling_method": calling_method,
-        },
-    )
-    allele_id = result.scalar()
-    db.commit()
-    return allele_id
-
-
-# Function to register a generated report
-def register_report(db, patient_id, report_type, report_path):
-    result = db.execute(
-        text("""
-        INSERT INTO reports.patient_reports (patient_id, report_type, report_path)
-        VALUES (:patient_id, :report_type, :report_path)
-        RETURNING report_id
-        """),
-        {
-            "patient_id": patient_id,
-            "report_type": report_type,
-            "report_path": report_path,
-        },
-    )
-    report_id = result.scalar()
-    db.commit()
-    return report_id
 
 
 # Store parsed header JSON into public.genomic_file_headers

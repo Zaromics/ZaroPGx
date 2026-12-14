@@ -3,7 +3,6 @@ import gzip
 import html
 import logging
 import os
-import re
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -1306,117 +1305,6 @@ class FileProcessor:
         return FileType.UNKNOWN
 
     # Removed: VCF header analysis is handled by header_inspector.inspect_header
-
-    def _analyze_alignment_header_with_pysam(
-        self, file_path: Path
-    ) -> Optional[Dict[str, any]]:
-        """
-        Extract alignment header information for BAM/CRAM/SAM files using pysam when available.
-        Returns a dict with selected fields or None on failure/unavailability.
-        """
-        if not _HAS_PYSAM:
-            return None
-        try:
-            af = pysam.AlignmentFile(str(file_path), "r")
-            header_dict = af.header.to_dict() if hasattr(af.header, "to_dict") else {}
-            contigs = []
-            if isinstance(header_dict, dict) and "SQ" in header_dict:
-                contigs = [
-                    sq.get("SN")
-                    for sq in header_dict.get("SQ", [])
-                    if isinstance(sq, dict) and sq.get("SN")
-                ]
-            read_groups = (
-                header_dict.get("RG", []) if isinstance(header_dict, dict) else []
-            )
-            platform = None
-            for rg in read_groups:
-                if isinstance(rg, dict) and rg.get("PL"):
-                    platform = rg.get("PL")
-                    break
-            info = {
-                "contigs": contigs,
-                "read_group_count": (
-                    len(read_groups) if isinstance(read_groups, list) else 0
-                ),
-                "platform": platform or "unknown",
-            }
-            logger.info(
-                f"Alignment header (pysam): contigs={len(contigs)}, platform={info['platform']}, RGs={info['read_group_count']}"
-            )
-            return info
-        except Exception as e:
-            logger.debug(
-                f"pysam.AlignmentFile failed to read header for {file_path}: {e}"
-            )
-            return None
-
-    def _extract_genome_name_from_path(self, reference_path: str) -> str:
-        """
-        Extract genome name from a reference genome file path.
-
-        Examples:
-        - /path/to/hg38.fa -> GRCh38
-        - /path/to/GRCh38.p13.fa -> GRCh38
-        - /path/to/hg19.fasta.gz -> GRCh37
-        """
-        if not reference_path or reference_path == "unknown":
-            return "unknown"
-
-        try:
-            # Split path and get filename
-            path_parts = reference_path.split("/")
-            filename = path_parts[-1] if path_parts else reference_path
-
-            # Remove file extensions using regex
-            base_name = re.sub(
-                r"\.(fa|fasta|fna|gz)$", "", filename, flags=re.IGNORECASE
-            )
-
-            # Look for embedded genome patterns (most common case)
-            grch38_patterns = [r"GRCh38", r"grch38", r"hg38", r"HG38"]
-            grch37_patterns = [r"GRCh37", r"grch37", r"hg19", r"HG19"]
-
-            for pattern in grch38_patterns:
-                if re.search(pattern, base_name, re.IGNORECASE):
-                    return "GRCh38"
-
-            for pattern in grch37_patterns:
-                if re.search(pattern, base_name, re.IGNORECASE):
-                    return "GRCh37"
-
-            # Handle exact matches
-            if base_name.lower() == "hg38":
-                return "GRCh38"
-            elif base_name.lower() == "hg19":
-                return "GRCh37"
-
-            # Handle prefix matches
-            if base_name.lower().startswith("grch38"):
-                return "GRCh38"
-            elif base_name.lower().startswith("grch37"):
-                return "GRCh37"
-
-            # If it starts with GRCh, it's likely already properly formatted
-            if base_name.startswith("GRCh"):
-                return base_name
-
-            # Try to extract GRCh pattern from anywhere in the name
-            grch_match = re.search(r"(GRCh\d+)", base_name)
-            if grch_match:
-                return grch_match.group(1)
-
-            # Last resort: return a cleaned version
-            logger.warning(
-                f"Could not extract genome name from {base_name}, returning as-is"
-            )
-            return base_name
-
-        except Exception as e:
-            logger.debug(
-                f"Error extracting genome name from path {reference_path}: {e}"
-            )
-            return "unknown"
 
     def _plan_variant_call_workflow(
         self, workflow: Dict, analysis: FileAnalysis

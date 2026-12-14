@@ -978,20 +978,6 @@ class PharmCATParser:
                         )
                         self.db_session.add(condition_record)
 
-    def _parse_recommendation_conditions(
-        self, conditions: List[Dict[str, Any]], recommendation_id: str, run_id: str
-    ) -> None:
-        """Parse recommendation conditions (legacy method for backward compatibility)"""
-        for condition in conditions:
-            condition_record = PharmCATRecommendationCondition(
-                created_at=self._written_at(),
-                recommendation_id=recommendation_id,
-                gene_symbol=condition.get("gene"),
-                phenotype=condition.get("phenotype"),
-                condition_data=condition,
-            )
-            self.db_session.add(condition_record)
-
     def _parse_unannotated_gene_calls(
         self, unannotated_calls: List[Dict[str, Any]], run_id: str
     ) -> None:
@@ -1206,29 +1192,6 @@ class PharmCATParser:
         from app.services.pharmcat_data_service import PharmCATDataService
 
         return PharmCATDataService(self.db_session).get_actionable_findings(run_id)
-
-    def get_all_runs(self) -> List[Dict[str, Any]]:
-        """Get all PharmCAT runs from the database"""
-        results = (
-            self.db_session.query(PharmCATResult)
-            .order_by(PharmCATResult.created_at.desc())
-            .all()
-        )
-
-        return [
-            {
-                "id": str(r.id),
-                "run_id": r.run_id,
-                "title": r.run_id,  # run_id is typically the title
-                "run_timestamp": r.run_timestamp,
-                "pharmcat_version": r.pharmcat_version,
-                "data_version": r.data_version,
-                "genome_build": r.genome_build,
-                "created_at": r.created_at,
-                "loaded_at": r.loaded_at,
-            }
-            for r in results
-        ]
 
     def explore_structure(
         self, data: Dict[str, Any], path: str = "", max_depth: int = 5
