@@ -49,15 +49,12 @@ from __future__ import annotations
 import csv
 import gzip
 import json
-import logging
 import os
 import re
 import statistics
 import subprocess
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
-
-logger = logging.getLogger(__name__)
 
 REFERENCE_DIR = Path(os.getenv("REFERENCE_DIR", "/reference"))
 ANNOTATION_DIR = Path(os.getenv("ANNOTATION_DIR", str(REFERENCE_DIR / "annotation")))

@@ -173,10 +173,6 @@ DATA_DIR = os.environ.get("DATA_DIR", "/data")
 TEMP_DIR = os.environ.get("TEMP_DIR", "/tmp/pharmcat")
 # Path to the PharmCAT JAR file (for backward compatibility)
 PHARMCAT_JAR = os.environ.get("PHARMCAT_JAR", "/pharmcat/pharmcat.jar")
-# Path to the PharmCAT pipeline directory
-PHARMCAT_PIPELINE_DIR = os.environ.get("PHARMCAT_PIPELINE_DIR", "/pharmcat/pipeline")
-# Path to PharmCAT reference files (where PharmCAT expects them)
-PHARMCAT_REFERENCE_DIR = os.environ.get("PHARMCAT_REFERENCE_DIR", "/pharmcat")
 
 os.makedirs(DATA_DIR, exist_ok=True)
 os.makedirs(TEMP_DIR, exist_ok=True)
