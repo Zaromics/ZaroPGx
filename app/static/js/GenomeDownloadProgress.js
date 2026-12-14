@@ -28,7 +28,6 @@ function sampleIdentifierProblem(value) {
 
 class GenomeDownloadProgress {
     constructor() {
-        console.log("Initializing GenomeDownloadProgress component");
         // Instead of using a separate container, we'll insert into the form
         this.form = document.getElementById('uploadForm');
         if (!this.form) {
@@ -42,7 +41,6 @@ class GenomeDownloadProgress {
     }
     
     init() {
-        console.log("Creating upload progress UI");
         
         // Create the progress element to inject into the form
         const progressDiv = document.createElement('div');
@@ -77,7 +75,6 @@ class GenomeDownloadProgress {
 
         // Override the form submission to use XHR for progress tracking
         this.overrideFormSubmission();
-        console.log("Upload progress component initialized");
     }
     
     formatBytes(bytes, decimals = 2) {
@@ -93,7 +90,6 @@ class GenomeDownloadProgress {
     }
     
     overrideFormSubmission() {
-        console.log("Setting up form submission override");
         const form = this.form;
         const fileInput = document.getElementById('genomicFile');
         
@@ -102,11 +98,8 @@ class GenomeDownloadProgress {
             return;
         }
         
-        console.log("Found upload form:", form.id);
-        
         // Reset progress when file selection changes
         fileInput.addEventListener('change', () => {
-            console.log("File selection changed");
             this.resetProgress();
             
             // Also reset smooth progress
@@ -134,13 +127,7 @@ class GenomeDownloadProgress {
             }
         });
         
-        // Remove any existing submit handlers to avoid conflicts
-        const oldSubmit = form.onsubmit;
-        form.onsubmit = null;
-        
-        // Replace the submit handler
         form.onsubmit = (e) => {
-            console.log("Form submit triggered", e);
             // Prevent the default form submission
             e.preventDefault();
             e.stopPropagation();
@@ -173,14 +160,6 @@ class GenomeDownloadProgress {
                 sampleInput.value = normalizeSampleIdentifier(sampleInput.value);
             }
 
-            // Log file selection details
-            console.log(`${fileInput.files.length} files selected:`);
-            for (let i = 0; i < fileInput.files.length; i++) {
-                console.log(`  ${i + 1}. ${fileInput.files[i].name} (${this.formatBytes(fileInput.files[i].size)})`);
-            }
-            
-            console.log("Default form submission prevented");
-            
             // Get form data
             const formData = new FormData(form);
             const uploadButton = document.getElementById('uploadButton');
@@ -188,7 +167,6 @@ class GenomeDownloadProgress {
             // Add service toggle states to form data
             if (window.getStageToggleStates) {
                 const toggleStates = window.getStageToggleStates();
-                console.log('Service toggle states:', toggleStates);
                 
                 // Map UI stage names to backend service names
                 const serviceMapping = {
@@ -203,7 +181,6 @@ class GenomeDownloadProgress {
                 Object.entries(serviceMapping).forEach(([stageName, serviceName]) => {
                     const enabled = toggleStates[stageName] || false;
                     formData.append(serviceName, enabled.toString());
-                    console.log(`Added ${serviceName}: ${enabled}`);
                 });
             }
 
@@ -212,8 +189,6 @@ class GenomeDownloadProgress {
               formData.append('pharmcat_absent_to_ref', flags.pharmcat_absent_to_ref ? 'true' : 'false');
               formData.append('pharmcat_unspecified_to_ref', flags.pharmcat_unspecified_to_ref ? 'true' : 'false');
             }
-            
-            console.log("Form data prepared, starting upload");
             
             // Disable the upload button
             uploadButton.disabled = true;
@@ -230,24 +205,16 @@ class GenomeDownloadProgress {
             // Create XHR request
             const xhr = new XMLHttpRequest();
             
-            // Debug - log all XHR state changes
-            xhr.onreadystatechange = () => {
-                console.log(`XHR state changed: ${xhr.readyState}, status: ${xhr.status}`);
-            };
-            
             // Setup progress event
             xhr.upload.addEventListener('progress', (event) => {
-                console.log(`Upload progress: ${event.loaded} / ${event.total}`);
                 if (event.lengthComputable) {
                     const percentComplete = Math.round((event.loaded / event.total) * 100);
-                    console.log(`Upload progress: ${percentComplete}%`);
                     this.updateProgress(percentComplete, event.loaded, event.total);
                 }
             });
             
             // Setup load event (upload completed successfully)
             xhr.addEventListener('load', () => {
-                console.log(`XHR load event: status ${xhr.status}, response length: ${xhr.responseText.length}`);
                 
                 if (xhr.status >= 200 && xhr.status < 300) {
                     // Upload successful
@@ -261,7 +228,6 @@ class GenomeDownloadProgress {
                     // Process the response
                     try {
                         const response = JSON.parse(xhr.responseText);
-                        console.log("Response data:", response);
                         
                         // Add log message
                         const addLogMessage = window.addLogMessage || console.log;
@@ -269,7 +235,6 @@ class GenomeDownloadProgress {
                         
                         // Update file analysis if the function exists
                         if (window.updateFileAnalysis) {
-                            console.log("Calling updateFileAnalysis with response");
                             window.updateFileAnalysis(response);
                         } else {
                             console.warn("updateFileAnalysis function not found");
@@ -277,7 +242,6 @@ class GenomeDownloadProgress {
                         
                         // Start progress monitoring AFTER setting upload stage to completed
                         if (window.monitorProgress) {
-                            console.log("Starting pipeline progress monitoring with job_id:", response.job_id);
                             window.monitorProgress(response.job_id);
                         } else {
                             console.warn("monitorProgress function not found");
@@ -285,7 +249,6 @@ class GenomeDownloadProgress {
                         
                         // If this is a VCF file and we have the auto-polling function, start it
                         if (window.isVcfFile && window.startVcfAutoPolling) {
-                            console.log("Starting VCF auto-polling for job_id:", response.job_id);
                             window.startVcfAutoPolling(response.job_id);
                         }
                         
@@ -293,7 +256,6 @@ class GenomeDownloadProgress {
                         document.dispatchEvent(new Event('uploadSuccess'));
                     } catch (error) {
                         console.error('Error parsing response:', error);
-                        console.log("Raw response:", xhr.responseText.substring(0, 1000) + "...");
                     }
                 } else {
                     // Upload failed with HTTP error
@@ -382,20 +344,16 @@ class GenomeDownloadProgress {
             });
             
             // Open and send the request
-            console.log("Opening XHR request to /upload/genomic-data");
             xhr.open('POST', '/upload/genomic-data', true);
             xhr.send(formData);
-            console.log("XHR request sent");
             
             // Return false to prevent normal form submission
             return false;
         };
         
-        console.log("Form submit override completed");
     }
     
     startProgressTracking() {
-        console.log("Starting upload progress tracking");
         this.uploadInProgress = true;
         this.uploadComplete = false;
         
@@ -416,7 +374,6 @@ class GenomeDownloadProgress {
     }
     
     completeUpload() {
-        console.log("Upload complete");
         this.uploadComplete = true;
         this.uploadInProgress = false;
         
@@ -472,7 +429,6 @@ class GenomeDownloadProgress {
     }
     
     resetProgress() {
-        console.log("Resetting upload progress");
         this.uploadInProgress = false;
         this.uploadComplete = false;
         
@@ -506,7 +462,6 @@ class GenomeDownloadProgress {
      * Hide the upload progress bar (called when workflow monitoring starts)
      */
     hideUploadProgress() {
-        console.log("Hiding upload progress bar");
         const progressDiv = document.getElementById('file-upload-progress');
         if (progressDiv) {
             progressDiv.classList.add('d-none');
@@ -516,6 +471,5 @@ class GenomeDownloadProgress {
 
 // Initialize the component when the DOM is loaded
 document.addEventListener('DOMContentLoaded', () => {
-    console.log("DOM loaded, initializing GenomeDownloadProgress");
     window.uploadProgressManager = new GenomeDownloadProgress();
 }); 

@@ -1807,8 +1807,6 @@
                     return;
                 }
 
-                console.log("Showing results with data:", data);
-
                 // Make sure we have a data object
                 if (!data) {
                     console.warn("No data provided to showResults");
@@ -1834,8 +1832,6 @@
                     'mtdna_vcf_url': data.mtdna_vcf_url
                 };
                 
-                console.log("Report URLs:", reportUrls);
-
                 let resultsHtml = `
                     <div class="alert alert-success">
                         <h4>Analysis Complete!</h4>
@@ -2091,7 +2087,6 @@
                 }
                 
                 const result = await uploadResponse.json();
-                console.log("Demo result:", result);
                 // Without a job id nothing is monitored, so no end would give the
                 // buttons back.
                 if (!result || !result.job_id) {
@@ -2112,7 +2107,6 @@
                 
                 // Start monitoring progress with a small delay to ensure workflow is created
                 if (window.monitorProgress && result.job_id) {
-                    console.log('Starting workflow monitoring in 1 second for job:', result.job_id);
                     setTimeout(() => {
                         window.monitorProgress(result.job_id);
                     }, 1000);
@@ -2470,8 +2464,6 @@
                 return;
             }
 
-            console.log('Starting download for patient ID:', patientId);
-            
             // Show loading state
             const downloadBtn = document.getElementById('downloadAllBtn');
             if (downloadBtn) {
@@ -2666,7 +2658,6 @@
 
         // Stage Popup and Toggle Functionality
         window.initializeStagePopups = function() {
-            console.log('Initializing stage popups...');
             
             // Handle stage indicator clicks
             const stageIndicators = document.querySelectorAll('.stage-indicator');
@@ -2733,7 +2724,6 @@
                     }
                     window.GlyphManager.refreshFade(indicator);
                     
-                    console.log(`Stage ${stage} ${newState ? 'enabled' : 'disabled'}`);
                 });
             });
             
@@ -2771,7 +2761,6 @@
 
         // Initialize service toggles from backend configuration
         window.initializeServiceToggles = async function() {
-            console.log('Initializing service toggles from backend configuration...');
 
             try {
                 const config = await window.getServicesConfig();
@@ -2779,7 +2768,6 @@
                     console.warn('Failed to fetch service configuration, using defaults');
                     return;
                 }
-                console.log('Service configuration:', config);
                 
                 // Map backend service names to UI stage names. Nothing maps onto
                 // the Report stage: no service switches the custom report off.
@@ -2819,7 +2807,6 @@
                                 button.textContent = '✗ Disabled';
                             }
                             
-                            console.log(`Initialized ${stageName} (${serviceName}): ${enabled ? 'enabled' : 'disabled'}`);
                         }
                     }
                 });
@@ -2982,14 +2969,12 @@
                     stageElement.classList.add('disabled');
                 }
                 
-                console.log('Set stage state:', stageElement.id, '->', state, '(classes:', newClasses, ')');
             },
             
             /**
              * Reset all stages to default state, but preserve completed stages
              */
             resetAllStages: function() {
-                console.log('Resetting all stages, preserving completed:', Array.from(this.completedStages));
                 Object.values(this.stepMapping).forEach(stageId => {
                     const stage = document.getElementById(stageId);
                     if (stage) {
@@ -2997,7 +2982,6 @@
                         const isCompleted = this.completedStages.has(stageId);
                         
                         if (isCompleted) {
-                            console.log(`Preserving completed state for ${stageId}`);
                             this.setStageState(stage, 'completed');
                         } else {
                             this.setStageState(stage, 'default');
@@ -3010,8 +2994,6 @@
              * Update stage indicators based on workflow progress
              */
             updateStageIndicators: function(currentStep, status) {
-                console.log('updateStageIndicators called with:', currentStep, status);
-                console.log('Current completed stages before update:', Array.from(this.completedStages));
                 
                 // Reset all stages to default (but preserve completed stages)
                 this.resetAllStages();
@@ -3019,23 +3001,14 @@
                 // Highlight current step
                 if (currentStep) {
                     const currentStepLower = currentStep.toLowerCase();
-                    console.log('Looking for step:', currentStepLower, 'in mapping:', Object.keys(this.stepMapping));
                     
                     // Try exact match first
                     let found = false;
                     for (const [stepName, stageId] of Object.entries(this.stepMapping)) {
                         if (currentStepLower === stepName) {
-                            console.log('Found exact match:', stepName, '->', stageId);
                             const stage = document.getElementById(stageId);
                             if (stage) {
                                 this.setStageState(stage, this.mapStatusToState(status));
-                                console.log('Updated stage element:', stageId, 'with status:', status);
-                                
-                                // Special logging for PyPGx stages
-                                if (stageId === 'stagePyPGx') {
-                                    console.log('PyPGx stage updated - completed stages:', Array.from(this.completedStages));
-                                }
-                                
                                 found = true;
                             } else {
                                 console.warn('Stage element not found:', stageId);
@@ -3048,11 +3021,9 @@
                     if (!found) {
                         for (const [stepName, stageId] of Object.entries(this.stepMapping)) {
                             if (currentStepLower.includes(stepName)) {
-                                console.log('Found partial match:', stepName, '->', stageId);
                                 const stage = document.getElementById(stageId);
                                 if (stage) {
                                     this.setStageState(stage, this.mapStatusToState(status));
-                                    console.log('Updated stage element:', stageId, 'with status:', status);
                                     found = true;
                                 } else {
                                     console.warn('Stage element not found:', stageId);
@@ -3096,11 +3067,9 @@
              * CHECK: IS THIS REALLY NECESSARY?
              */
             handlePyPGxCompletion: function() {
-                console.log('Handling PyPGx completion - setting stage to completed');
                 const pypgxStage = document.getElementById('stagePyPGx');
                 if (pypgxStage) {
                     this.setStageState(pypgxStage, 'completed');
-                    console.log('PyPGx stage set to completed');
                 }
             },
             
@@ -3109,7 +3078,6 @@
              */
             clearCompletedStages: function() {
                 this.completedStages.clear();
-                console.log('Cleared completed stages for new workflow');
             },
 
             /**
@@ -3186,7 +3154,6 @@
              * Set connection state for visual feedback
              */
             setConnectionState: function(connected) {
-                console.log('Setting connection state:', connected);
                 
                 // Add or remove a connection indicator class to all stage indicators
                 const stageIndicators = document.querySelectorAll('.stage-indicator');
@@ -3303,7 +3270,6 @@
         };
 
         window.monitorProgress = function(jobId) {
-            console.log('Starting workflow monitoring for job:', jobId);
             
             // Don't clear completed stages - we want to preserve upload/analysis completion
             
@@ -3320,7 +3286,6 @@
 
             // Stop any existing workflow monitoring
             if (workflowMonitor) {
-                console.log('Disconnecting existing workflow monitor');
                 workflowMonitor.disconnect();
             }
             
@@ -3378,14 +3343,10 @@
             };
 
             // Start workflow monitoring using the new system
-            console.log('WorkflowMonitor available:', typeof WorkflowMonitor !== 'undefined');
-            console.log('WorkflowMonitor class:', WorkflowMonitor);
             
             if (typeof WorkflowMonitor !== 'undefined') {
-                console.log('Creating new WorkflowMonitor instance for jobId:', jobId);
                 const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
                 const wsUrl = `${protocol}//${window.location.host}/api/v1/jobs/${jobId}/ws`;
-                console.log('WebSocket URL will be:', wsUrl);
                 
                 try {
                     workflowMonitor = new WorkflowMonitor(jobId, {
@@ -3421,7 +3382,6 @@
                         
                     },
                     onComplete: (data) => {
-                        console.log('Workflow completed:', data);
 
                         // The monitor calls this however the job ended: completed,
                         // failed or cancelled. Only "completed" is a success; a
@@ -3534,8 +3494,6 @@
                         }
                     },
                     onStepUpdate: (data) => {
-                        console.log('Step update received:', data);
-                        console.log('Step name:', data.step_name, 'Status:', data.status);
                         // Update stage indicators using simple glyph system
                         window.GlyphManager.updateStageIndicators(data.step_name, data.status);
                         if (stepStateShown[data.step_name] !== data.status) {
@@ -3551,7 +3509,6 @@
                         }
                     },
                     onLogUpdate: (data) => {
-                        console.log('Log update:', data);
                         // Map log levels to Bootstrap alert classes
                         const levelMap = {
                             'debug': 'info',
@@ -3570,28 +3527,23 @@
                         window.addLogMessage(data.message, alertClass);
                     },
                     onReconnect: (attempts) => {
-                        console.log(`Reconnection attempt ${attempts}`);
                         window.addLogMessage(`Reconnecting to workflow... (attempt ${attempts})`, 'warning');
                         
                         // Update glyph state manager - we're disconnected
                         window.GlyphManager.setConnectionState(false);
                     }
                 });
-                console.log('WorkflowMonitor created successfully');
                 
                 // Set up connection state management
                 workflowMonitor.websocket.addEventListener('open', () => {
-                    console.log('WebSocket connected, updating glyph state manager');
                     window.GlyphManager.setConnectionState(true);
                 });
                 
                 workflowMonitor.websocket.addEventListener('close', () => {
-                    console.log('WebSocket disconnected, updating glyph state manager');
                     window.GlyphManager.setConnectionState(false);
                 });
                 
                 workflowMonitor.websocket.addEventListener('error', () => {
-                    console.log('WebSocket error, updating glyph state manager');
                     window.GlyphManager.setConnectionState(false);
                 });
             } catch (error) {
@@ -3674,7 +3626,6 @@
         
         // Function to cancel job monitoring
         window.cancelJobMonitoring = async function() {
-            console.log('Cancelling job monitoring...');
             
             // Get current workflow ID
             const currentWorkflowId = workflowMonitor ? workflowMonitor.workflowId : null;
@@ -3746,7 +3697,6 @@
         
         // Initialize stage popups when page loads
         document.addEventListener('DOMContentLoaded', function() {
-            console.log('DOM loaded, initializing stage popups...');
             window.initializeStagePopups();
             window.initializeServiceToggles();
         });

@@ -29,8 +29,6 @@ class WorkflowMonitor {
      * @param {Function} options.onLogUpdate - Callback for log updates
      */
     constructor(workflowId, options = {}) {
-        console.log('WorkflowMonitor constructor called with workflowId:', workflowId, 'options:', options);
-        
         // Validate required parameters
         if (!workflowId || typeof workflowId !== 'string') {
             console.error('Invalid workflowId provided:', workflowId);
@@ -273,7 +271,6 @@ class WorkflowMonitor {
         try {
             this.isConnecting = true;
             this.logger.info('Connecting to workflow WebSocket...');
-            console.log('WorkflowMonitor: Attempting to connect to WebSocket:', this.wsUrl);
             
             // Create WebSocket connection
             this.websocket = new WebSocket(this.wsUrl);
@@ -302,9 +299,6 @@ class WorkflowMonitor {
      * Handle WebSocket connection open
      */
     handleOpen() {
-        console.log('WorkflowMonitor: WebSocket connected successfully');
-        console.log('WorkflowMonitor: WebSocket URL:', this.wsUrl);
-        console.log('WorkflowMonitor: WebSocket readyState:', this.websocket.readyState);
         this.logger.info('WebSocket connected');
         this.isConnected = true;
         this.isConnecting = false;
@@ -331,9 +325,6 @@ class WorkflowMonitor {
             this.lastMessageTime = Date.now();
             
             const data = JSON.parse(event.data);
-            console.log('WorkflowMonitor: Received raw message:', data);
-            console.log('WorkflowMonitor: Message type:', data.type);
-            console.log('WorkflowMonitor: Message data:', data.data);
             this.logger.debug('Received message:', data);
             
             // Validate message structure
@@ -406,7 +397,6 @@ class WorkflowMonitor {
      * @param {Object} data - Nested message data
      */
     handleNestedMessage(data) {
-        console.log('WorkflowMonitor: Nested message received:', data);
         // Route nested messages to their appropriate handlers
         switch (data.type) {
             case 'step_update':
@@ -419,8 +409,6 @@ class WorkflowMonitor {
                 // Handle nested job updates (progress updates)
                 this.handleWorkflowUpdate(data.data || data);
                 break;
-            default:
-                console.log('WorkflowMonitor: Unknown nested message type:', data.type);
         }
     }
 
@@ -430,28 +418,13 @@ class WorkflowMonitor {
      * @param {Object} data - Workflow update data
      */
     handleWorkflowUpdate(data) {
-        console.log('WorkflowMonitor: Workflow update received:', data);
-        console.log('WorkflowMonitor: Data keys:', Object.keys(data));
         const jobId = data.job_id || data.workflow_id;
-        console.log('WorkflowMonitor: Data values:', {
-            job_id: jobId,
-            status: data.status,
-            progress_percentage: data.progress_percentage,
-            current_step: data.current_step,
-            message: data.message
-        });
         this.logger.debug('Workflow update received');
         
         if (jobId) {
             this.workflow = { ...this.workflow, ...data };
             this.workflowStatus = data.status || this.workflowStatus;
             this.currentProgress = data.progress_percentage || this.currentProgress;
-            
-            console.log('WorkflowMonitor: Updated workflow state:', {
-                status: this.workflowStatus,
-                progress: this.currentProgress,
-                currentStep: data.current_step
-            });
             
             this.callbacks.onWorkflowUpdate(data);
             this.callbacks.onProgress(data.progress_percentage || this.currentProgress, data);
@@ -472,7 +445,6 @@ class WorkflowMonitor {
      * @param {Object} data - Step update data
      */
     handleStepUpdate(data) {
-        console.log('WorkflowMonitor: Step update received:', data);
         this.logger.debug('Step update received:', data.step_name);
         
         // Extract the actual step data from nested structure
@@ -491,7 +463,6 @@ class WorkflowMonitor {
             this.currentStep = stepData.step_name;
         }
         
-        console.log('WorkflowMonitor: Calling onStepUpdate callback with data:', stepData);
         this.callbacks.onStepUpdate(stepData);
     }
     
@@ -501,7 +472,6 @@ class WorkflowMonitor {
      * @param {Object} data - Log update data
      */
     handleLogUpdate(data) {
-        console.log('WorkflowMonitor: Log update received:', data);
         this.logger.debug('Log update received');
         
         // Extract the actual log data from nested structure
@@ -525,7 +495,6 @@ class WorkflowMonitor {
             this.logs = this.logs.slice(0, 100);
         }
         
-        console.log('WorkflowMonitor: Calling onLogUpdate callback with data:', processedLogData);
         this.callbacks.onLogUpdate(processedLogData);
     }
     
@@ -601,7 +570,6 @@ class WorkflowMonitor {
      * @param {CloseEvent} event - Close event
      */
     handleClose(event) {
-        console.log('WorkflowMonitor: WebSocket closed:', event.code, event.reason);
         this.logger.info('WebSocket closed:', event.code, event.reason);
         this.isConnected = false;
         this.isConnecting = false;
