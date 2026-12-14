@@ -1235,9 +1235,9 @@ Supported formats:
   - FASTQ/FQ files
   
 Examples:
-  python genomic_inspector.py sample.bam
-  python genomic_inspector.py variants.vcf.gz --verbose
-  python genomic_inspector.py sequences.fasta
+  python -m app.api.utils.header_inspector sample.bam
+  python -m app.api.utils.header_inspector variants.vcf.gz --verbose
+  python -m app.api.utils.header_inspector sequences.fasta
         """,
     )
 

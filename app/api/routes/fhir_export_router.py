@@ -4,7 +4,6 @@ FHIR Export API Router
 Provides endpoints for exporting pharmacogenomic reports in FHIR R4 format.
 Follows the HL7 Genomics Reporting Implementation Guide for PGx reporting.
 
-This module extends the existing report functionality without breaking changes.
 Export is enabled by the FHIR_EXPORT_ENABLED environment variable (default: true).
 
 POST /fhir/push/workflow/{job_id} sends a job's bundle to the FHIR server at

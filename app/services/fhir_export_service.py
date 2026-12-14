@@ -52,12 +52,6 @@ def fhir_export_enabled() -> bool:
     reads the same variable through the same parser, and by the time anyone asks
     (router mounting at the bottom of ``app/main.py``, request handlers, or
     ``FHIRExportService.is_enabled``) ``load_dotenv()`` has already run.
-
-    The parse is inline rather than a shared ``env_flag`` helper on purpose:
-    this codebase already carries four near-copies of a private ``_env_flag``
-    (app/main.py, app/reports/generator.py, app/api/routes/upload_router.py,
-    app/visualizations/workflow_diagram.py) and a fifth generic parser living in
-    a FHIR service is not the consolidation anyone wants.
     """
     raw = os.getenv("FHIR_EXPORT_ENABLED")
     if raw is None:
