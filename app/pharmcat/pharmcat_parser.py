@@ -1358,7 +1358,7 @@ if __name__ == "__main__":
     try:
         # Load the file
         run_id = load_pharmcat_file(filepath)
-        print(f"✓ Successfully loaded as run ID: {run_id}")
+        print(f"Successfully loaded as run ID: {run_id}")
 
         # Get summary
         summary = get_pharmcat_summary(run_id)
@@ -1372,13 +1372,13 @@ if __name__ == "__main__":
         if summary["actionable_findings"]:
             print(f"\n=== Actionable Findings ===")
             for finding in summary["actionable_findings"][:5]:  # Show first 5
-                print(f"  ⚠ {finding['gene_symbol']} - {finding['diplotype_label']}")
+                print(f"  {finding['gene_symbol']} - {finding['diplotype_label']}")
                 print(f"    Phenotype: {finding['phenotype']}")
                 if finding["activity_score"]:
                     print(f"    Activity Score: {finding['activity_score']}")
 
-        print(f"\n✓ Analysis complete!")
+        print(f"\nAnalysis complete!")
 
     except Exception as e:
-        print(f"✗ Error: {e}")
+        print(f"Error: {e}")
         sys.exit(1)

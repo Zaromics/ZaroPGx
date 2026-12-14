@@ -1478,7 +1478,7 @@ async def startup_event():
     _mismatch = build_identity.disagreement(_BUILD_IDENTITY)
     if _mismatch:
         logger.warning(_mismatch)
-        print(f"⚠️  {_mismatch}")
+        print(_mismatch)
 
     # Remember the main loop so sync WorkflowService methods can schedule
     # WebSocket broadcasts via run_coroutine_threadsafe when off-loop.
@@ -1492,7 +1492,7 @@ async def startup_event():
 
         init_db()
         logger.info("Database connection verified")
-        print("✅ Database connection verified")
+        print("Database connection verified")
 
         # Apply any pending SQL migrations. Postgres only runs db/init on a fresh
         # volume, so without this an existing volume silently drifts behind the schema
@@ -1504,15 +1504,13 @@ async def startup_event():
 
             applied = apply_pending_migrations(engine)
             if applied:
-                print(
-                    f"✅ Applied {len(applied)} DB migration(s): {', '.join(applied)}"
-                )
+                print(f"Applied {len(applied)} DB migration(s): {', '.join(applied)}")
         except Exception as mig_e:
             logger.error(f"DB migration step failed: {mig_e}")
-            print(f"⚠️  DB migration step failed: {mig_e}")
+            print(f"DB migration step failed: {mig_e}")
     except Exception as e:
         logger.error(f"Database initialization failed: {e}")
-        print(f"❌ Database initialization failed: {e}")
+        print(f"Database initialization failed: {e}")
         # Don't exit, let the app start and handle errors gracefully
 
     # Services to check
@@ -1535,22 +1533,18 @@ async def startup_event():
                     response = await client.get(service_url, timeout=5.0)
                     if response.status_code == 200:
                         logger.info(f"{service_name} is ready!")
-                        print(f"✅ {service_name} is ready!")
+                        print(f"{service_name} is ready!")
                         break
                     else:
                         logger.warning(
                             f"{service_name} returned status {response.status_code}"
                         )
-                        print(
-                            f"⚠️ {service_name} returned status {response.status_code}"
-                        )
+                        print(f"{service_name} returned status {response.status_code}")
             except Exception as e:
                 logger.warning(
                     f"{service_name} not ready yet (attempt {attempt + 1}/{max_retries}): {str(e)}"
                 )
-                print(
-                    f"⚠️ {service_name} not ready (attempt {attempt + 1}/{max_retries})"
-                )
+                print(f"{service_name} not ready (attempt {attempt + 1}/{max_retries})")
 
             if attempt < max_retries - 1:
                 await asyncio.sleep(retry_delay)
@@ -1559,7 +1553,7 @@ async def startup_event():
                     f"{service_name} health check failed after {max_retries} attempts, but we'll continue anyway"
                 )
                 print(
-                    f"⚠️ {service_name} health check failed after {max_retries} attempts, continuing anyway"
+                    f"{service_name} health check failed after {max_retries} attempts, continuing anyway"
                 )
 
     # Check temp and data directories
@@ -1571,10 +1565,10 @@ async def startup_event():
                 print(f"Created directory: {dir_path}")
             except Exception as e:
                 logger.error(f"Failed to create directory {dir_path}: {str(e)}")
-                print(f"❌ Failed to create directory {dir_path}: {str(e)}")
+                print(f"Failed to create directory {dir_path}: {str(e)}")
         else:
             logger.info(f"Directory exists: {dir_path}")
-            print(f"✅ Directory exists: {dir_path}")
+            print(f"Directory exists: {dir_path}")
 
     # Refuse known-weak or missing signing keys. start-docker generates a
     # per-install SECRET_KEY into .env; do not fall back to a public default.
@@ -1585,7 +1579,7 @@ async def startup_event():
             "SECRET_KEY in .env, then restart the app."
         )
         logger.error(message)
-        print(f"❌ {message}")
+        print(message)
         raise RuntimeError(message)
 
     auth_mode = resolve_auth_mode()
