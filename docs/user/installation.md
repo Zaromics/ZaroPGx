@@ -71,7 +71,6 @@ The three templates differ in a few values (all bind the app to `127.0.0.1:8765`
 | `LOG_LEVEL` | `DEBUG` | `INFO` | `DEBUG` |
 | `PHARMCAT_LOG_LEVEL` | `DEBUG` | `INFO` | `DEBUG` |
 | `ZAROPGX_DEV_MODE` | `true` | `false` | `true` |
-| `PYPGX_MEMORY_LIMIT` | `7G` | `12G` | `12G` |
 | `NETWORK_SUBNET` | `172.20.0.0/16` | `172.28.0.0/16` | `172.20.0.0/16` |
 
 `.env.example` explains each setting inline and has a few that the other two leave at
