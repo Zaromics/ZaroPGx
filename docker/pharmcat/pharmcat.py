@@ -180,18 +180,11 @@ PHARMCAT_JAR = os.environ.get("PHARMCAT_JAR", "/pharmcat/pharmcat.jar")
 PHARMCAT_PIPELINE_DIR = os.environ.get("PHARMCAT_PIPELINE_DIR", "/pharmcat/pipeline")
 # Path to PharmCAT reference files (where PharmCAT expects them)
 PHARMCAT_REFERENCE_DIR = os.environ.get("PHARMCAT_REFERENCE_DIR", "/pharmcat")
-# OUTSIDE_CALLS_OVERRIDE_PATH used to be read here, for the manual
-# HLA/MT-RNR1/CYP2D6 override. It is gone with the branch that used it -- see
-# /genotype, and app/utils/outside_calls_override.py, which is now the single
-# place the override file is located and the flag that gates it is parsed.
 
 os.makedirs(DATA_DIR, exist_ok=True)
 os.makedirs(TEMP_DIR, exist_ok=True)
 # Ensure temp directory has proper permissions
 os.chmod(TEMP_DIR, 0o777)
-
-print(f"Starting PharmCAT wrapper service with DATA_DIR={DATA_DIR}, TEMP_DIR={TEMP_DIR}")
-print(f"PharmCAT JAR location: {PHARMCAT_JAR}")
 
 # /genotype's two uploads (the VCF `file`, and the optional `outside_tsv`)
 # are streamed to disk in chunks of this size rather than read into memory in
@@ -263,9 +256,9 @@ def pharmcat_failure(error: subprocess.SubprocessError, cancelled: bool = False)
 # uuid4-hex-stem rename, same reasoning, narrowed to this route's own
 # contract. It does not need those two's unrecognised-extension fallback:
 # process_genotype()'s own extension guard, a few lines above the call site
-# below (load-bearing for Task 1's BCF-refusal rationale -- do not loosen
-# it), has already rejected any filename that does not end in .vcf, .vcf.gz,
-# or .vcf.bgz by the time safe_upload_name() ever runs.
+# below (it is what refuses a BCF -- do not loosen it), has already rejected
+# any filename that does not end in .vcf, .vcf.gz, or .vcf.bgz by the time
+# safe_upload_name() ever runs.
 #
 # Nothing downstream correlates on the original name: file.filename is still
 # read for display/logging and to classify the extension when this route
@@ -285,7 +278,6 @@ def safe_upload_name(original: str) -> str:
     # fails safe instead of writing an attacker-chosen name.
     return f"{uuid.uuid4().hex}.vcf"
 
-# Add these global variables after the existing ones
 processing_status = {
     "current_file": None,
     "start_time": None,
@@ -571,7 +563,7 @@ async def process_genotype(
                 # Where the override is applied now, stated precisely rather than
                 # as "it still works end to end":
                 #
-                #  * app/pharmcat/pharmcat_client.py:614 resolves it with that single
+                #  * app/pharmcat/pharmcat_client.py:async_call_pharmcat_api resolves it with that single
                 #    resolver and posts the file as the `outside_tsv` multipart part,
                 #    which the branch below handles -- and which also applies the
                 #    PyPGx->PharmCAT synonym translation the deleted branch skipped.
@@ -709,12 +701,6 @@ async def process_genotype(
                 
                 # Add input file as the last argument
                 pharmcat_cmd.append(vcf_path)
-                
-                # Note: By default, pharmcat_pipeline runs the complete pipeline:
-                # 1. NamedAlleleMatcher (generates .match.json)
-                # 2. Phenotyper (generates .phenotype.json) 
-                # 3. Reporter (generates HTML, JSON, TSV reports with drug recommendations)
-                # The -reporterJson, -reporterHtml, and -reporterCallsOnlyTsv flags ensure we get all formats
                 
                 # Set environment variables
                 env = os.environ.copy()
@@ -1141,9 +1127,7 @@ async def process_genotype(
                 
                 logger.info(f"Loaded report data successfully. Keys: {list(report_data.keys())}")
                 
-                # Always create a permanent copy of the raw report.json in the patient directory
-                # Try a more direct approach to ensure the file is created
-                # Keep raw report named with job_id/patient_id for consistency
+                # A copy of the raw report.json in the patient directory, named like the rest.
                 raw_name_base = name_base
                 raw_report_path = patient_dir / f"{raw_name_base}_raw_report.json"
                 try:
@@ -1313,14 +1297,8 @@ def get_status():
 @app.post("/cancel")
 async def cancel_workflow_job(request: CancelRequest):
     """
-    Cancel a running workflow job.
-    
-    This is the standardized cancel endpoint that all containers should implement.
-    It should:
-    1. Find running processes for the given workflow_id/patient_id
-    2. Terminate those processes gracefully
-    3. Clean up any temporary files
-    4. Return success/failure status
+    Cancel a running workflow job: kill its PharmCAT process group and delete the
+    paths registered with it.
     """
     try:
         job_id = request.job_id
@@ -1328,10 +1306,8 @@ async def cancel_workflow_job(request: CancelRequest):
         
         logger.info(f"Cancelling job {job_id} for patient {patient_id}")
         
-        # Find and terminate processes
         terminated_count = 0
         
-        # Check our stored process registry
         if job_id in running_processes:
             process_info = running_processes[job_id]
             pid = process_info.get("pid")
@@ -1382,7 +1358,7 @@ async def cancel_workflow_job(request: CancelRequest):
 
 if __name__ == '__main__':
     # Start the FastAPI app
-    logger.info("Starting PharmCAT wrapper service with DATA_DIR=%s, TEMP_DIR=%s", os.getenv('DATA_DIR', '/data'), os.getenv('TEMP_DIR', '/data/temp'))
+    logger.info("Starting PharmCAT wrapper service with DATA_DIR=%s, TEMP_DIR=%s", DATA_DIR, TEMP_DIR)
     logger.info("PharmCAT JAR location: %s", PHARMCAT_JAR)
     
     # Configure uvicorn to listen on all interfaces
