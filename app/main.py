@@ -1248,13 +1248,6 @@ async def services_status(
             service_urls.append(f"{k}: {v['url']}")
     logger.info(f"Checking services: {', '.join(service_urls)}")
 
-    # Debugging for environment variables
-    logger.info(f"PYPGX_API_URL: {os.getenv('PYPGX_API_URL', 'not set')}")
-    logger.info(f"GATK_API_URL: {os.getenv('GATK_API_URL', 'not set')}")
-    logger.info(f"PHARMCAT_API_URL: {os.getenv('PHARMCAT_API_URL', 'not set')}")
-    logger.info(f"ZAROHLA_API_URL: {os.getenv('ZAROHLA_API_URL', 'not set')}")
-    logger.info(f"MTDNA_API_URL: {os.getenv('MTDNA_API_URL', 'not set')}")
-
     # Check each service
     unhealthy_services = {}
     service_check_results = {}
