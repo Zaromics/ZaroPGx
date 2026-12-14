@@ -18,7 +18,7 @@ import platform
 import psutil
 import shutil
 import traceback
-import re  # Add regex module for header parsing
+import re
 import random
 import hashlib  # keys the derived GRCh37 position list on the GRCh38 one
 import gzip  # bgzipped VCF headers -- see detect_reference()
@@ -32,7 +32,6 @@ from starlette.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-# Import shared workflow client for integration
 sys.path.append('/job-client')
 from job_client import JobClient  # pyright: ignore[reportMissingImports]
 try:
@@ -89,7 +88,6 @@ TEMP_DIR = os.environ.get('TMPDIR', '/tmp/gatk_temp')
 REFERENCE_DIR = os.environ.get('REFERENCE_DIR', '/reference')
 MAX_MEMORY = os.environ.get('MAX_MEMORY', '20g')
 
-# Create directories
 os.makedirs(DATA_DIR, exist_ok=True)
 os.makedirs(os.path.join(DATA_DIR, 'uploads'), exist_ok=True)
 os.makedirs(os.path.join(DATA_DIR, 'results'), exist_ok=True)
@@ -158,7 +156,6 @@ def _warn_about_unopened_logs(log):
         )
 
 
-# Set up more verbose logging with both file and console handlers
 _log_handlers = [logging.StreamHandler(sys.stdout)]
 _log_handlers.extend(
     handler
@@ -178,10 +175,9 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 _warn_about_unopened_logs(logger)
-logger.info("Starting GATK API service with enhanced debugging")
+logger.info("Starting GATK API service")
 logger.info(f"Data directories ready: DATA_DIR={DATA_DIR}, TEMP_DIR={TEMP_DIR}")
 
-# Initialize FastAPI app
 app = FastAPI(
     title="GATK API Wrapper",
     description="REST API wrapper around GATK for the ZaroPGx pipeline",
@@ -196,7 +192,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Store startup time
 app_start_time = time.time()
 
 def _version_from(cmd: list, pattern: str) -> str:
@@ -278,7 +273,6 @@ REFERENCE_BUILDS = {
     'grch38': 'GRCh38',
 }
 
-# Map reference genome names to file paths
 REFERENCE_PATHS = {
     'hg19': os.path.join(REFERENCE_DIR, 'hg19', 'ucsc.hg19.fasta'),
     'hg38': os.path.join(REFERENCE_DIR, 'hg38', 'Homo_sapiens_assembly38.fasta'),
@@ -576,7 +570,6 @@ def index_bam_file(job_id, bam_path):
         logger.info(f"Job {job_id}: Indexing BAM file: {bam_path}")
         update_job_status(job_id, JOB_STATUS_INDEXING, progress=10, message="Starting BAM indexing")
 
-        # Check if samtools is installed
         try:
             # Check samtools without text decoding to avoid encoding issues
             subprocess.run(["samtools", "--version"], capture_output=True, check=True)
@@ -595,7 +588,6 @@ def index_bam_file(job_id, bam_path):
             update_job_status(job_id, JOB_STATUS_ERROR, progress=100, message=error_msg)
             return False, error_msg
 
-        # Check if index file was created
         index_path = f"{bam_path}.bai"
         if os.path.exists(index_path):
             logger.info(f"Job {job_id}: Successfully indexed BAM file, index at {index_path}")
@@ -620,14 +612,13 @@ def index_bam_file(job_id, bam_path):
         return False, error_msg
 
 def update_job_status(job_id, status, progress=None, message=None, output_file=None, error=None, extras=None):
-    """Update job status with more detailed information and logging"""
+    """Update an in-memory job's fields and log the update."""
     if job_id not in jobs:
         logger.warning(f"Attempting to update non-existent job: {job_id}")
         return
     
     job = jobs[job_id]
     
-    # Update values if provided
     if status is not None:
         job["status"] = status
     if progress is not None:
@@ -641,13 +632,10 @@ def update_job_status(job_id, status, progress=None, message=None, output_file=N
     if extras is not None:
         if "extras" not in job:
             job["extras"] = {}
-        # Update extras with new information
         job["extras"].update(extras)
     
-    # Update timestamp
     job["updated_at"] = time.time()
     
-    # Log the update
     logger.info(f"Job {job_id}: Status updated to {status}, Progress: {progress}%, Message: {message}")
 
 async def run_variant_calling(local_job_id, input_path, output_path, reference_path, regions=None, zaro_job_id=None, patient_id=None):
@@ -658,7 +646,6 @@ async def run_variant_calling(local_job_id, input_path, output_path, reference_p
         # /variant-call), so blocking here never stalls the server's event loop.
         ensure_sequence_dictionary(reference_path)
 
-        # Initialize job client if Zaro Job PK is provided
         job_client = None
         if zaro_job_id:
             try:
@@ -666,16 +653,13 @@ async def run_variant_calling(local_job_id, input_path, output_path, reference_p
             except Exception as e:
                 logger.warning(f"Failed to initialize workflow client: {e}")
                 job_client = None
-        # Check file size and customize memory settings
         file_size = os.path.getsize(input_path)
         file_size_gb = file_size / (1024 * 1024 * 1024)
         
-        # Get available memory from container
         try:
             total_memory_bytes = psutil.virtual_memory().total
             total_memory_gb = total_memory_bytes / (1024 * 1024 * 1024)
             
-            # Log memory information
             logger.info(f"Job {local_job_id}: System memory - Total: {total_memory_gb:.2f}GB, File size: {file_size_gb:.2f}GB")
             
             java_options = haplotypecaller_java_options(file_size_gb, total_memory_gb)
@@ -685,18 +669,15 @@ async def run_variant_calling(local_job_id, input_path, output_path, reference_p
             logger.warning(f"Job {local_job_id}: Failed to get system memory info: {str(mem_error)}. Using MAX_MEMORY={MAX_MEMORY}")
             java_options = haplotypecaller_java_options(file_size_gb)
                 
-        # Update job status
         update_job_status(local_job_id, JOB_STATUS_RUNNING, progress=30, 
                          message="Running GATK HaplotypeCaller for variant calling")
         
-        # Create directory for output if it doesn't exist
         os.makedirs(os.path.dirname(output_path), exist_ok=True)
         
         # Track excluded contigs in case we need to retry
         excluded_contigs = []
         max_retries = 2  # Allow up to 2 retries for contig issues
         
-        # Store information about non-human contigs found
         non_human_contigs = {
             "detected": [],
             "excluded": [],
@@ -748,10 +729,8 @@ async def run_variant_calling(local_job_id, input_path, output_path, reference_p
                     excluded_contigs=excluded_contigs,
                 )
 
-                # Log the command being run
                 logger.info(f"Job {local_job_id}: Running GATK command (attempt {attempt+1}/{max_retries+1}): {' '.join(cmd)}")
 
-                # Prepare the subprocess
                 process = subprocess.Popen(
                     cmd,
                     stdout=subprocess.PIPE,
@@ -763,7 +742,6 @@ async def run_variant_calling(local_job_id, input_path, output_path, reference_p
                 
                 # Register process for cancellation if we have workflow context
                 if zaro_job_id:
-                    # Track specific file paths for cleanup
                     cleanup_paths = [input_path, output_path]
                     register_process(zaro_job_id, process.pid, {
                         "job_id": local_job_id,
@@ -771,15 +749,12 @@ async def run_variant_calling(local_job_id, input_path, output_path, reference_p
                         "cleanup_paths": cleanup_paths
                     })
                 
-                # Track the current chromosome and progress
                 current_chromosome = "Unknown"
                 chromosomes_processed = []
                 chromosomes_expected = []
                 
-                # Check for contig errors during execution
                 contig_error = None
                 
-                # Get a list of expected chromosomes from the reference
                 try:
                     fai_path = f"{reference_path}.fai"
                     if os.path.exists(fai_path):
@@ -791,7 +766,6 @@ async def run_variant_calling(local_job_id, input_path, output_path, reference_p
                 except Exception as e:
                     logger.warning(f"Job {local_job_id}: Could not determine chromosome list: {str(e)}")
                 
-                # Function to update progress based on chromosome position
                 def update_progress_by_chromosome(chrom):
                     # If we don't have an expected list, guess based on standard human genome
                     if not chromosomes_expected:
@@ -819,10 +793,8 @@ async def run_variant_calling(local_job_id, input_path, output_path, reference_p
                     
                     return int(progress)
                 
-                # Function to get GATK process memory usage
                 def get_gatk_memory_usage():
                     try:
-                        # Find all Java processes
                         java_processes = []
                         for proc in psutil.process_iter(['pid', 'name', 'cmdline']):
                             try:
@@ -855,29 +827,23 @@ async def run_variant_calling(local_job_id, input_path, output_path, reference_p
                         logger.debug(f"Job {local_job_id}: Could not get GATK memory usage: {str(e)}")
                         return None
                 
-                # Process output line by line
                 for line in iter(process.stdout.readline, ''):
-                    # Log the GATK output
                     logger.debug(f"Job {local_job_id}: GATK output: {line.strip()}")
                     
-                    # Check for contig not present errors
                     contig_not_present_match = re.search(r'Contig\s+(\S+)\s+not\s+present', line)
                     if contig_not_present_match:
                         missing_contig = contig_not_present_match.group(1)
                         contig_error = f"Contig {missing_contig} not present in reference"
                         logger.warning(f"Job {local_job_id}: {contig_error}")
                         
-                        # Add to excluded contigs for next attempt
                         if missing_contig not in excluded_contigs:
                             excluded_contigs.append(missing_contig)
                             
-                            # Add to non-human contigs detected list if not already there
                             if missing_contig in contig_info:
                                 contig_type = contig_info[missing_contig]["type"]
                                 if contig_type not in non_human_contigs["identified_types"]:
                                     non_human_contigs["identified_types"].append(contig_type)
                     
-                    # Extract chromosome information
                     if 'Starting traversal' in line or 'Start traversal' in line or 'Processing' in line:
                         # Capture the current chromosome being processed
                         chrom_match = re.search(r'(chr\w+|scaffold\w+|\d+|X|Y|MT)', line)
@@ -889,18 +855,14 @@ async def run_variant_calling(local_job_id, input_path, output_path, reference_p
                                 if new_chromosome not in chromosomes_processed:
                                     chromosomes_processed.append(new_chromosome)
                             
-                            # Update progress based on chromosome position
                             progress = update_progress_by_chromosome(current_chromosome)
                             
-                            # Get memory usage
                             memory_usage = get_gatk_memory_usage()
                             memory_info = f"({int(memory_usage)}MB used)" if memory_usage else ""
                             
-                            # Update job status
                             update_job_status(local_job_id, JOB_STATUS_RUNNING, progress=progress,
                                             message=f"Processing chromosome {current_chromosome} {memory_info}")
                             
-                            # Update workflow step with progress for proper mapping
                             if zaro_job_id and job_client:
                                 try:
                                     await job_client.update_step_status(
@@ -911,7 +873,6 @@ async def run_variant_calling(local_job_id, input_path, output_path, reference_p
                                 except Exception as e:
                                     logger.warning(f"Failed to update workflow step progress: {e}")
                     
-                    # Look for progress information
                     elif 'Progress:' in line:
                         # Try to extract percentage if GATK outputs it
                         progress_match = re.search(r'(\d+\.\d+)%', line)
@@ -920,14 +881,12 @@ async def run_variant_calling(local_job_id, input_path, output_path, reference_p
                             # Scale to our 30-90% range
                             progress = 30 + min(gatk_progress * 0.6, 60)
                             
-                            # Get memory usage
                             memory_usage = get_gatk_memory_usage()
                             memory_info = f"({int(memory_usage)}MB used)" if memory_usage else ""
                             
                             update_job_status(local_job_id, JOB_STATUS_RUNNING, progress=int(progress),
                                             message=f"GATK Progress: {gatk_progress:.1f}% {memory_info}")
                             
-                            # Update workflow step with progress for proper mapping
                             if zaro_job_id and job_client:
                                 try:
                                     await job_client.update_step_status(
@@ -938,16 +897,13 @@ async def run_variant_calling(local_job_id, input_path, output_path, reference_p
                                 except Exception as e:
                                     logger.warning(f"Failed to update workflow step progress: {e}")
                     
-                    # Check for errors
                     elif 'ERROR' in line:
                         logger.error(f"Job {local_job_id}: GATK error: {line.strip()}")
                     
                     # Periodically update memory usage even without progress update
                     elif line.strip() and random.random() < 0.1:  # 10% chance to update on any output line
-                        # Get memory usage
                         memory_usage = get_gatk_memory_usage()
                         if memory_usage:
-                            # Get progress based on chromosomes
                             if chromosomes_processed:
                                 progress = update_progress_by_chromosome(chromosomes_processed[-1])
                             else:
@@ -956,10 +912,8 @@ async def run_variant_calling(local_job_id, input_path, output_path, reference_p
                             update_job_status(local_job_id, JOB_STATUS_RUNNING, progress=progress,
                                             message=f"Running GATK HaplotypeCaller ({int(memory_usage)}MB used)")
                 
-                # Wait for process to complete and get return code
                 return_code = process.wait()
                 
-                # Unregister process when done
                 if zaro_job_id:
                     unregister_process(zaro_job_id)
                 
@@ -972,18 +926,14 @@ async def run_variant_calling(local_job_id, input_path, output_path, reference_p
                 if return_code != 0:
                     raise subprocess.CalledProcessError(return_code, cmd)
                 
-                # Command completed successfully
                 logger.info(f"Job {local_job_id}: GATK command completed successfully")
                 
-                # Update non-human contigs excluded list
                 non_human_contigs["excluded"] = excluded_contigs.copy()
                 
-                # Prepare extras data for reporting
                 extras_data = {
                     "non_human_contigs": non_human_contigs
                 }
                 
-                # Add detailed contig information if available
                 if non_human_contigs["detected"]:
                     extras_data["contig_details"] = {}
                     for contig in non_human_contigs["detected"]:
@@ -996,11 +946,9 @@ async def run_variant_calling(local_job_id, input_path, output_path, reference_p
                                 "description": "Contig not found in reference genome"
                             }
                 
-                # Verify the output file exists
                 if not os.path.exists(output_path):
                     raise Exception(f"GATK completed but output file not found: {output_path}")
                 
-                # Update job status
                 update_job_status(local_job_id, JOB_STATUS_COMPLETED, progress=100, 
                                 message=f"Variant calling complete{' (excluded: ' + ', '.join(excluded_contigs) + ')' if excluded_contigs else ''}",
                                 output_file=output_path,
@@ -1027,10 +975,8 @@ async def run_variant_calling(local_job_id, input_path, output_path, reference_p
                         for viral_contig in common_viral_contigs:
                             if viral_contig not in excluded_contigs:
                                 excluded_contigs.append(viral_contig)
-                                # Add to detected list for reporting
                                 if viral_contig not in non_human_contigs["detected"]:
                                     non_human_contigs["detected"].append(viral_contig)
-                                    # Add contig type if available
                                     if viral_contig in contig_info:
                                         contig_type = contig_info[viral_contig]["type"]
                                         if contig_type not in non_human_contigs["identified_types"]:
@@ -1052,8 +998,7 @@ async def run_variant_calling(local_job_id, input_path, output_path, reference_p
 
 @app.get("/health")
 def health_check():
-    """Health check endpoint with enhanced information"""
-    # Count jobs by status for monitoring
+    """Health check, with the in-memory job counts."""
     status_counts = {}
     for job in jobs.values():
         status = job.get("status", "unknown")
@@ -1072,11 +1017,9 @@ def list_jobs(status: Optional[str] = None):
     """List all jobs (with optional filtering)"""
     result = []
     for job_id, job_info in jobs.items():
-        # Apply status filter if specified
         if status and job_info.get('status') != status:
             continue
             
-        # Include basic info for each job
         result.append({
             "job_id": job_id,
             "status": job_info.get("status"),
@@ -1377,7 +1320,6 @@ def detect_reference(file_path, default_reference='hg38'):
                     for line in f:
                         if not line.startswith('#'):
                             break
-                        # Look for reference in header lines
                         if '##reference=' in line:
                             ref_field = line.strip().split('=')[1]
                             if any(x in ref_field for x in ['GRCh38', 'hg38']):
@@ -1423,7 +1365,6 @@ def detect_reference(file_path, default_reference='hg38'):
             except Exception as e:
                 logger.warning(f"Text scan failed: {str(e)}")
 
-        # If we can't determine, return default
         logger.warning(f"Could not determine reference genome, using default: {default_reference}")
         return default_reference
     except Exception as e:
@@ -1457,13 +1398,11 @@ async def variant_call(
 
         logger.info(f"Job {local_job_id}: Request received - File: {file.filename}, Reference: {reference_genome}, Regions: {regions}")
 
-        # Initialize job client if Zaro Job PK is provided
         job_client = None
         if zaro_job_id:
             try:
                 job_client = JobClient(job_id=zaro_job_id, step_name=step_name)
                 
-                # Check if job has been cancelled before starting
                 if await job_client.is_job_cancelled():
                     logger.info(f"Job {zaro_job_id} is cancelled, aborting GATK processing")
                     return {"success": False, "error": "Workflow has been cancelled"}
@@ -1502,7 +1441,6 @@ async def variant_call(
         if job_client:
             file_size = os.path.getsize(input_path)
         
-        # Check if file exists
         if not os.path.exists(input_path):
             logger.error(f"Job {local_job_id}: Failed to save uploaded file to {input_path}")
             if job_client:
@@ -1512,7 +1450,6 @@ async def variant_call(
                 })
             raise HTTPException(status_code=500, detail=f"Failed to save uploaded file to {input_path}")
         
-        # Log file details
         file_size = os.path.getsize(input_path)
         logger.info(f"Job {local_job_id}: File saved: {input_path}, size: {file_size} bytes")
         
@@ -1567,7 +1504,6 @@ async def variant_call(
                     f"caller's choice"
                 )
 
-        # Validate reference genome
         if reference_genome not in REFERENCE_PATHS:
             logger.error(f"Job {local_job_id}: Unsupported reference genome: {reference_genome}")
             raise HTTPException(status_code=400, detail=f"Unsupported reference genome: {reference_genome}")
@@ -1577,7 +1513,6 @@ async def variant_call(
             logger.error(f"Job {local_job_id}: Reference genome file not found: {reference_path}")
             raise HTTPException(status_code=500, detail=f"Reference genome file not found: {reference_path}")
 
-        # Initialize job info
         jobs[local_job_id] = {
             "status": JOB_STATUS_PENDING,
             "progress": 0,
@@ -1628,7 +1563,6 @@ async def variant_call(
         elif file_ext in ['.bam', '.cram', '.sam']:
             logger.info(f"Job {local_job_id}: Starting processing for {file_ext} file")
             
-            # Update workflow with processing start
             if job_client:
                 await job_client.log_progress(f"Starting variant calling for {file_ext} file", {
                     "file_type": file_ext,
@@ -1638,11 +1572,9 @@ async def variant_call(
             
             # For BAM files, create an index first
             if file_ext == '.bam':
-                # Update status to indexing first
                 update_job_status(local_job_id, JOB_STATUS_PENDING, progress=5, 
                                  message="Starting BAM file indexing")
                 
-                # Start the processing in a background thread
                 threading.Thread(
                     target=process_bam_file,
                     args=(local_job_id, input_path, output_path, reference_path, regions, zaro_job_id, patient_id),
@@ -1653,7 +1585,6 @@ async def variant_call(
                 update_job_status(local_job_id, JOB_STATUS_PENDING, progress=5, 
                                  message=f"Starting variant calling for {file_ext} file")
                 
-                # Start variant calling in a background thread
                 def run_async_variant_calling():
                     # Wait for a variant-calling slot so concurrent jobs don't each
                     # launch a full-heap HaplotypeCaller at once (see the semaphore note).
@@ -1717,7 +1648,7 @@ def process_bam_file(local_job_id, input_path, output_path, reference_path, regi
 
 @app.get("/job/{job_id}")
 async def job_status(job_id: str):
-    """Get the status of a variant calling job with enhanced details"""
+    """Get the status of a variant calling job."""
     if job_id not in jobs:
         logger.warning(f"Job status request for unknown job: {job_id}")
         raise HTTPException(status_code=404, detail="Job not found")
@@ -1735,7 +1666,6 @@ async def job_status(job_id: str):
     if job.get("status") == JOB_STATUS_COMPLETED:
         response["output_file"] = job.get("output_file")
         
-        # Include extras if available
         if "extras" in job:
             response["extras"] = job.get("extras")
             
@@ -1789,9 +1719,8 @@ def ensure_reference_dictionaries():
 
 @app.get("/diagnostic")
 async def diagnostic():
-    """Provide a comprehensive diagnostic overview of the GATK API service"""
+    """System, GATK, reference and job details for diagnosing this service."""
     try:
-        # Collect system information
         system_info = {
             "python_version": sys.version,
             "platform": sys.platform,
@@ -1804,7 +1733,6 @@ async def diagnostic():
                                       if not k.lower() in ["password", "secret", "key", "token"]},
         }
         
-        # Collect GATK information
         gatk_info = {}
         try:
             result = subprocess.run(["gatk", "--version"], capture_output=True, text=True, timeout=10)
@@ -1814,7 +1742,6 @@ async def diagnostic():
             gatk_info["status"] = "error"
             gatk_info["error"] = str(e)
         
-        # Reference genome information
         reference_info = {}
         for name, path in REFERENCE_PATHS.items():
             reference_info[name] = {
@@ -1825,21 +1752,18 @@ async def diagnostic():
                 "dict_exists": os.path.exists(os.path.splitext(path)[0] + '.dict')
             }
             
-        # Jobs information
         jobs_info = {
             "total": len(jobs),
             "by_status": {},
             "recent_jobs": []
         }
         
-        # Count jobs by status
         for job in jobs.values():
             status = job.get("status", "unknown")
             if status not in jobs_info["by_status"]:
                 jobs_info["by_status"][status] = 0
             jobs_info["by_status"][status] += 1
             
-        # Get 5 most recent jobs
         recent_jobs = sorted(
             [(job_id, job.get("updated_at", 0)) for job_id, job in jobs.items()],
             key=lambda x: x[1],
@@ -1849,7 +1773,6 @@ async def diagnostic():
         for job_id, _ in recent_jobs:
             if job_id in jobs:
                 job_data = jobs[job_id].copy()
-                # Remove potentially large data
                 if "output_file" in job_data and job_data["output_file"]:
                     job_data["output_file_exists"] = os.path.exists(job_data["output_file"])
                     job_data["output_file_size"] = os.path.getsize(job_data["output_file"]) if os.path.exists(job_data["output_file"]) else None
@@ -3108,7 +3031,6 @@ async def liftover_vcf(
     work_dir = None
     output_dir = None
     try:
-        # Initialize job client if Zaro Job PK is provided
         if job_id:
             try:
                 job_client = JobClient(job_id=job_id, step_name=step_name)
@@ -3949,7 +3871,6 @@ async def cram_to_bam(
     output_dir = None
     try:
         name = _one_input(file, shared_input)
-        # Initialize job client if Zaro Job PK is provided
         if job_id:
             try:
                 job_client = JobClient(job_id=job_id, step_name=step_name)
@@ -3958,7 +3879,6 @@ async def cram_to_bam(
                 logger.warning(f"Failed to initialize workflow client: {e}")
                 job_client = None
 
-        # Get reference path
         reference_path = REFERENCE_PATHS.get(reference_genome)
         if not reference_path:
             raise HTTPException(
@@ -4034,7 +3954,6 @@ async def cram_to_bam(
                 decode_with,
             )
 
-        # Update workflow with completion
         if job_client:
             await job_client.log_progress("CRAM to BAM conversion completed", {
                 "output_bam": output_bam,
@@ -4105,7 +4024,6 @@ async def sam_to_bam(
     output_dir = None
     try:
         name = _one_input(file, shared_input)
-        # Initialize job client if Zaro Job PK is provided
         if job_id:
             try:
                 job_client = JobClient(job_id=job_id, step_name=step_name)
@@ -4152,7 +4070,6 @@ async def sam_to_bam(
                 None,
             )
 
-        # Update workflow with completion
         if job_client:
             await job_client.log_progress("SAM to BAM conversion completed", {
                 "output_bam": output_bam,
@@ -4375,7 +4292,6 @@ async def bcf_to_vcf(
     work_dir = None
     output_dir = None
     try:
-        # Initialize job client if Zaro Job PK is provided
         if job_id:
             try:
                 job_client = JobClient(job_id=job_id, step_name=step_name)
@@ -6841,7 +6757,6 @@ async def cancel_workflow_job(request: CancelRequest):
         
         logger.info(f"Cancelling job {job_id} for patient {patient_id}")
         
-        # Find and terminate processes
         terminated_count = 0
         
         if job_id in running_processes:
@@ -6857,7 +6772,6 @@ async def cancel_workflow_job(request: CancelRequest):
                 except (psutil.NoSuchProcess, psutil.AccessDenied) as e:
                     logger.warning(f"Could not terminate process {pid}: {e}")
             
-            # Remove from registry
             del running_processes[job_id]
         
         # Use existing jobs dictionary to find and cancel jobs. Matched on
@@ -6920,10 +6834,8 @@ if __name__ == '__main__':
         result = subprocess.run(["gatk", "--version"], capture_output=True, text=True)
         logger.info(f"GATK version: {result.stdout.strip()}")
 
-        # Ensure reference dictionaries exist
         ensure_reference_dictionaries()
 
-        # Check if samtools is installed
         try:
             subprocess.run(["samtools", "--version"], capture_output=True, check=True)
             logger.info("Verified samtools is installed")
@@ -6932,5 +6844,4 @@ if __name__ == '__main__':
     except Exception as e:
         logger.error(f"GATK not found or not executable: {str(e)}")
 
-    # Start the FastAPI server
     uvicorn.run(app, host='0.0.0.0', port=5000, log_level="info") 
