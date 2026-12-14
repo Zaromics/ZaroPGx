@@ -20,7 +20,7 @@ VCF, BCF, gVCF, BAM, CRAM, SAM, and short-read FASTQ up to 20 GB, on GRCh38; a G
 BCF is lifted over. See {doc}`file-formats`.
 
 **Can I analyze my 23andMe or AncestryDNA file?**
-Yes, since 0.4.3, and MyHeritage, FamilyTreeDNA, Living DNA and PLINK files too. Upload the
+Yes, and MyHeritage, FamilyTreeDNA, Living DNA and PLINK files too. Upload the
 raw-data download as the vendor gave it, zipped or not; it is read onto PharmCAT's positions by
 rs identifier. Expect a short report: a chip carries a small fraction of the positions
 PharmCAT calls on, so most genes are reported as not called, each naming the alleles the
