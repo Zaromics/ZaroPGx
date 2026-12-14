@@ -1485,7 +1485,7 @@ class FileProcessor:
                     )
                 )
 
-            # Enhanced sequencing profile recommendations
+            # Sequencing profile recommendations
             if vcf_info.sequencing_profile == SequencingProfile.WGS:
                 workflow["recommendations"].append(
                     "<p>✓ Uploaded VCF file is detected as: Whole Genome Sequencing. Full pharmacogene coverage is available (with VCF-related limitations).</p>"

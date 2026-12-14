@@ -5,8 +5,6 @@
  * - Real-time workflow progress updates
  * - Step-by-step progress visualization
  * - Automatic reconnection on connection loss
- * - Comprehensive error handling and logging
- * - Workflow management capabilities
  */
 
 class WorkflowMonitor {

@@ -154,13 +154,6 @@ def _status_text(value: Any) -> str:
 class JobService:
     """
     Service for managing workflows and their execution.
-
-    This service provides comprehensive workflow management including:
-    - Job lifecycle management
-    - Step orchestration and tracking
-    - Progress calculation and monitoring
-    - Error handling and retry logic
-    - Integration with existing job monitoring
     """
 
     def __init__(self, db: Session):

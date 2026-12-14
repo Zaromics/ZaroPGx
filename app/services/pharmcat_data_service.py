@@ -186,7 +186,6 @@ class PharmCATDataService:
         try:
             logger.info(f"Retrieving normalized PharmCAT data for run_id: {run_id}")
 
-            # Get comprehensive summary
             summary = get_pharmcat_summary(run_id, self.db)
             if not summary:
                 logger.warning(f"No summary data found for run {run_id}")

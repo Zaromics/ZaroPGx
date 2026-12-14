@@ -820,7 +820,6 @@ async def async_call_pharmcat_api(
                         "report_json": report_json_content,
                         "report_tsv": report_tsv_content,
                     }
-                    logger.info("Enhanced response with actual report content")
                     if report_json_content:
                         logger.info(
                             f"Included JSON report content ({len(report_json_content)} characters)"

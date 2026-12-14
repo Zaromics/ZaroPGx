@@ -774,7 +774,7 @@ REPORT_CONFIG = {
     "write_tsv": True,  # Generate TSV export
     # Visualization assets
     "write_workflow_svg": True,  # Write workflow.svg alongside report outputs
-    "write_workflow_png": True,  # Also write workflow.png for robust PDF embedding
+    "write_workflow_png": True,  # Also write workflow.png for the PDF to embed
     # PharmCAT original reports - now controlled by environment variables
     "show_pharmcat_html_report": INCLUDE_PHARMCAT_HTML,  # Original HTML report from PharmCAT
     "show_pharmcat_json_report": INCLUDE_PHARMCAT_JSON,  # Original JSON report from PharmCAT
@@ -2344,7 +2344,7 @@ def render_pdf_document(html_content: str):
             stylesheets.append(CSS(filename=CSS_FILE, font_config=FontConfiguration()))
         else:
             stylesheets.append(CSS(filename=CSS_FILE))
-    # Enhanced print-safe defaults via inline CSS for better workflow diagram handling
+    # Print-safe defaults via inline CSS for the workflow diagram
     # Focus on PNG image rendering which works reliably in WeasyPrint
     pdf_css = """
         @page {
@@ -4075,11 +4075,8 @@ def generate_report(
         else:
             enhanced_diplotypes.append(diplotype)
 
-    # Update the data with enhanced diplotypes
     data["genes"] = enhanced_diplotypes
-    logger.info(
-        f"Enhanced {len(enhanced_diplotypes)} diplotypes with tool source information"
-    )
+    logger.info(f"Recorded the calling tool on {len(enhanced_diplotypes)} diplotypes")
 
     # Optionally prepare Executive Summary rows from TSV
     execsum_rows_from_tsv = []

@@ -1202,7 +1202,7 @@ def _ping_database() -> bool:
 async def services_status(
     request: Request, current_user: str = Depends(get_optional_user)
 ):
-    """Check the status of all services and return a comprehensive health check"""
+    """Check the status of all services"""
     # Log the request details for debugging
     logger.info(f"==== SERVICE STATUS CHECK REQUEST ====")
     logger.info(

@@ -1255,7 +1255,7 @@ def get_pharmcat_summary(
     run_id: str, db_session: Optional[Session] = None
 ) -> Optional[Dict[str, Any]]:
     """
-    Get a comprehensive summary of a PharmCAT run
+    Get a summary of a PharmCAT run
 
     Args:
         run_id: PharmCAT run identifier

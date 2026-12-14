@@ -111,7 +111,7 @@ class ActionableFinding(BaseModel):
 
 
 class PharmCATSummary(BaseModel):
-    """Model for comprehensive PharmCAT summary"""
+    """Model for a PharmCAT run summary"""
 
     run_id: str
     pharmcat_version: Optional[str] = None
@@ -296,7 +296,7 @@ async def get_pharmcat_data_by_workflow(
 @router.get("/summary/{run_id}", response_model=PharmCATSummary)
 async def get_pharmcat_summary_endpoint(run_id: str, db: Session = Depends(get_db)):
     """
-    Get comprehensive summary of a PharmCAT run
+    Get the summary of a PharmCAT run
 
     Returns detailed information about genes, diplotypes, actionable findings,
     and messages for a specific PharmCAT run.

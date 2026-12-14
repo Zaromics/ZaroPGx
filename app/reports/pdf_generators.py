@@ -124,16 +124,7 @@ class PDFGenerator(ABC):
 
 
 class ReportLabGenerator(PDFGenerator):
-    """
-    ReportLab-based PDF generator.
-
-    Features:
-    - Excellent text rendering (no missing text issues)
-    - Searchable PDFs
-    - Professional layout control
-    - Native Python implementation
-    - No external dependencies
-    """
+    """ReportLab-based PDF generator."""
 
     def __init__(self):
         self.name = "ReportLab"
@@ -380,7 +371,6 @@ class ReportLabGenerator(PDFGenerator):
 
             # If still no text extracted, use fallback
             if not workflow_text_extracted:
-                # Create a more visually appealing workflow representation
                 story.append(Paragraph("Analysis Workflow", heading_style))
                 story.append(Spacer(1, 6))
 
@@ -398,7 +388,9 @@ class ReportLabGenerator(PDFGenerator):
                     story.append(Paragraph(step_text, normal_style))
                     story.append(Spacer(1, 3))
 
-                logger.info(f"Using enhanced workflow representation in {self.name}")
+                logger.info(
+                    f"No workflow text found; using the fixed step list in {self.name}"
+                )
             else:
                 # Add a visual separator after extracted workflow text
                 story.append(Spacer(1, 6))
@@ -676,15 +668,7 @@ class ReportLabGenerator(PDFGenerator):
 
 
 class WeasyPrintGenerator(PDFGenerator):
-    """
-    WeasyPrint-based PDF generator (Fallback).
-
-    Features:
-    - HTML-to-PDF conversion
-    - CSS styling support
-    - Complex layouts
-    - Template-based generation
-    """
+    """WeasyPrint-based PDF generator."""
 
     def __init__(self):
         # Raise here rather than at generate_pdf time: every construction site in
@@ -701,7 +685,7 @@ class WeasyPrintGenerator(PDFGenerator):
         output_path: str,
         workflow_diagram: Optional[bytes] = None,
     ) -> bool:
-        """Generate PDF using WeasyPrint (fallback method)."""
+        """Generate PDF using WeasyPrint."""
         try:
             # Checked up front: everything below this point is wasted work otherwise
             # (full Jinja render plus a temp HTML file) before the engine is even reached.
