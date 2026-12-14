@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-GATK API wrapper service. This provides an HTTP API that makes appropriate
-calls to the GATK container.
+GATK API wrapper service: an HTTP API over the GATK, samtools and bcftools
+installed in this image.
 """
 
 import os
@@ -87,7 +87,7 @@ GATK_CONTAINER = os.environ.get('GATK_CONTAINER', 'gatk')
 DATA_DIR = os.environ.get('DATA_DIR', '/data')
 TEMP_DIR = os.environ.get('TMPDIR', '/tmp/gatk_temp')
 REFERENCE_DIR = os.environ.get('REFERENCE_DIR', '/reference')
-MAX_MEMORY = os.environ.get('MAX_MEMORY', '20g')  # Default to 20g per NIH recommendation
+MAX_MEMORY = os.environ.get('MAX_MEMORY', '20g')
 
 # Create directories
 os.makedirs(DATA_DIR, exist_ok=True)
@@ -781,7 +781,6 @@ async def run_variant_calling(local_job_id, input_path, output_path, reference_p
                 
                 # Get a list of expected chromosomes from the reference
                 try:
-                    # Use samtools to list expected chromosomes from the reference
                     fai_path = f"{reference_path}.fai"
                     if os.path.exists(fai_path):
                         with open(fai_path, 'r') as f:
@@ -2329,8 +2328,7 @@ def index_output_bam(job_label, output_bam):
 
     Deliberately not reusing index_bam_file(): that one drives the in-memory `jobs`
     tracker these conversions are not registered in (every update would log a
-    warning), and it shells out with shell=True on a path built from an uploaded
-    filename.
+    warning).
     """
     index_path = f"{output_bam}.bai"
     argv = ["samtools", "index", output_bam]
@@ -6077,10 +6075,9 @@ def rewrite_homref_to_pharmcat_alleles(pgx_vcf_text_lines, positions_path, conte
 def _run_tool(job_label, argv, what, status_code=500):
     """Run a conversion subprocess, raising HTTPException on anything but exit 0.
 
-    One helper for the five subprocess calls the gVCF conversion makes, rather than
-    five copies of the same eight lines: the failure text is the only thing that
-    differs, and five copies of it would drift the way the two copies of the gVCF
-    refusal copy did.
+    One helper for the conversions' subprocess calls, rather than a copy of the same
+    eight lines at each: the failure text is the only thing that differs, and copies
+    of it would drift the way the two copies of the gVCF refusal copy did.
     """
     logger.info(f"Job {job_label}: running {' '.join(argv)}")
     try:
@@ -6252,10 +6249,7 @@ def convert_gvcf_to_vcf(
     if lifted_to_grch37:
         # The one output this function has to lift itself: PharmCAT is GRCh38-only and
         # nothing downstream touches this file (main.nf's LiftoverVCF takes the merged
-        # VCF, not the sidecar). Through the same run_liftover_pipeline the /liftover-vcf
-        # endpoint uses, so the reject-rate guard and the vouching are the ones already
-        # trusted for a GRCh37 VCF upload -- and its MT special-casing is inert here,
-        # because PharmCAT's position list carries no chrM at all.
+        # VCF, not the sidecar).
         #
         # MEASURED: all 1,226 positions lift back to the exact GRCh38 coordinate they
         # came from, so a reject here means something changed rather than that some
@@ -6581,7 +6575,7 @@ async def gvcf_to_vcf(
     step_name: Optional[str] = Form("gvcf_to_vcf")
 ):
     """
-    Genotype a GATK gVCF into a plain, bgzipped, tabix-indexed GRCh38 VCF.
+    Genotype a gVCF into a plain, bgzipped, tabix-indexed VCF.
 
     Two GATK GenotypeGVCFs passes joined with `bcftools concat -a`: PharmCAT's own
     positions emitted with `--include-non-variant-sites`, and every other variant.
@@ -6589,14 +6583,10 @@ async def gvcf_to_vcf(
     blocks, so they are called data -- this is not `--absent-to-ref`, which fabricates
     them.
 
-    GRCh38 only, and that is a real limit rather than a missing form field.
-    `pharmcat_positions.vcf` exists in GRCh38 coordinates alone (PharmCAT is a
-    GRCh38-only tool), so there is no interval list to run the PGx pass over for a
-    GRCh37 gVCF: genotyping one against a GRCh38 interval list would select the wrong
-    loci, and genotyping it without one would throw away the reference blocks that are
-    the whole reason this endpoint exists. A GRCh37 gVCF is refused at upload
-    (app/api/utils/file_processor.py) with the way out spelled out; this check is the
-    server-side half of that decision, not a duplicate of it.
+    `reference_genome` is the target build and must be GRCh38. A GRCh37 gVCF
+    (`source_build`) is genotyped against GRCh37 over PharmCAT's positions expressed
+    in GRCh37 (derive_grch37_positions); its PharmCAT sidecar is lifted back to GRCh38
+    here and the merged VCF by main.nf.
 
     The output is deliberately NOT named `*.g.vcf*`: PharmCAT condemns a gVCF by
     filename before it reads a byte, so a correct conversion under the wrong name is
@@ -6615,7 +6605,7 @@ async def gvcf_to_vcf(
                 job_client = None
 
         # The target build, checked as a BUILD (hg38 and grch38 both pass) exactly as
-        # /liftover-vcf checks its own. See the docstring for why there is only one.
+        # /liftover-vcf checks its own.
         target_key = (reference_genome or "hg38").strip().lower()
         if REFERENCE_BUILDS.get(target_key) != 'GRCh38':
             raise HTTPException(
@@ -6673,22 +6663,20 @@ async def gvcf_to_vcf(
                 ),
             )
 
-        # Present is not the same as usable, and the difference is reachable rather than
-        # theoretical: genome-downloader's download_file() never checks the HTTP status,
-        # so a 404 from the pinned release URL writes its error body to this exact path
-        # and reports the entry "ready" (gz_path == fasta_path for it, so nothing
-        # extracts or indexes and nothing else would notice). GATK would then fail with
-        # an opaque parse error and the operator would never see the 400 above, which is
-        # the one message that names the file and the fix. Vouching for content here is
-        # the same rule the conversion's own output is held to.
+        # Present is not the same as usable: a file at this path that holds no records
+        # (an error document from a failed download, staged by hand or by a downloader
+        # older than its raise_for_status) would make GATK fail with an opaque parse
+        # error, and the operator would never see the 400 above, which is the one
+        # message that names the file and the fix. Vouching for content here is the
+        # same rule the conversion's own output is held to.
         if not read_vcf_positions(PHARMCAT_POSITIONS_PATH, limit=1):
             raise HTTPException(
                 status_code=400,
                 detail=(
                     f"PharmCAT's position list at {PHARMCAT_POSITIONS_PATH} carries no "
                     "variant records, so it is not a usable interval list -- most "
-                    "likely a failed download left an error document at that path "
-                    "(genome-downloader does not check the HTTP status). Re-stage it: "
+                    "likely a failed download left an error document at that path. "
+                    "Re-stage it: "
                     "it ships inside the pgx_pharmcat image at "
                     "/pharmcat/pharmcat_positions.vcf. It must be re-staged on every "
                     "PharmCAT version bump."
@@ -6844,14 +6832,8 @@ async def gvcf_to_vcf(
 @app.post("/cancel")
 async def cancel_workflow_job(request: CancelRequest):
     """
-    Cancel a running workflow job.
-    
-    This is the standardized cancel endpoint that all containers should implement.
-    It should:
-    1. Find running processes for the given workflow_id/patient_id
-    2. Terminate those processes gracefully
-    3. Clean up any temporary files
-    4. Return success/failure status
+    Cancel a running workflow job: terminate its registered HaplotypeCaller process,
+    mark its /variant-call entries cancelled and delete their input and output files.
     """
     try:
         job_id = request.job_id
@@ -6862,7 +6844,6 @@ async def cancel_workflow_job(request: CancelRequest):
         # Find and terminate processes
         terminated_count = 0
         
-        # Method 1: Check our stored process registry
         if job_id in running_processes:
             process_info = running_processes[job_id]
             pid = process_info.get("pid")
