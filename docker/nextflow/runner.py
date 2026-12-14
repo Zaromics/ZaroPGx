@@ -11,7 +11,6 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Dict, Optional
 
-import requests
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, field_validator
@@ -127,15 +126,6 @@ def _publish_version_manifest() -> None:
 # In the background: `nextflow -version` starts a JVM, and the health check should
 # not wait for it.
 threading.Thread(target=_publish_version_manifest, daemon=True).start()
-
-def check_external_service_health(service_name: str) -> bool:
-    """Check if an external service is healthy."""
-    try:
-        response = requests.get(f"http://{service_name}:5000/health", timeout=2)
-        return response.status_code == 200
-    except:
-        return False
-
 
 @app.get("/health")
 def health() -> Dict[str, str]:

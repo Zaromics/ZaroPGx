@@ -82,7 +82,6 @@ except ModuleNotFoundError:  # pragma: no cover - the out-of-container path
 
 # Configuration. Read before logging is configured because the progress-log handler
 # below writes into DATA_DIR.
-GATK_CONTAINER = os.environ.get('GATK_CONTAINER', 'gatk')
 DATA_DIR = os.environ.get('DATA_DIR', '/data')
 TEMP_DIR = os.environ.get('TMPDIR', '/tmp/gatk_temp')
 REFERENCE_DIR = os.environ.get('REFERENCE_DIR', '/reference')
@@ -1436,10 +1435,6 @@ async def variant_call(
             while chunk := await file.read(UPLOAD_CHUNK_BYTES):
                 f.write(chunk)
         logger.info(f"Job {local_job_id}: Saved uploaded file to {input_path}")
-        
-        # Update workflow with file information
-        if job_client:
-            file_size = os.path.getsize(input_path)
         
         if not os.path.exists(input_path):
             logger.error(f"Job {local_job_id}: Failed to save uploaded file to {input_path}")

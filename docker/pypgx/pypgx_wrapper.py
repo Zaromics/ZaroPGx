@@ -1169,7 +1169,6 @@ ZAROPGX_HEADER_PREFIX = "##ZaroPGx_"
 # run's own input type, params.input_type). Without upload_type (a Nextflow from before
 # it), input_type, which names the alignment lanes as they are but sends a gVCF as
 # "vcf": its lines are then not believed, and its genes are read as an upload's.
-ALIGNMENT_INPUT_TYPES = frozenset({"bam", "cram", "sam", "fastq"})
 COVERAGE_LANE_INPUT_TYPES = ALIGNMENT_INPUT_TYPES | {"gvcf"}
 
 
