@@ -82,8 +82,8 @@ reference (`samtools view -b -T <that FASTA> -o out.bam in.cram`) and upload the
 **A GRCh37 VCF fails at liftover.** More than half of its variants could not be mapped to
 GRCh38. Check that the file really is GRCh37/hg19.
 
-**With GATK switched off, a CRAM, SAM, BCF, gVCF or FASTQ fails.** Those need GATK's
-service for conversion or alignment. Switch it back on.
+**With GATK switched off, a CRAM, SAM, BCF, gVCF, FASTQ or genotype array fails.** Those
+need GATK's service for conversion or alignment. Switch it back on.
 
 **The app was restarted while a job ran, and the job never finished.** The app follows each
 pipeline run from inside its own process; a restart loses track of it. The pipeline may
