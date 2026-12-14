@@ -85,10 +85,11 @@ GRCh38. Check that the file really is GRCh37/hg19.
 **With GATK switched off, a CRAM, SAM, BCF, gVCF, FASTQ or genotype array fails.** Those
 need GATK's service for conversion or alignment. Switch it back on.
 
-**The app was restarted while a job ran, and the job never finished.** The app follows each
-pipeline run from inside its own process; a restart loses track of it. The pipeline may
-finish, but no report is made. Cancel the job and run it again, and avoid restarting the app
-while jobs run.
+**A job failed with "Interrupted: ZaroPGx restarted while this job was running".** The
+`nextflow` service restarted during the run; it keeps its runs in memory, so the run was
+lost. Upload the file again. A restart of the app alone does not lose a job: when the app
+starts it watches every unfinished job again, and a run that finished meanwhile goes on to
+its reports.
 
 ## The results look wrong
 

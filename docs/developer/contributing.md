@@ -148,8 +148,8 @@ reference data as stale and rebuild it backwards: a pre-0.4.2 genome-downloader 
 version 3 annotation bundle rebuilds it down to version 2, and the new image then has to
 build it again — about a gigabyte of downloads to arrive where it started.
 
-Check that no job is in flight first, because restarting the app loses the one it is
-running:
+Check that no job is in flight first: the update restarts `nextflow`, which keeps its runs
+in memory, and a job whose run it loses fails:
 
 ```bash
 docker compose exec -T db psql -U "$(grep ^DB_USER= .env | cut -d= -f2-)" \
