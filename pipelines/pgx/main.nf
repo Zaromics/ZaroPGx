@@ -1,12 +1,10 @@
 nextflow.enable.dsl=2
 
 /*
-  Comprehensive PGx Nextflow pipeline
-  
-  Optimal workflow (FASTQ input - per workflow_logic.md):
-    FASTQ -> OptiType/HLA calling (parallel) + GATK alignment -> BAM -> PyPGx -> PharmCAT
-  
-  Alternative workflows:
+  PGx Nextflow pipeline
+
+  Workflows, by input:
+    FASTQ -> GATK alignment (via gatk-api) -> BAM -> OptiType/HLA + PyPGx -> PharmCAT
     CRAM/SAM -> GATK conversion -> BAM -> OptiType/HLA + PyPGx -> PharmCAT
     BAM -> OptiType/HLA + PyPGx -> PharmCAT  
     VCF -> PyPGx -> PharmCAT (quick pipeline, no HLA)
