@@ -304,7 +304,7 @@ them, ZaroPGx reports the gene as **not called** and names the alleles it could 
 assess, rather than printing a genotype and a phenotype that rest on positions your file
 does not cover.
 
-This is why it matters rather than being a technicality. AMP's own example: a patient
+AMP's own example: a patient
 carrying `rs7900194`, which defines *CYP2C9\*8* and is common in African-ancestry
 populations, tested on an assay without that variant "may be assigned a genotype of
 \*1/\*1 (normal function) rather than \*1/\*8, impacting the predicted phenotype and
@@ -317,7 +317,7 @@ What this does **not** do:
   carries, so some alleles are unassessable on any input, including a complete genome —
   that alone is not a reason to withhold a result, and it is reported separately.
 - It does not apply to genes for which AMP has published no minimum set. Those are
-  reported as before, and the report states how many of their positions were examined.
+  reported without it, and the report states how many of their positions were examined.
 - It does not change a gene PharmCAT itself left uncalled; that keeps PharmCAT's own
   reason.
 
