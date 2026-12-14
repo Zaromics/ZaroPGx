@@ -10,7 +10,6 @@ import logging
 import logging.handlers
 import tempfile
 import subprocess
-import requests
 import threading
 import uuid
 import time
@@ -23,7 +22,7 @@ import re  # Add regex module for header parsing
 import random
 import hashlib  # keys the derived GRCh37 position list on the GRCh38 one
 import gzip  # bgzipped VCF headers -- see detect_reference()
-from typing import List, Dict, Optional, Any
+from typing import Dict, Optional, Any
 import asyncio
 
 import uvicorn
@@ -35,7 +34,7 @@ from pydantic import BaseModel
 
 # Import shared workflow client for integration
 sys.path.append('/job-client')
-from job_client import JobClient, create_job_client  # pyright: ignore[reportMissingImports]
+from job_client import JobClient  # pyright: ignore[reportMissingImports]
 try:
     from shared_input import SharedInputRefused, link_shared_input  # pyright: ignore[reportMissingImports]
 except ModuleNotFoundError:  # pragma: no cover - the out-of-container path (tests)
@@ -589,7 +588,7 @@ def index_bam_file(job_id, bam_path):
             logger.info(f"Job {job_id}: Running command: {' '.join(cmd)}")
             update_job_status(job_id, JOB_STATUS_INDEXING, progress=20, message="Running samtools index")
 
-            process = subprocess.run(cmd, check=True, capture_output=True)
+            subprocess.run(cmd, check=True, capture_output=True)
         except (subprocess.SubprocessError, FileNotFoundError):
             error_msg = "samtools not found - check container configuration"
             logger.error(f"Job {job_id}: {error_msg}")
@@ -689,11 +688,6 @@ async def run_variant_calling(local_job_id, input_path, output_path, reference_p
         # Update job status
         update_job_status(local_job_id, JOB_STATUS_RUNNING, progress=30, 
                          message="Running GATK HaplotypeCaller for variant calling")
-        
-        # Define regions argument if provided
-        regions_arg = ""
-        if regions:
-            regions_arg = f"-L {regions}"
         
         # Create directory for output if it doesn't exist
         os.makedirs(os.path.dirname(output_path), exist_ok=True)

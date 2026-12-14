@@ -36,7 +36,7 @@ from pydantic import BaseModel
 # Import shared workflow client for integration
 import sys
 sys.path.append('/job-client')
-from job_client import JobClient, create_job_client  # pyright: ignore[reportMissingImports]
+from job_client import JobClient  # pyright: ignore[reportMissingImports]
 # Beside this file in the image (/app), and wherever the tests load it from.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import read_phase  # noqa: E402  # pyright: ignore[reportMissingImports]

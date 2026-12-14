@@ -4,7 +4,7 @@ Reference Genome Downloader Service for ZaroPGx
 Downloads and indexes reference genomes in the background with progress tracking
 """
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 import glob
 import hashlib
 import tempfile
@@ -17,7 +17,6 @@ import shutil
 import subprocess
 import requests
 from requests.exceptions import HTTPError, RequestException
-from tqdm import tqdm
 import uvicorn
 from pathlib import Path
 import sys

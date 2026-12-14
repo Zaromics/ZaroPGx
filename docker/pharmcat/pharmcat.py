@@ -25,7 +25,6 @@ import json
 import logging
 from logging.handlers import RotatingFileHandler
 import subprocess
-import gzip
 import shutil
 from pathlib import Path
 import psutil
@@ -33,7 +32,6 @@ import signal
 import threading
 import time
 from datetime import datetime
-import re
 import tempfile
 import uuid
 import traceback
@@ -55,7 +53,7 @@ except ImportError:
 # Import shared workflow client for integration
 import sys
 sys.path.append('/job-client')
-from job_client import JobClient, create_job_client  # pyright: ignore[reportMissingImports]
+from job_client import JobClient  # pyright: ignore[reportMissingImports]
 
 # --------------------------------------------------------------------------
 # Bounded logging (BACKLOG 252). Same block, same values, same failure
@@ -647,9 +645,6 @@ async def process_genotype(
                 
                 # Configure paths for PharmCAT
                 output_dir = temp_dir
-                
-                # Before running PharmCAT, set up Java options for memory management
-                java_options = "-Xmx2g"
                 
                 # Build the PharmCAT command using pharmcat_pipeline as per official documentation
                 # Format: pharmcat_pipeline [options] <input_file>
