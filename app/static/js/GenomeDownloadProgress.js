@@ -247,11 +247,6 @@ class GenomeDownloadProgress {
                             console.warn("monitorProgress function not found");
                         }
                         
-                        // If this is a VCF file and we have the auto-polling function, start it
-                        if (window.isVcfFile && window.startVcfAutoPolling) {
-                            window.startVcfAutoPolling(response.job_id);
-                        }
-                        
                         // Dispatch success event
                         document.dispatchEvent(new Event('uploadSuccess'));
                     } catch (error) {

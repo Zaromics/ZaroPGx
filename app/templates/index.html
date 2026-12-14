@@ -609,25 +609,6 @@
 
         <div class="row">
             <div class="col-md-8 offset-md-2">
-                <!-- Login Form (shown by default) -->
-                <div id="loginForm" class="card mb-4 d-none">
-                    <div class="card-header">Login</div>
-                    <div class="card-body">
-                        <form id="authForm">
-                            <div class="mb-3">
-                                <label for="username" class="form-label">Username</label>
-                                <input type="text" class="form-control" id="username" name="username" required>
-                            </div>
-                            <div class="mb-3">
-                                <label for="password" class="form-label">Password</label>
-                                <input type="password" class="form-control" id="password" name="password" required>
-                            </div>
-                            <button type="submit" class="btn btn-primary">Login</button>
-                        </form>
-                    </div>
-                </div>
-
-                <!-- Main Content (hidden until logged in) -->
                 <div id="mainContent">
                 <!-- Display messages if any -->
                 {% if message %}
@@ -1035,32 +1016,7 @@
             }
         });
 
-        // Define accessToken globally so it can be accessed by all functions
-        let accessToken = null; // Will be set on page load
-        
         document.addEventListener('DOMContentLoaded', function() {
-            const loginForm = document.getElementById('loginForm');
-            const mainContent = document.getElementById('mainContent');
-            const authForm = document.getElementById('authForm');
-            
-            /* 
-             * TEMPORARY CHANGE: Skip authentication for development
-             * This bypasses login completely during development.
-             * Remove this code before production deployment.
-             */
-            // No token is set - we'll make requests without authentication
-            loginForm.classList.add('d-none');
-            mainContent.classList.remove('d-none');
-            
-            // Original authentication code is preserved below for future use
-            
-            // Function to show main content
-            function showMainContent() {
-                loginForm.classList.add('d-none');
-                mainContent.classList.remove('d-none');
-            }
-
-            // Update the file upload handler to work without auth token
             const form = document.getElementById('uploadForm');
             const fileInput = document.getElementById('genomicFile');
             // A new file is a new job: stop fading the stages the last job left out.
@@ -1791,7 +1747,6 @@
                 }
             };
 
-            // Update the file upload handler to work without auth token
             form.addEventListener('submit', async function(e) {
                 // The actual upload is now handled by GenomeDownloadProgress.js
                 // Prevent default just in case - for backup if the main handler fails
@@ -1973,12 +1928,6 @@
                     </div>
                 `;
                 resultsDiv.classList.remove('d-none');
-            }
-
-            // Function to show login form
-            function showLoginForm() {
-                mainContent.classList.add('d-none');
-                loginForm.classList.remove('d-none');
             }
         });
         
@@ -3062,24 +3011,6 @@
                 }
             },
             
-            /**
-             * Special handling for PyPGx completion
-             * CHECK: IS THIS REALLY NECESSARY?
-             */
-            handlePyPGxCompletion: function() {
-                const pypgxStage = document.getElementById('stagePyPGx');
-                if (pypgxStage) {
-                    this.setStageState(pypgxStage, 'completed');
-                }
-            },
-            
-            /**
-             * Clear all completed stages (for new workflow)
-             */
-            clearCompletedStages: function() {
-                this.completedStages.clear();
-            },
-
             /**
              * Whether a stage will not run. With a job's steps shown, the job says:
              * a switch does not remove every step of its stage (GATK off still lifts
