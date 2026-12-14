@@ -1,6 +1,5 @@
 import gzip
 import logging
-import os
 import struct
 from pathlib import Path
 

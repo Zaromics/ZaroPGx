@@ -4,12 +4,8 @@ import html
 import logging
 import os
 import re
-import subprocess
-import tempfile
 import uuid
-import zipfile
 from dataclasses import dataclass, field
-from enum import Enum
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -25,17 +21,7 @@ except Exception:  # optional dependency at runtime
     _HAS_PYSAM = False
 
 # Import models from models.py to ensure consistency
-from app.api.models import (
-    FileInfo,
-    FileType,
-    FormatSpecificInfo,
-    GenomicFileHeader,
-    MetadataInfo,
-    ProgramInfo,
-    SequenceInfo,
-    SequencingProfile,
-    VCFHeaderInfo,
-)
+from app.api.models import FileType, SequencingProfile, VCFHeaderInfo
 from app.api.utils import consumer_array, genotype_upload
 from app.api.utils.fastq_platform import (
     SHORT_READ_PLATFORMS,

@@ -20,7 +20,7 @@ Note: File uploading has its own progress bar; ``WorkflowStage.UPLOAD`` is soft 
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Dict, List, Optional, Tuple
 
 from app.services.workflow_stages import (
     WorkflowStage,

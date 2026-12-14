@@ -6,11 +6,9 @@ job monitoring system. It supports both Python and shell script usage.
 """
 
 import asyncio
-import json
 import logging
 import os
-from datetime import datetime, timezone
-from typing import Any, Dict, Optional, Union
+from typing import Any, Dict, Optional
 
 import httpx
 

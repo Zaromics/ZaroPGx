@@ -118,10 +118,7 @@ from app.reports.tier1_gate import (
 )
 from app.services.pharmcat_data_service import PharmCATDataService
 from app.utils.env import env_flag
-from app.utils.literature import (
-    format_literature_reference,
-    format_literature_references,
-)
+from app.utils.literature import format_literature_references
 from app.utils.pharmcat_assume_ref import (
     ALIGNMENT_INPUT_TYPES,
     EXPLICIT_CALL_INPUT_TYPES,

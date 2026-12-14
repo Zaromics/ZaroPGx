@@ -18,21 +18,17 @@ import re
 import tempfile
 from abc import ABC, abstractmethod
 from datetime import datetime, timezone
-from io import BytesIO
 from pathlib import Path
-from typing import Any, Dict, Optional, Union
+from typing import Any, Dict, Optional
 
 # Third-party imports
 from jinja2 import Environment, FileSystemLoader, Template, select_autoescape
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_LEFT
+from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.lib.utils import ImageReader
-from reportlab.pdfgen import canvas
 from reportlab.platypus import (
-    Image,
     PageBreak,
     Paragraph,
     Preformatted,
@@ -62,7 +58,6 @@ from app.reports.credits import ref_numbers
 from app.reports.generator import (
     activity_score_num,
     build_report_credits,
-    get_author_name,
     get_disclaimer,
     get_license_name,
     get_license_url,

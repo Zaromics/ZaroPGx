@@ -3,10 +3,8 @@ import logging
 import os
 import uuid
 from datetime import datetime, timezone
-from typing import List, Optional
 
 # Third-party imports
-import psycopg
 from dotenv import load_dotenv
 from fastapi import HTTPException
 
@@ -27,7 +25,6 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship, sessionmaker
-from sqlalchemy.sql import sqltypes
 
 # Import enum classes for proper type handling
 from .models import JobStatus, LogLevel, StepStatus

@@ -13,12 +13,10 @@ import tempfile
 import time
 import traceback
 import uuid
-import zipfile
-from asyncio import Queue
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, AsyncGenerator, Callable, Dict, List, Optional, Tuple
+from typing import Any, AsyncGenerator, Callable, List, Optional
 from urllib.parse import quote
 
 import aiohttp
@@ -26,7 +24,6 @@ import httpx
 import requests
 from dotenv import load_dotenv
 from fastapi import (
-    BackgroundTasks,
     Depends,
     FastAPI,
     File,
@@ -43,13 +40,7 @@ from fastapi.openapi.docs import (
     get_swagger_ui_html,
     get_swagger_ui_oauth2_redirect_html,
 )
-from fastapi.responses import (
-    FileResponse,
-    HTMLResponse,
-    JSONResponse,
-    RedirectResponse,
-    StreamingResponse,
-)
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -82,13 +73,8 @@ from app.api.utils.security import (
     get_optional_user,
 )
 from app.pharmcat import pharmcat_client
-from app.reports.generator import (
-    create_interactive_html_report,
-    generate_report,
-)
 from app.services.cleanup_service import cleanup_service
 from app.services.fhir_export_service import fhir_export_enabled
-from app.services.job_service import JobService
 from app.utils import build_identity
 from app.utils.env import env_flag
 from app.utils.redact import redact_secrets

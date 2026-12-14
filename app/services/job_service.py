@@ -11,20 +11,18 @@ This service provides a centralized interface for:
 import asyncio
 import logging
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Union
 
-from sqlalchemy import and_, desc, or_
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy import and_, desc
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.db import Job, JobLog, JobStep
 from app.api.models import (
     JobCreate,
     JobLogCreate,
-    JobLogResponse,
     JobProgressResponse,
-    JobResponse,
     JobStatus,
     JobStepCreate,
     JobStepResponse,

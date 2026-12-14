@@ -8,9 +8,8 @@ It handles data retrieval, transformation, and linking between workflows and Pha
 import logging
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional
 
-from sqlalchemy import and_, desc, or_
 from sqlalchemy.orm import Session
 
 from app.api.db import Job

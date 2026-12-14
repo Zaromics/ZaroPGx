@@ -17,11 +17,9 @@ destination someone picks (app.services.fhir.push).
 import asyncio
 import json
 import logging
-import os
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 

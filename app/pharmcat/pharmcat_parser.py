@@ -13,13 +13,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-# psycopg3 for modern PostgreSQL connections
-import psycopg
-
 # SQLAlchemy 2.0 imports
 from sqlalchemy import (
     DECIMAL,
-    JSON,
     Boolean,
     Column,
     DateTime,
@@ -27,10 +23,8 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
-    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import Session
 

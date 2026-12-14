@@ -76,8 +76,10 @@ from app.genome.contig_names import (
     write_renamed_copy,
 )
 from app.pharmcat.report_json import PharmCATSchemaError, iter_gene_blocks
-from app.reports.generator import create_interactive_html_report
-from app.reports.pdf_generators import generate_pdf_report_dual_lane
+
+# Unused here; imported so the report modules load (and log their PDF
+# configuration, or fail) at startup rather than at the first report.
+from app.reports import pdf_generators  # noqa: F401
 from app.services import fhir_export_service
 from app.services.fhir import push as fhir_push
 from app.services.job_service import JobService, schedule_coroutine
@@ -694,8 +696,6 @@ def _handle_final_stages_progression_sync(job_id: str, outdir: str):
         logger.info(f"Using patient directory: {patient_dir}")
 
         # Set up all output paths in the nested job directory (filenames use job_id)
-        pdf_report_path = patient_dir / f"{job_id}_pgx_report.pdf"
-        interactive_html_path = patient_dir / f"{job_id}_pgx_report_interactive.html"
         pharmcat_html_path = patient_dir / f"{job_id}_pgx_pharmcat.html"
         pharmcat_json_path = patient_dir / f"{job_id}_pgx_pharmcat.json"
         pharmcat_tsv_path = patient_dir / f"{job_id}_pgx_pharmcat.tsv"
