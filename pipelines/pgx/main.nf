@@ -731,7 +731,7 @@ process PyPGxGenotypeAll {
     // (pharmcat_absent_ch): off for an input whose VCF says which genes were covered
     // (an alignment's, a gVCF's). Off, a gene a VCF has no genotype in gets no PyPGx
     // call, where PyPGx would read it as the reference sequence; see
-    // genotype_evidence in the pypgx wrapper.
+    // position_evidence in the pypgx wrapper.
     val absent_to_ref
     // What the user uploaded: params.input_type, before the correction above. The
     // wrapper reads the VCF's ##ZaroPGx_ coverage lines only when this lane wrote them
@@ -1081,9 +1081,9 @@ workflow {
     // silently single-end run.
     mate2_ch = params.input2 ? file(params.input2, checkIfExists: true) : empty_file_ch
 
-    // Handle different input types with optimal HLA calling strategy
+    // Handle different input types
     
-    // For FASTQ: HLA first (if enabled), then BAM conversion, then PyPGx sequentially
+    // For FASTQ: BAM conversion, then HLA from the BAM (if enabled), then PyPGx
     if (params.input_type == 'fastq') {
         // Convert FASTQ to BAM (needed for PyPGx regardless of HLA). .first() makes
         // this reusable by the mtDNA wiring below too -- see input_ch's comment above
