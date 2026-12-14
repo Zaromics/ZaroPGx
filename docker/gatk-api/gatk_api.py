@@ -4699,8 +4699,8 @@ PHARMCAT_GVCF_NAME_RE = re.compile(r'\.(g|genomic)\.vcf(\.b?gz)?$', re.IGNORECAS
 # reference-confidence pass emitted over PharmCAT's own position list, that list exists in
 # GRCh38 coordinates only, and genotyping a GRCh37 file at GRCh38 positions selects the
 # wrong loci SILENTLY -- GATK checks an interval list against the reference dictionary,
-# not against biology. The two ways round it that were considered and rejected are in
-# FileProcessor._refuse_grch37_gvcf: genotype at the wrong loci, or throw away the
+# not against biology. The two ways round it that were considered and rejected: genotype
+# at the wrong loci, or throw away the
 # reference blocks and emit variants only, which degenerates to the plain VCF the user
 # could have made themselves while the report still claims its hom-refs are called data.
 #
