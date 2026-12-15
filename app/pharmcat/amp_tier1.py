@@ -82,7 +82,9 @@ from typing import Any, Dict, FrozenSet, Iterable, Optional, Tuple
 #: independent secondary sources, so it is not a guess, but nobody here has read it in
 #: the paper and this field is what says so. The authors' own abstract was checked too
 #: and states the two-tier framework and its criteria without listing the alleles, so
-#: there is no public text that carries them: reading it needs institutional access.
+#: no PMC copy carries them. Unpaywall does list an open copy (checked 2026-12-14):
+#: Indiana University's repository, https://hdl.handle.net/1805/15738, which timed out
+#: or answered 500 to this machine's requests. A browser can probably read it there.
 #: Every route is recorded here so the search is not repeated from scratch.
 #: The PharmCAT whose ``uncallableHaplotypes`` spellings the TIER1 table below was read
 #: from. Bump it only after re-reading those names out of the new jar -- see the module

@@ -437,10 +437,11 @@ Open:
   still `SECONDARY`, and not for want of trying: Europe PMC reports PMID 29474986 with
   no PMCID, `isOpenAccess=N` and `inEPMC=N`, jmdjournal.org, ScienceDirect and the
   institutional repository mirrors answer 403 or a bot challenge, and the authors' own
-  abstract states the two-tier framework without listing the alleles. No public text
-  carries them. Its list agrees across
-  three independent secondary sources. **Reading it needs institutional access** — the
-  one item here an owner can close and an agent cannot.
+  abstract states the two-tier framework without listing the alleles. Its list agrees
+  across three independent secondary sources. Unpaywall lists an open copy (checked
+  2026-12-14) in Indiana University's repository, https://hdl.handle.net/1805/15738,
+  which times out or answers 500 to automated requests: **open it in a browser** and
+  compare its Tier 1 table with `*2, *3, *17`.
   `tests/test_amp_tier1.py` pins which genes are in which set, so the distinction cannot
   drift. Reading the primaries paid for itself twice: a secondary summary had omitted
   CYP2D6 `*41`, and NUDT15's Tier 1 is `*3` alone where `*2` is the better-known name
