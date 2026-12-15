@@ -641,8 +641,9 @@ Open:
 ## FHIR & Exporting
 
 - [DONE Nov 2026, feat/fhir-input-method] The FHIR bundle says how its genotypes were
-  obtained, in `Observation.method`. Open: the IG's `genomic-study-analysis` profile, the
-  fuller home for the same facts.
+  obtained, in `Observation.method`. [DONE Dec 2026, feat/fhir-genomic-study-analysis] The
+  genomic study names its analysis, a Procedure with the IG's `genomic-study-analysis`
+  profile carrying the same method concept and the GRCh38 build.
 
 - [DONE Oct 2026, feat/fhir-push-hapi] The FHIR bundle validates against the HL7 Genomics
   Reporting IG 3.0.0 profiles with no errors (HAPI FHIR 8.12 `$validate` with the IG
