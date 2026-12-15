@@ -676,6 +676,10 @@ Open:
   IG adds them.
 - Medication recommendations carry no code: the profile's codes (LOINC LL4049-4: consider
   an alternative, decrease dose, ...) would have to be chosen from each guideline's text.
+  No structured source exists to take them from: CPIC's API carries per-recommendation
+  flags (`dosinginformation`, `alternatedrugavailable`, `otherprescribingguidance`), but
+  all three are false on every one of its 2,159 recommendations (checked 2026-12-14),
+  including the 1,178 whose text says to avoid the drug or consider an alternative.
 - [DONE Nov 2026, feat/fhir-rxnorm-drugs] Drugs carry RxNorm codes
   (`config/rxnorm_drugs.json`); rebuild it with `scripts/build_rxnorm_drugs.py` on every
   PharmCAT bump.
