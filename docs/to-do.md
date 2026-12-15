@@ -52,8 +52,17 @@ curated: true
   the FASTQ, checked before alignment starts), long reads (ONT, PacBio), or a platform that
   cannot be read from the read names. The cap is about scratch disk and run time. On 2% of
   NA12878's 30x reads (1.08 GB, 7.6 M pairs) alignment took 11 minutes and peaked at 6.1x
-  the FASTQ's size in disk (Oct 2026), so a whole genome would take hours. Open: measure
-  disk and MarkDuplicatesSpark's memory on one whole-genome FASTQ.
+  the FASTQ's size in disk (Oct 2026), so a whole genome would take hours.
+  **Alignment does not fit the minimum host (Dec 2026).** NA12878 NextSeq (ENA
+  SRR6061292: 17.4 M pairs, 3.4 GB, about 1.3x), BwaSpark with the shipped arguments
+  under 4 CPUs and 16 GB without swap: killed out of memory at task 102 of 109, after 56
+  minutes. Memory holds at 6-7 GB for most of the run and climbs to the cap in the last
+  third; with 20 CPUs and 8 MB partitions it also ran out, at 91%, so neither fewer
+  threads nor smaller partitions bound it. On 2 M pairs it peaked at 13 GB (8.3 GB with
+  8 MB partitions). Open, the owner's call: plain `bwa mem` in place of BwaSpark (it
+  streams; it is not in the gatk-api image and needs its own index), a FASTQ memory
+  requirement, or refusing FASTQ below one. MarkDuplicatesSpark and the whole-run disk
+  peak are still unmeasured: the run never got past alignment.
 - **Consumer genotyping arrays (SHIPPED in 0.4.3)**: 23andMe and AncestryDNA raw-data
   exports, read onto PharmCAT's own GRCh38 positions **by rs identifier** rather than by
   coordinate — a coordinate-keyed conversion silently drops `rs6025` (Factor V Leiden),
