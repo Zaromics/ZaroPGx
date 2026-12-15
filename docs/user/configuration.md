@@ -30,7 +30,7 @@ Where a template ships a different value from the code's default, both are given
 | `ZAROPGX_AUTH_MODE` | `open` | `open`: no login. `password`: every request needs the shared password (a session cookie from `/login`, or a Bearer token from `/token`). `audit`: no login, but logs what `password` would refuse |
 | `ZAROPGX_AUTH_PASSWORD` | | The shared password for `password` mode. Anyone who has it can read every report on the instance |
 | `ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES` | `HS256`, `30` | Login token signing and lifetime |
-| `ZAROPGX_DEV_MODE` | `true` (`.env.production`: `false`) | Legacy; it no longer turns authentication on or off |
+| `ZAROPGX_DEV_MODE` | | No effect, and no longer in the templates. An older `.env` may still set it; set to `false`, the app warns at start that it does not turn on login, which is `ZAROPGX_AUTH_MODE=password` |
 
 ## Images and network
 
