@@ -88,6 +88,15 @@ back \*3/\*4 against GeT-RM's \*3/(\*68)+\*4, the hybrid being structural and in
 without reads, and HLA is not called at all, there being no reads to type it from — both
 expected, and both the limits a gVCF shares with any variant-only input.
 
+Measured on 1000 Genomes' DRAGEN 3.7.6 gVCFs of NA07048 and NA07055 (2026-12-15), made
+against GRCh38 with the decoy and HLA contigs: those 2,911 contigs are not in ZaroPGx's
+reference and are skipped, and nothing ZaroPGx reads lies on them. Against GeT-RM's
+consensus, PharmCAT's calls from the gVCF match for 18 of the 21 gene calls GeT-RM
+gives that PharmCAT makes; the plain VCF of the same run gives 4, the rest no-calls or
+unresolved alternatives. The three that differ: *DPYD* c.2846A>T, called in both
+samples, which the reads carry and GeT-RM's assays may not test, and *CYP2B6* \*1/\*6
+against GeT-RM's \*6/(\*27), the second allele tentative.
+
 The report states:
 
 - **How much of PharmCAT's position list your file covered.** Positions without a reference block are no-calls.
