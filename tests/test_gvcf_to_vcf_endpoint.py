@@ -2760,3 +2760,94 @@ def test_every_name_the_provenance_modules_read_is_one_a_step_row_carries(gatk_a
     ), "read by a provenance paragraph, never written by gatk-api: " + ", ".join(
         missing
     )
+
+
+# ---------------------------------------------------------------------------
+# A DeepVariant-class gVCF is judged on GQ alone
+# ---------------------------------------------------------------------------
+
+# HG003's DPYD c.1627A>G (rs1801159) from DeepVariant 1.10's public WGS gVCF, as the
+# PGx pass writes it (GATK 4.7.0.0, threshold 0): DeepVariant's own 0/1, GQ 37, and the
+# QUAL GenotypeGVCFs recomputes from DeepVariant's PLs with GATK's prior, 29.64.
+_DPYD_C1627 = ("chr1", 97515839, "rs1801159", "T", "C")
+_DV_HET = (
+    "chr1",
+    97515839,
+    "T",
+    "C",
+    "GT:AD:DP:GQ:PL",
+    "0/1:19,11:30:37:37,0,56",
+    "29.64",
+)
+
+
+def test_a_deepvariant_het_is_kept_on_its_gq(gatk_api, tmp_path):
+    called = _called([_DV_HET])
+    lines, rewritten, demoted = gatk_api.rewrite_homref_to_pharmcat_alleles(
+        called, _positions(tmp_path, [_DPYD_C1627]), min_variant_qual=None
+    )
+    assert (rewritten, demoted) == (0, 0)
+    assert lines == called
+
+
+def test_the_same_row_from_a_gatk_gvcf_keeps_the_qual_bar(gatk_api, tmp_path):
+    """GATK's own gVCFs keep QUAL 30: a HaplotypeCaller het at QUAL 29 is a weak call
+    (the panel gVCF's 5-of-34 het had GQ 23 and QUAL 15.6)."""
+    lines, rewritten, demoted = gatk_api.rewrite_homref_to_pharmcat_alleles(
+        _called([_DV_HET]), _positions(tmp_path, [_DPYD_C1627])
+    )
+    assert (rewritten, demoted) == (0, 1)
+    assert _genotype(_body(lines)[0]) == "./."
+
+
+def test_a_deepvariant_call_below_gq_20_is_still_a_no_call(gatk_api, tmp_path):
+    row = ("chr1", 97515839, "T", "C", "GT:AD:DP:GQ:PL", "0/1:5,2:7:12:12,0,40", "8.0")
+    lines, rewritten, demoted = gatk_api.rewrite_homref_to_pharmcat_alleles(
+        _called([row]), _positions(tmp_path, [_DPYD_C1627]), min_variant_qual=None
+    )
+    assert (rewritten, demoted) == (0, 1)
+
+
+@pytest.mark.parametrize(
+    "renamed, expected",
+    [(None, 30), ({"renamed": 2, "flavour": "<*>"}, None)],
+    ids=["gatk", "deepvariant"],
+)
+def test_the_endpoint_judges_a_star_gvcf_on_gq_alone(
+    client, tools, gatk_api, monkeypatch, renamed, expected
+):
+    """normalize_staged_gvcf returns its report only for a `<*>` file (None for GATK's
+    own), and that is what decides the bar."""
+    seen = []
+    judge = gatk_api.judge_pgx_pass
+
+    def spy(lines, positions, contested=(), min_variant_qual=30):
+        seen.append(min_variant_qual)
+        return judge(lines, positions, contested, min_variant_qual)
+
+    monkeypatch.setattr(gatk_api, "judge_pgx_pass", spy)
+    monkeypatch.setattr(gatk_api, "normalize_staged_gvcf", lambda *a: renamed)
+    _post(client)
+    assert seen == [expected]
+
+
+def test_a_star_gvcfs_variant_pass_runs_at_zero_and_keeps_gq_20(
+    client, tools, gatk_api, monkeypatch
+):
+    """For a DeepVariant-class gVCF GATK's threshold of 30 dropped most of the sample's
+    calls -- 1.97 million of DeepVariant's 4.82 million PASS calls kept on HG003, the
+    rest absent, which PyPGx reads as reference. At 0 with GQ >= 20 it keeps 4.41
+    million, each with DeepVariant's own genotype, and no call DeepVariant did not
+    make. A GATK gVCF's variant pass is unchanged (the test above)."""
+    monkeypatch.setattr(
+        gatk_api, "normalize_staged_gvcf", lambda *a: {"renamed": 2, "flavour": "<*>"}
+    )
+    resp = _post(client)
+    assert resp.status_code == 200, resp.text
+
+    flag = "--standard-min-confidence-threshold-for-calling"
+    calls = tools.genotype_calls()
+    assert len(calls) == 2, tools.argvs()
+    assert all(argv[argv.index(flag) + 1] == "0" for argv in calls), calls
+    filters = [a for a in tools.argvs() if a[:3] == ["bcftools", "view", "-e"]]
+    assert [f[3] for f in filters] == ['GT="alt" && FMT/GQ<20'], tools.argvs()
