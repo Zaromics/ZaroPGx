@@ -59,10 +59,11 @@ curated: true
   minutes. Memory holds at 6-7 GB for most of the run and climbs to the cap in the last
   third; with 20 CPUs and 8 MB partitions it also ran out, at 91%, so neither fewer
   threads nor smaller partitions bound it. On 2 M pairs it peaked at 13 GB (8.3 GB with
-  8 MB partitions). Open, the owner's call: plain `bwa mem` in place of BwaSpark (it
-  streams; it is not in the gatk-api image and needs its own index), a FASTQ memory
-  requirement, or refusing FASTQ below one. MarkDuplicatesSpark and the whole-run disk
-  peak are still unmeasured: the run never got past alignment.
+  8 MB partitions). **Plain `bwa mem` fits:** on the same input and cap, `bwa mem -t 4`
+  completed in 72 minutes and peaked at 8.3 GB, flat at 5.6-6.3 GB for most of the run.
+  It is not in the gatk-api image and needs its own index (5.4 GB; 57 minutes to build
+  on one CPU, under 8 GB). Open: the owner's call on replacing BwaSpark with it; and
+  MarkDuplicatesSpark and the whole-run disk peak, which are still unmeasured.
 - **Consumer genotyping arrays (SHIPPED in 0.4.3)**: 23andMe and AncestryDNA raw-data
   exports, read onto PharmCAT's own GRCh38 positions **by rs identifier** rather than by
   coordinate — a coordinate-keyed conversion silently drops `rs6025` (Factor V Leiden),
