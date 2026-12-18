@@ -690,7 +690,11 @@ Open:
 - Move HAPI's schema from Hibernate `update` to HAPI's migration tool at the next HAPI
   upgrade. It is a manual step per install, and the tool marks an existing schema as
   migrated without checking it, so diff it against a tool-built schema first.
-- Export to an outside EHR/PHR (a configurable server, authentication)
+- Export to an outside EHR/PHR (a configurable server, authentication). [DONE Dec 2026,
+  feat/fhir-outside-server] `FHIR_SERVER_URL` can name another server from `.env`, with
+  HTTP Basic credentials in the URL or a bearer token in `FHIR_SERVER_TOKEN`. Open: an EHR
+  that issues tokens itself (SMART backend services, OAuth2 client credentials) needs
+  ZaroPGx to obtain and refresh them; the page still pushes to whatever the setting names.
 - Explore Fasten as a bridge for import/export to HAPI FHIR
 - Export a GA4GH Phenopacket (schema v2, ISO 4454:2022) beside the FHIR bundle, for
   research, rare-disease tools and the individual, not hospitals (owner, Nov 2026: hospital

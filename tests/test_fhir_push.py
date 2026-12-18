@@ -880,3 +880,64 @@ def test_endpoint_is_off_with_the_export(endpoint, monkeypatch):
     with pytest.raises(HTTPException) as caught:
         endpoint()
     assert caught.value.status_code == 503
+
+
+# ---------------------------------------------------------------------------
+# An outside FHIR server: FHIR_SERVER_TOKEN as a bearer token, never shown
+# ---------------------------------------------------------------------------
+
+TOKEN = "tok-3f9a-not-for-logs"
+
+
+def test_a_token_goes_as_a_bearer_header_on_every_request(monkeypatch):
+    monkeypatch.setenv("FHIR_SERVER_TOKEN", TOKEN)
+    seen = []
+    inner = _respond_all("201 Created")
+
+    def handler(request):
+        seen.append(request.headers.get("authorization"))
+        return inner(request)
+
+    push.push_bundle(
+        _bundle(),
+        job_id="job-1",
+        server_url="https://ehr.example/fhir",
+        client=_client(handler),
+    )
+    # The listing of the job's resources and the transaction both carry it.
+    assert len(seen) >= 2 and set(seen) == {f"Bearer {TOKEN}"}
+
+
+def test_without_a_token_or_credentials_nothing_is_sent(monkeypatch):
+    monkeypatch.delenv("FHIR_SERVER_TOKEN", raising=False)
+    handler = _respond_all("201 Created")
+    push.push_bundle(
+        _bundle(), server_url="http://hapi.test/fhir", client=_client(handler)
+    )
+    assert "authorization" not in handler.request.headers
+
+
+def test_a_token_and_url_credentials_together_are_refused(monkeypatch):
+    monkeypatch.setenv("FHIR_SERVER_TOKEN", TOKEN)
+    with pytest.raises(push.FHIRPushError) as caught:
+        push.push_bundle(
+            _bundle(),
+            server_url=SECRET_URL,
+            client=_client(_respond_all("201 Created")),
+        )
+    assert "set one of them" in str(caught.value)
+    assert TOKEN not in str(caught.value) and "s3cr" not in str(caught.value)
+
+
+def test_errors_do_not_show_the_token(monkeypatch):
+    monkeypatch.setenv("FHIR_SERVER_TOKEN", TOKEN)
+
+    def refused(request):
+        raise httpx.ConnectError(f"refused {request.headers}", request=request)
+
+    with pytest.raises(push.FHIRPushError) as caught:
+        push.push_bundle(
+            _bundle(), server_url="https://ehr.example/fhir", client=_client(refused)
+        )
+    assert TOKEN not in str(caught.value)
+    assert TOKEN not in repr(push.server_auth(None))
