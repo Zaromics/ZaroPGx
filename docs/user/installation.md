@@ -69,6 +69,7 @@ The three templates differ in a few values (all bind the app to `127.0.0.1:8765`
 | | `.env.local` | `.env.production` | `.env.example` |
 |---|---|---|---|
 | `LOG_LEVEL` | `DEBUG` | `INFO` | `DEBUG` |
+| `PHARMCAT_LOG_LEVEL` | `DEBUG` | `INFO` | `DEBUG` |
 | `NETWORK_SUBNET` | `172.20.0.0/16` | `172.28.0.0/16` | `172.20.0.0/16` |
 
 `.env.example` explains each setting inline and has a few that the other two leave at

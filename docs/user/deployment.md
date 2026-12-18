@@ -73,8 +73,10 @@ The `Upgrade` headers carry the WebSocket the upload page uses for live progress
 Analyzes run on the host; uploads and reports stay in `data/`. Outside connections:
 
 - At install and update: the repository from GitHub, the images from Docker Hub.
-- On first start: PharmCAT's reference data from Zenodo, and reference genomes and chain
-  files for the genome downloader.
+- On first start: PharmCAT's reference data from Zenodo; and, for the genome downloader,
+  the reference genomes and chain files, the 1000 Genomes GRCh38 FASTA behind the CRAM
+  reference cache, and the annotation's sources (Ensembl, MANE, gnomAD, GIAB's genome
+  stratifications, AlphaMissense, ClinVar, PharmCAT's and PyPGx's position lists).
 
 The FHIR server's implementation guide is not downloaded: it is installed from files in the
 repository (`docker/fhir-server/packages/`), and its `$validate` checks bundles without a

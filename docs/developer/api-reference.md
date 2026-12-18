@@ -98,10 +98,7 @@ RYR1's and CACNA1S's Uncertain Susceptibility, for which CPIC and the FDA labels
 of volatile anaesthetics and succinylcholine; a poor metabolizer is not one if no guideline
 in the run changes a prescription for it.
 
-Earlier versions counted, under the same names, every diplotype whose phenotype was not
-"n/a", "Normal Metabolizer" or "Uncertain Susceptibility", so Normal Function, G6PD Normal, a
-negative HLA result, Indeterminate and No Result counted. The fields keep their names and
-types, and each finding gains `drugs` and `prescribing_changes`; what they hold is:
+Where the findings appear:
 
 | Where | What it holds |
 |---|---|
