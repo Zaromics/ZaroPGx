@@ -437,10 +437,11 @@ Open:
   still `SECONDARY`, and not for want of trying: Europe PMC reports PMID 29474986 with
   no PMCID, `isOpenAccess=N` and `inEPMC=N`, jmdjournal.org, ScienceDirect and the
   institutional repository mirrors answer 403 or a bot challenge, and the authors' own
-  abstract states the two-tier framework without listing the alleles. No public text
-  carries them. Its list agrees across
-  three independent secondary sources. **Reading it needs institutional access** — the
-  one item here an owner can close and an agent cannot.
+  abstract states the two-tier framework without listing the alleles. Its list agrees
+  across three independent secondary sources. Unpaywall lists an open copy (checked
+  2026-12-14) in Indiana University's repository, https://hdl.handle.net/1805/15738,
+  which times out or answers 500 to automated requests: **open it in a browser** and
+  compare its Tier 1 table with `*2, *3, *17`.
   `tests/test_amp_tier1.py` pins which genes are in which set, so the distinction cannot
   drift. Reading the primaries paid for itself twice: a secondary summary had omitted
   CYP2D6 `*41`, and NUDT15's Tier 1 is `*3` alone where `*2` is the better-known name
@@ -450,8 +451,14 @@ Open:
   `uncalledHaplotypes` and cannot be judged from it. "Adequate" for CYP2D6 therefore
   means its SNV alleles only; `app/reports/copy_number.py` carries the rest, and the two
   statements must stay separate.
-- **TPMT/NUDT15 may be stale.** A 2026 CPIC thiopurine guideline update exists and may
-  revise that allele set; the citation in the table says so.
+- **TPMT/NUDT15: the Tier 1 set stands; PharmCAT's TPMT phenotypes lag CPIC.** The 2025
+  CPIC thiopurine update (published Jan 2026) revises allele function and dosing, not
+  AMP's allele selection, and AMP has published nothing newer than its 2022 report.
+  CPIC's May 2026 correction makes a no-function allele with `*8` an Intermediate
+  Metabolizer; PharmCAT 3.4.0's data still says Possible Intermediate Metabolizer on
+  those 38 diplotypes (same recommendations). `scripts/pharmcat_vs_cpic.py` finds this
+  and any later difference. PharmCAT 3.5.1 (Dec 2026) agrees with CPIC on every
+  diplotype, these included.
 - **Genes with no AMP minimum set are not gated** (SLCO1B1, CFTR, G6PD, RYR1, NAT2,
   CYP2B6, UGT1A1, F2, F5, ABCG2, IFNL3, CACNA1S). They are reported as before; AMP has
   published no minimum for them. If AMP publishes more, add them here.
