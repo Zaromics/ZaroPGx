@@ -8,9 +8,8 @@ It handles data retrieval, transformation, and linking between workflows and Pha
 import logging
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional
 
-from sqlalchemy import and_, desc, or_
 from sqlalchemy.orm import Session
 
 from app.api.db import Job
@@ -154,48 +153,6 @@ class PharmCATDataService:
             logger.error(f"Error getting PharmCAT data for workflow {workflow_id}: {e}")
             return None
 
-    def get_pharmcat_data_for_patient(
-        self, patient_id: str
-    ) -> Optional[Dict[str, Any]]:
-        """
-        Get PharmCAT data for a specific patient.
-
-        Args:
-            patient_id: Patient ID to get PharmCAT data for
-
-        Returns:
-            Dict containing normalized PharmCAT data for report generation, or None if not found
-        """
-        try:
-            # Find the most recent PharmCAT run for this patient
-            with PharmCATParser(self.db) as parser:
-                # Get all runs for this patient (assuming patient_id is stored in run_id or metadata)
-                runs = parser.get_all_runs()
-
-                # Filter runs by patient_id (this might need adjustment based on how patient_id is stored)
-                patient_runs = []
-                for run in runs:
-                    if patient_id in str(run.get("run_id", "")) or patient_id in str(
-                        run.get("title", "")
-                    ):
-                        patient_runs.append(run)
-
-                if not patient_runs:
-                    logger.warning(f"No PharmCAT runs found for patient {patient_id}")
-                    return None
-
-                # Get the most recent run
-                latest_run = max(
-                    patient_runs, key=lambda x: x.get("created_at", datetime.min)
-                )
-                run_id = latest_run["run_id"]
-
-                return self._get_normalized_pharmcat_data(parser, run_id)
-
-        except Exception as e:
-            logger.error(f"Error getting PharmCAT data for patient {patient_id}: {e}")
-            return None
-
     def get_pharmcat_data_by_run_id(self, run_id: str) -> Optional[Dict[str, Any]]:
         """
         Get PharmCAT data for a specific run ID.
@@ -229,7 +186,6 @@ class PharmCATDataService:
         try:
             logger.info(f"Retrieving normalized PharmCAT data for run_id: {run_id}")
 
-            # Get comprehensive summary
             summary = get_pharmcat_summary(run_id, self.db)
             if not summary:
                 logger.warning(f"No summary data found for run {run_id}")

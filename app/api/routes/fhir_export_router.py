@@ -4,7 +4,6 @@ FHIR Export API Router
 Provides endpoints for exporting pharmacogenomic reports in FHIR R4 format.
 Follows the HL7 Genomics Reporting Implementation Guide for PGx reporting.
 
-This module extends the existing report functionality without breaking changes.
 Export is enabled by the FHIR_EXPORT_ENABLED environment variable (default: true).
 
 POST /fhir/push/workflow/{job_id} sends a job's bundle to the FHIR server at
@@ -17,11 +16,9 @@ destination someone picks (app.services.fhir.push).
 import asyncio
 import json
 import logging
-import os
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -627,7 +624,7 @@ async def quick_save_fhir_export(
 
         return {
             "success": True,
-            "message": f"FHIR export saved successfully",
+            "message": "FHIR export saved successfully",
             "files_saved": result.get("files_saved", []),
             "report_directory": result.get("report_directory"),
         }

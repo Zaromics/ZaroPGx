@@ -3,10 +3,8 @@ import logging
 import os
 import uuid
 from datetime import datetime, timezone
-from typing import List, Optional
 
 # Third-party imports
-import psycopg
 from dotenv import load_dotenv
 from fastapi import HTTPException
 
@@ -27,7 +25,6 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship, sessionmaker
-from sqlalchemy.sql import sqltypes
 
 # Import enum classes for proper type handling
 from .models import JobStatus, LogLevel, StepStatus
@@ -290,18 +287,6 @@ def init_db():
     # This is just to verify connection at startup
     with engine.connect() as conn:
         conn.execute(text("SELECT 1"))
-    print("Database connection established successfully")
-
-
-# Utility to check if a patient exists
-def patient_exists(db, patient_id):
-    result = db.execute(
-        text(
-            "SELECT EXISTS(SELECT 1 FROM user_data.patients WHERE patient_id = :patient_id)"
-        ),
-        {"patient_id": patient_id},
-    )
-    return result.scalar()
 
 
 # Function to create a new patient or get existing one
@@ -310,8 +295,6 @@ def create_patient(db, patient_identifier):
 
     logger = logging.getLogger(__name__)
 
-    logger.info(f"create_patient called with identifier: {patient_identifier}")
-
     # First check if patient exists
     existing = db.execute(
         text(
@@ -319,8 +302,6 @@ def create_patient(db, patient_identifier):
         ),
         {"identifier": patient_identifier},
     ).scalar()
-
-    logger.info(f"Existing patient query result: {existing} (type: {type(existing)})")
 
     if existing:
         logger.info(f"Returning existing patient: {existing}")
@@ -335,8 +316,6 @@ def create_patient(db, patient_identifier):
         {"identifier": patient_identifier},
     )
     patient_id = result.scalar()
-    logger.info(f"INSERT result: {patient_id} (type: {type(patient_id)})")
-
     db.commit()
 
     # Ensure we return the UUID as a string
@@ -370,11 +349,6 @@ def register_genetic_data(
 
     logger = logging.getLogger(__name__)
 
-    logger.info(
-        f"register_genetic_data called with patient_id: {patient_id} (type: {type(patient_id)})"
-    )
-    logger.info(f"file_type: {file_type}, file_path: {file_path}")
-
     # Use explicit UUID generation for data_id
     result = db.execute(
         text("""
@@ -392,8 +366,6 @@ def register_genetic_data(
         },
     )
     data_id = result.scalar()
-    logger.info(f"INSERT result: {data_id} (type: {type(data_id)})")
-
     db.commit()
 
     # Ensure we return the UUID as a string
@@ -403,59 +375,6 @@ def register_genetic_data(
 
     logger.error("No data_id returned from INSERT")
     return None
-
-
-# Function to store patient allele calls
-def store_patient_alleles(
-    db,
-    patient_id,
-    gene_id,
-    diplotype,
-    phenotype,
-    activity_score,
-    confidence_score,
-    calling_method,
-):
-    result = db.execute(
-        text("""
-        INSERT INTO user_data.patient_alleles 
-        (patient_id, gene_id, diplotype, phenotype, activity_score, confidence_score, calling_method)
-        VALUES (:patient_id, :gene_id, :diplotype, :phenotype, :activity_score, 
-                :confidence_score, :calling_method)
-        RETURNING patient_allele_id
-        """),
-        {
-            "patient_id": patient_id,
-            "gene_id": gene_id,
-            "diplotype": diplotype,
-            "phenotype": phenotype,
-            "activity_score": activity_score,
-            "confidence_score": confidence_score,
-            "calling_method": calling_method,
-        },
-    )
-    allele_id = result.scalar()
-    db.commit()
-    return allele_id
-
-
-# Function to register a generated report
-def register_report(db, patient_id, report_type, report_path):
-    result = db.execute(
-        text("""
-        INSERT INTO reports.patient_reports (patient_id, report_type, report_path)
-        VALUES (:patient_id, :report_type, :report_path)
-        RETURNING report_id
-        """),
-        {
-            "patient_id": patient_id,
-            "report_type": report_type,
-            "report_path": report_path,
-        },
-    )
-    report_id = result.scalar()
-    db.commit()
-    return report_id
 
 
 # Store parsed header JSON into public.genomic_file_headers
