@@ -2311,22 +2311,6 @@ def generate_pdf_from_html(html_content: str, output_path: str) -> None:
         document.write_pdf(target=output_path, zoom=1.0)
     except Exception as e:
         logger.error(f"Error converting HTML to PDF: {str(e)}")
-        # Create simple text file as fallback if PDF generation fails
-        try:
-            with open(output_path.replace(".pdf", ".txt"), "w") as f:
-                f.write(
-                    f"PDF GENERATION FAILED: {str(e)}\n\nRaw HTML content below:\n\n"
-                )
-                f.write(html_content)
-            logger.info(
-                f"Created fallback text file at {output_path.replace('.pdf', '.txt')}"
-            )
-        except OSError as fallback_err:
-            logger.debug(
-                "Failed to write PDF fallback text file: %s",
-                fallback_err,
-                exc_info=True,
-            )
         raise
 
 
@@ -5182,23 +5166,18 @@ def generate_report(
                         logger.info("Attempting ReportLab fallback...")
                         try:
                             # Lazy import avoids circular import with pdf_generators
-                            from app.reports.pdf_generators import (
-                                generate_pdf_report_dual_lane,
-                            )
+                            from app.reports.pdf_generators import ReportLabGenerator
 
-                            result = generate_pdf_report_dual_lane(
-                                template_data=template_data,
-                                output_path=pdf_path,
-                                workflow_diagram=per_sample_workflow,
-                            )
-                            if result["success"]:
+                            if ReportLabGenerator().generate_pdf(
+                                template_data, pdf_path
+                            ):
                                 logger.info(
-                                    f"PDF generated successfully using ReportLab fallback: {result['generator_used']}"
+                                    "PDF generated successfully using ReportLab fallback"
                                 )
                                 pdf_generated = True
                             else:
                                 logger.error(
-                                    f"ReportLab fallback also failed: {result['error']}"
+                                    "ReportLab fallback also failed (its error is logged above)"
                                 )
                         except Exception as fallback_error:
                             logger.error(
@@ -5208,21 +5187,14 @@ def generate_report(
             elif PDF_ENGINE == "reportlab":
                 try:
                     # Lazy import avoids circular import with pdf_generators
-                    from app.reports.pdf_generators import generate_pdf_report_dual_lane
+                    from app.reports.pdf_generators import ReportLabGenerator
 
-                    result = generate_pdf_report_dual_lane(
-                        template_data=template_data,
-                        output_path=pdf_path,
-                        workflow_diagram=per_sample_workflow,
-                    )
-                    if result["success"]:
-                        logger.info(
-                            f"PDF report generated successfully using ReportLab: {result['generator_used']}"
-                        )
+                    if ReportLabGenerator().generate_pdf(template_data, pdf_path):
+                        logger.info("PDF report generated successfully using ReportLab")
                         pdf_generated = True
                     else:
                         logger.error(
-                            f"ReportLab PDF generation failed: {result['error']}"
+                            "ReportLab PDF generation failed (its error is logged above)"
                         )
                         if PDF_FALLBACK:
                             logger.info("Attempting WeasyPrint fallback...")
@@ -5257,18 +5229,7 @@ def generate_report(
                 report_paths["pdf_path"] = server_pdf_path
                 data["pdf_report_url"] = server_pdf_path
             else:
-                # Create a simple text file as fallback
-                try:
-                    txt_path = pdf_path.replace(".pdf", ".txt")
-                    with open(txt_path, "w", encoding="utf-8") as f:
-                        f.write("PDF GENERATION FAILED: All engines failed\n\n")
-                        f.write("Report content would be here.\n")
-                        f.write("Please check the HTML report instead.\n")
-                    logger.info(f"Created fallback text file: {txt_path}")
-                except Exception as txt_error:
-                    logger.error(
-                        f"Failed to create fallback text file: {str(txt_error)}"
-                    )
+                logger.error("No PDF was written; the HTML report stands alone")
 
             logger.info(f"=== PDF GENERATION END (Engine: {PDF_ENGINE}) ===")
 
