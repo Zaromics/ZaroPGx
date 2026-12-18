@@ -3460,6 +3460,73 @@ def _warm_index_image(job_label, path, chunk_bytes=16 * 1024 * 1024):
     return total
 
 
+# The Spark steps (BwaSpark, MarkDuplicatesSpark) run in local mode, and left to
+# themselves take local[*] -- every thread the container can see, which is every host
+# thread -- and a JVM sized at a quarter of the container's memory. bwa's native buffers
+# grow with the threads, on top of the 5.4 GB index image it maps. MEASURED 2026-12-15:
+# a FASTQ run on a 20-thread host reached ~29 GB resident under a 28 GB cap and froze
+# the desktop beside it. So the threads are capped, and the heap can be set.
+#
+# ALIGN_SPARK_THREADS: Spark's local[N]. Unset, the CPUs this container may use (its
+# cgroup quota, else its affinity), at most 8.
+# ALIGN_SPARK_HEAP: the JVM's -Xmx, e.g. "8g". Unset, Java's own default.
+SPARK_DEFAULT_MAX_THREADS = 8
+
+
+def available_cpus():
+    """The CPUs this process may use: the cgroup v2 quota (`docker run --cpus`) when one
+    is set, else the CPUs it is allowed to run on."""
+    try:
+        allowed = len(os.sched_getaffinity(0))
+    except (AttributeError, OSError):
+        allowed = os.cpu_count() or 1
+    try:
+        with open("/sys/fs/cgroup/cpu.max", encoding="utf-8") as handle:
+            quota, period = handle.read().split()[:2]
+        if quota != "max":
+            allowed = min(allowed, max(1, -(-int(quota) // int(period))))
+    except (OSError, ValueError):
+        pass
+    return max(1, allowed)
+
+
+def spark_threads():
+    raw = os.environ.get("ALIGN_SPARK_THREADS", "").strip()
+    if raw:
+        try:
+            value = int(raw)
+            if value >= 1:
+                return value
+        except ValueError:
+            pass
+        logger.warning(f"ALIGN_SPARK_THREADS={raw!r} is not a positive integer; ignored")
+    return min(SPARK_DEFAULT_MAX_THREADS, available_cpus())
+
+
+def spark_heap():
+    raw = os.environ.get("ALIGN_SPARK_HEAP", "").strip()
+    if not raw:
+        return None
+    if re.fullmatch(r"[1-9][0-9]*[mMgG]", raw):
+        return raw.lower()
+    logger.warning(f"ALIGN_SPARK_HEAP={raw!r} is not a heap size like 8g; ignored")
+    return None
+
+
+def spark_argv(tool, args):
+    """`gatk <tool> <args>` for a Spark tool, with the thread cap and, when set, the
+    heap (spark_threads, spark_heap)."""
+    heap = spark_heap()
+    return [
+        "gatk",
+        *(["--java-options", f"-Xmx{heap}"] if heap else []),
+        tool,
+        *args,
+        "--spark-master",
+        f"local[{spark_threads()}]",
+    ]
+
+
 def _run_align_step(job_label, argv, label):
     """Run one GATK alignment step, failing loudly on a non-zero exit.
 
@@ -3732,15 +3799,14 @@ async def align_fastq(
             await asyncio.to_thread(
                 _run_align_step,
                 local_job_id,
-                [
-                    "gatk", "BwaSpark",
+                spark_argv("BwaSpark", [
                     "-I", unaligned,
                     "-O", aligned,
                     "-R", ALIGN_REFERENCE_FASTA,
                     "--bwa-mem-index-image", ALIGN_INDEX_IMAGE,
                     "--single-end-alignment", "false" if mate_path else "true",
                     "--tmp-dir", work_dir,
-                ],
+                ]),
                 "BwaSpark",
             )
 
@@ -3753,12 +3819,11 @@ async def align_fastq(
             await asyncio.to_thread(
                 _run_align_step,
                 local_job_id,
-                [
-                    "gatk", "MarkDuplicatesSpark",
+                spark_argv("MarkDuplicatesSpark", [
                     "-I", aligned,
                     "-O", output_bam,
                     "--tmp-dir", work_dir,
-                ],
+                ]),
                 "MarkDuplicatesSpark",
             )
 
@@ -3887,21 +3952,23 @@ async def realign_reads(
             await asyncio.to_thread(
                 _run_align_step,
                 local_job_id,
-                [
-                    "gatk", "BwaSpark",
+                spark_argv("BwaSpark", [
                     "-I", unaligned,
                     "-O", aligned,
                     "-R", ALIGN_REFERENCE_FASTA,
                     "--bwa-mem-index-image", ALIGN_INDEX_IMAGE,
                     "--single-end-alignment", "false" if paired else "true",
                     "--tmp-dir", work_dir,
-                ],
+                ]),
                 "BwaSpark",
             )
             await asyncio.to_thread(
                 _run_align_step,
                 local_job_id,
-                ["gatk", "MarkDuplicatesSpark", "-I", aligned, "-O", marked, "--tmp-dir", work_dir],
+                spark_argv(
+                    "MarkDuplicatesSpark",
+                    ["-I", aligned, "-O", marked, "--tmp-dir", work_dir],
+                ),
                 "MarkDuplicatesSpark",
             )
         logger.info(
