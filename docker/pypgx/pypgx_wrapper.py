@@ -3885,6 +3885,10 @@ def pipeline_methods(pipeline_dir: Path) -> Dict[str, bool]:
     }
 
 
+# How long one gene's `pypgx run-ngs-pipeline` may run before it is killed.
+PYPGX_GENE_TIMEOUT_SECONDS = 300
+
+
 def run_pypgx(vcf_path: str, output_dir: str, gene: str, reference_genome: str = 'hg19', job_id: str = None, sv_inputs: Optional[Tuple[str, str]] = None) -> Dict[str, Any]:
     """Run PyPGx for star allele calling on the input VCF"""
     try:
@@ -3947,13 +3951,12 @@ def run_pypgx(vcf_path: str, output_dir: str, gene: str, reference_genome: str =
                 "cleanup_paths": [str(pipeline_dir), vcf_gz]
             })
         
+        timed_out = False
         try:
-            stdout, stderr = process.communicate(timeout=300)  # 5 minute timeout
+            stdout, stderr = process.communicate(timeout=PYPGX_GENE_TIMEOUT_SECONDS)
             return_code = process.returncode
         except subprocess.TimeoutExpired:
-            # If timeout occurs, the process is still running
-            # This shouldn't happen in normal operation, but provides a safety net
-            logger.warning(f"PyPGx process for gene {gene} timed out after 5 minutes")
+            timed_out = True
             process.kill()
             stdout, stderr = process.communicate()
             return_code = process.returncode
@@ -3961,7 +3964,15 @@ def run_pypgx(vcf_path: str, output_dir: str, gene: str, reference_genome: str =
         if job_id:
             process_key = f"{job_id}_{gene}"
             unregister_process(process_key)
-        
+
+        if timed_out:
+            message = (
+                f"PyPGx timed out on {gene} after {PYPGX_GENE_TIMEOUT_SECONDS} s "
+                "and was stopped"
+            )
+            logger.error(message)
+            return {'success': False, 'error': message}
+
         if return_code != 0:
             stderr_str = stderr or ""
             # Handle case where gene doesn't have SNV/indel star allele definitions
