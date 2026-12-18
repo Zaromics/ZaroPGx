@@ -92,12 +92,14 @@ The report states:
 
 - **How much of PharmCAT's position list your file covered.** Positions without a reference block are no-calls.
 - **Whether the reference-confidence allele was renamed**, and that nothing else about the blocks changed.
-- **That genotypes are re-derived** from the recorded likelihoods, and may differ from your caller's. A reference call needs a reference confidence of 20 over at least 7 reads; a variant needs a genotype quality of 20 and a call quality of 30. Anything else is a no-call.
+- **That genotypes are re-derived** from the recorded likelihoods, and may differ from your caller's. A reference call needs a reference confidence of 20 over at least 7 reads; a variant needs a genotype quality of 20 and, from a GATK gVCF, a call quality of 30. Anything else is a no-call.
 - An indel PharmCAT cannot match stays a no-call, as with a plain VCF.
 
 ### Reference blocks written `<*>` (DeepVariant)
 
-Accepted. `GenotypeGVCFs` reads GATK's `<NON_REF>` reference blocks and no others, so ZaroPGx renames that allele while it stages your file, and the genotyping then runs exactly as it does for a GATK gVCF.
+Accepted. `GenotypeGVCFs` reads GATK's `<NON_REF>` reference blocks and no others, so ZaroPGx renames that allele while it stages your file. The genotyping then runs as it does for a GATK gVCF, with one difference: a variant is kept on its genotype quality alone, not on a call quality as well.
+
+That is because `GenotypeGVCFs` recomputes the call quality from your caller's likelihoods with GATK's own prior. DeepVariant's likelihoods are calibrated and stop in the 50s, where HaplotypeCaller's run to the hundreds, so a confident DeepVariant heterozygote comes out with a call quality just under 30. Measured on DeepVariant 1.10's public HG003 whole-genome gVCF: GATK gave the same genotype as DeepVariant at every one of its 21 calls at PharmCAT's positions, with genotype qualities of 22 to 50, but a call quality under 30 for 13 of them, *DPYD* c.1627A>G, *CYP2C19* \*17 and *UGT1A1* \*80 and \*28 among them. Held to a call quality of 30, those were no-calls, and across the genome only 1.97 million of DeepVariant's 4.82 million calls reached PyPGx. Held to genotype quality 20 alone, all 21 are kept, and 4.41 million genome-wide, each with DeepVariant's own genotype; the rest are DeepVariant's own calls below genotype quality 20, and no call is added that DeepVariant did not make.
 
 The rename is a rename. Only the allele's *name* in the ALT column changes; the blocks themselves, their genotypes, their qualities and their read depths are your caller's, as it wrote them. DeepVariant's own documentation gives `TC,<*>` as a variant record — the symbolic allele sits beside the real one — so renaming it is enough to make the file readable without touching anything that carries information. The report says the rename happened and how many records it touched.
 
