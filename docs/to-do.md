@@ -457,7 +457,8 @@ Open:
   CPIC's May 2026 correction makes a no-function allele with `*8` an Intermediate
   Metabolizer; PharmCAT 3.4.0's data still says Possible Intermediate Metabolizer on
   those 38 diplotypes (same recommendations). `scripts/pharmcat_vs_cpic.py` finds this
-  and any later difference.
+  and any later difference. PharmCAT 3.5.1 (Dec 2026) agrees with CPIC on every
+  diplotype, these included.
 - **Genes with no AMP minimum set are not gated** (SLCO1B1, CFTR, G6PD, RYR1, NAT2,
   CYP2B6, UGT1A1, F2, F5, ABCG2, IFNL3, CACNA1S). They are reported as before; AMP has
   published no minimum for them. If AMP publishes more, add them here.
