@@ -90,8 +90,6 @@ from app.utils.shared_input import current_index
 
 from ..utils.security import get_optional_user
 
-# Configure logging
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 # Initialize router
