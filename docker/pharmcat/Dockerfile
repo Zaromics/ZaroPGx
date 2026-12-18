@@ -2,7 +2,7 @@ FROM python:3.12
 
 LABEL maintainer="ZaroPGx (wrapper only)"
 LABEL description="PharmCAT Wrapper Service with FastAPI"
-LABEL version="3.4.0"
+LABEL version="3.5.1"
 
 WORKDIR /pharmcat
 
@@ -87,7 +87,7 @@ ENV PATH="/pharmcat:/usr/local/bin:${PATH}"
 # Download PharmCAT distribution from GitHub, checked against the SHA-256 GitHub
 # publishes for the release asset (tests/test_image_downloads_verified.py).
 ARG PHARMCAT_VERSION
-ARG PHARMCAT_PIPELINE_SHA256=8b3f3fc559a80c00b2dc38ba1c9f617f2271060338a7ca550e4213381556e212
+ARG PHARMCAT_PIPELINE_SHA256=f2230f80110e11fd5783150abde4405ec9da90d2431042a35d3f49887c3772c2
 RUN wget -q https://github.com/PharmGKB/PharmCAT/releases/download/v${PHARMCAT_VERSION}/pharmcat-pipeline-${PHARMCAT_VERSION}.tar.gz \
     && echo "${PHARMCAT_PIPELINE_SHA256}  pharmcat-pipeline-${PHARMCAT_VERSION}.tar.gz" | sha256sum -c - \
     && mkdir -p /pharmcat/pipeline \

@@ -38,6 +38,7 @@ REVERSE_CHAIN_SHA256 = (
 # /gvcf-to-vcf reads it from the same shared /reference.
 PHARMCAT_POSITIONS_SHA256 = {
     "3.4.0": "63f49b9004b6a5ca921deebe8ec59f8e45f6990543e07b7890c0d6201f5e69fc",
+    "3.5.1": "4f2d3a65986dc34cf1cd420ae534e9ec48f88979dbb713e7ed2bb96e47ff0fd3",
 }
 
 _verified: Dict[Tuple[str, str], Tuple[int, int, int, int, int]] = {}

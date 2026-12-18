@@ -114,7 +114,7 @@ whole-genome alignment's report has none of these.
 PharmCAT's own calls get the same kind of note. PharmCAT calls *CYP2B6*, *CYP2C19*,
 *CYP4F2* and *SLCO1B1* itself, from small variants, on every input, a whole genome
 included, unless `PYPGX_PHARMCAT_PREFERENCE` is `pypgx`, which gives them to PyPGx
-({doc}`configuration`). PharmCAT 3.4
+({doc}`configuration`). PharmCAT 3.5
 names the structural alleles it cannot detect from a VCF: the *CYP2B7*-*CYP2B6* hybrids
 *CYP2B6* \*29 and \*30, and the deletions *CYP2C19* \*36 and \*37, *CYP4F2* \*16 and
 *SLCO1B1* \*48 and \*49. It says so in its own HTML report's disclaimers, not in the

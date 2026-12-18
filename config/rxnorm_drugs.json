@@ -1,6 +1,6 @@
 {
- "pharmcat_version": "3.4.0",
- "built": "2026-11-19",
+ "pharmcat_version": "3.5.1",
+ "built": "2026-12-18",
  "source": "Drugs: PharmCAT's prescribing_guidance.json. Codes: NLM RxNav (RxNorm), by exact name; see scripts/build_rxnorm_drugs.py.",
  "drugs": {
   "PA448004": {
@@ -29,6 +29,20 @@
    "rxcui": "689569",
    "rxnorm_name": "acetaminophen / caffeine / dihydrocodeine",
    "tty": "MIN",
+   "match": "exact"
+  },
+  "PA166350685": {
+   "name": "aducanumab",
+   "rxcui": "2557217",
+   "rxnorm_name": "aducanumab",
+   "tty": "IN",
+   "match": "exact"
+  },
+  "PA166431921": {
+   "name": "aficamten",
+   "rxcui": "2731469",
+   "rxnorm_name": "aficamten",
+   "tty": "IN",
    "match": "exact"
   },
   "PA448320": {
@@ -103,13 +117,6 @@
   },
   "PA164712515": {
    "name": "Ascorbic acid (vitamin C), combinations",
-   "rxcui": null,
-   "rxnorm_name": null,
-   "tty": null,
-   "match": null
-  },
-  "PA164712516": {
-   "name": "Ascorbic acid (vitamin C), plain",
    "rxcui": null,
    "rxnorm_name": null,
    "tty": null,
@@ -374,6 +381,13 @@
    "tty": "IN",
    "match": "exact"
   },
+  "PA166400001": {
+   "name": "donanemab",
+   "rxcui": "2687966",
+   "rxnorm_name": "donanemab",
+   "tty": "IN",
+   "match": "exact"
+  },
   "PA449394": {
    "name": "donepezil",
    "rxcui": "135447",
@@ -456,6 +470,13 @@
    "rxcui": "352377",
    "rxnorm_name": "ethinyl estradiol / norelgestromin",
    "tty": "MIN",
+   "match": "exact"
+  },
+  "PA166328841": {
+   "name": "etrasimod",
+   "rxcui": "2668045",
+   "rxnorm_name": "etrasimod",
+   "tty": "IN",
    "match": "exact"
   },
   "PA165958376": {
@@ -696,6 +717,13 @@
    "tty": "IN",
    "match": "exact"
   },
+  "PA166313301": {
+   "name": "lecanemab",
+   "rxcui": "2626143",
+   "rxnorm_name": "lecanemab",
+   "tty": "IN",
+   "match": "exact"
+  },
   "PA166160006": {
    "name": "lesinurad",
    "rxcui": "1731031",
@@ -805,6 +833,13 @@
    "name": "metoprolol",
    "rxcui": "6918",
    "rxnorm_name": "metoprolol",
+   "tty": "IN",
+   "match": "exact"
+  },
+  "PA166410241": {
+   "name": "milsaperidone",
+   "rxcui": "2745765",
+   "rxnorm_name": "milsaperidone",
    "tty": "IN",
    "match": "exact"
   },
@@ -1172,13 +1207,6 @@
    "tty": "IN",
    "match": "exact"
   },
-  "PA166163262": {
-   "name": "sodium ascorbate",
-   "rxcui": "267366",
-   "rxnorm_name": "sodium ascorbate",
-   "tty": "IN",
-   "match": "exact"
-  },
   "PA166115361": {
    "name": "sodium nitrite",
    "rxcui": "9894",
@@ -1354,6 +1382,13 @@
    "tty": "IN",
    "match": "exact"
   },
+  "PA451898": {
+   "name": "vitamin c",
+   "rxcui": "1151",
+   "rxnorm_name": "ascorbic acid",
+   "tty": "IN",
+   "match": "exact"
+  },
   "PA10233": {
    "name": "voriconazole",
    "rxcui": "121243",
@@ -1374,6 +1409,13 @@
    "rxnorm_name": "warfarin",
    "tty": "IN",
    "match": "exact"
+  },
+  "PA166353841": {
+   "name": "xanomeline / trospium",
+   "rxcui": "2694836",
+   "rxnorm_name": "trospium / xanomeline",
+   "tty": "MIN",
+   "match": "normalized"
   },
   "PA452629": {
    "name": "zuclopenthixol",
