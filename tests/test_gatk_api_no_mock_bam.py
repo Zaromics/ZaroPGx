@@ -2324,3 +2324,89 @@ def test_enough_disk_is_no_refusal(gatk_api, monkeypatch, tmp_path):
     reads.write_bytes(b"x" * 100)
     _free_disk(monkeypatch, lambda path: 100 * gatk_api.FASTQ_ALIGN_DISK_FACTOR)
     assert gatk_api._alignment_disk_refusal([str(reads)], tmp_path, tmp_path) is None
+
+
+# ---------------------------------------------------------------------------
+# The Spark steps take a thread cap and, when set, a heap (ALIGN_SPARK_*)
+# ---------------------------------------------------------------------------
+
+
+def _spark_master(argv):
+    return argv[argv.index("--spark-master") + 1]
+
+
+def test_every_spark_step_is_capped_not_local_star(
+    client, fake_alignment, monkeypatch, gatk_api
+):
+    """Unset, Spark took local[*]: every host thread (2026-12-15, ~29 GB on a
+    20-thread host)."""
+    monkeypatch.delenv("ALIGN_SPARK_THREADS", raising=False)
+    monkeypatch.delenv("ALIGN_SPARK_HEAP", raising=False)
+    monkeypatch.setattr(gatk_api, "available_cpus", lambda: 20)
+    resp = client.post(
+        "/align-fastq",
+        files={"file": ("r1.fastq", _illumina_fastq(), "text/plain")},
+        data={"reference_genome": "hg38"},
+    )
+    assert resp.status_code == 200, resp.text
+    for step in ("BwaSpark", "MarkDuplicatesSpark"):
+        argv = fake_alignment[step]
+        assert _spark_master(argv) == "local[8]", step
+        assert "--java-options" not in argv, step
+        assert argv[:2] == ["gatk", step]
+
+
+def test_the_settings_reach_both_spark_steps(client, fake_alignment, monkeypatch):
+    monkeypatch.setenv("ALIGN_SPARK_THREADS", "3")
+    monkeypatch.setenv("ALIGN_SPARK_HEAP", "6G")
+    resp = client.post(
+        "/align-fastq",
+        files={"file": ("r1.fastq", _illumina_fastq(), "text/plain")},
+        data={"reference_genome": "hg38"},
+    )
+    assert resp.status_code == 200, resp.text
+    for step in ("BwaSpark", "MarkDuplicatesSpark"):
+        argv = fake_alignment[step]
+        assert _spark_master(argv) == "local[3]", step
+        # A wrapper option, so before the tool name.
+        assert argv[:4] == ["gatk", "--java-options", "-Xmx6g", step], step
+    # Not a Spark tool: untouched.
+    assert "--spark-master" not in fake_alignment["FastqToSam"]
+
+
+@pytest.mark.parametrize("raw", ["0", "-2", "many", "2.5"])
+def test_a_bad_thread_setting_falls_back_to_the_default(gatk_api, monkeypatch, raw):
+    monkeypatch.setenv("ALIGN_SPARK_THREADS", raw)
+    monkeypatch.setattr(gatk_api, "available_cpus", lambda: 4)
+    assert gatk_api.spark_threads() == 4
+
+
+@pytest.mark.parametrize("raw", ["8", "8gb", "0g", "-1g", "8 g"])
+def test_a_bad_heap_setting_is_ignored(gatk_api, monkeypatch, raw):
+    monkeypatch.setenv("ALIGN_SPARK_HEAP", raw)
+    assert gatk_api.spark_heap() is None
+
+
+def test_the_default_is_the_containers_cpus_up_to_eight(gatk_api, monkeypatch):
+    monkeypatch.delenv("ALIGN_SPARK_THREADS", raising=False)
+    monkeypatch.setattr(gatk_api, "available_cpus", lambda: 4)
+    assert gatk_api.spark_threads() == 4
+    monkeypatch.setattr(gatk_api, "available_cpus", lambda: 64)
+    assert gatk_api.spark_threads() == 8
+
+
+def test_available_cpus_honours_the_cgroup_quota(gatk_api, monkeypatch):
+    """`docker run --cpus 4` sets cpu.max, not the affinity: the JVM-visible count
+    stays at every host thread."""
+    real_open = open
+
+    def fake_open(path, *a, **k):
+        if path == "/sys/fs/cgroup/cpu.max":
+            import io
+
+            return io.StringIO("400000 100000\n")
+        return real_open(path, *a, **k)
+
+    monkeypatch.setattr(gatk_api.os, "sched_getaffinity", lambda pid: set(range(20)))
+    monkeypatch.setattr("builtins.open", fake_open)
+    assert gatk_api.available_cpus() == 4
