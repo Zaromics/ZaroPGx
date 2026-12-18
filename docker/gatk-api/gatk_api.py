@@ -1607,6 +1607,8 @@ async def variant_call(
                 })
             raise HTTPException(status_code=400, detail=f"Unsupported file format: {file_ext}")
 
+    except HTTPException:
+        raise
     except Exception as e:
         logger.exception(f"Unexpected error in variant-call endpoint: {str(e)}")
         if job_client:
