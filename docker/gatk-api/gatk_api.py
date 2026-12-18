@@ -5544,6 +5544,32 @@ def gvcf_coverage(job_label, staged_gvcf, table_path, allele_table, work_dir):
         return (*gvcf_reads_over(handle, spans, positions), sorted(positions))
 
 
+def variant_pass_intervals(header_contigs, reference_lengths, work_dir):
+    """Where the variant pass may go: (a BED of the gVCF's contigs the reference has,
+    and the contigs it skips), or (None, []) when the reference has all of them.
+
+    GenotypeGVCFs stops on the first record on a contig the reference lacks ("Given
+    reference file does not have data at the requested contig"), after genotyping
+    everything before it. A gVCF made against GRCh38 with 1000 Genomes' decoy and HLA
+    contigs has records on `HLA-A*01:01:38L` and the like, which UCSC's hg38 does not
+    carry: MEASURED 2026-12-15 on 1000 Genomes' DRAGEN 3.7.6 gVCFs of NA07048 and
+    NA07055, the pass ran 30 minutes and failed, the endpoint answered 500, and the
+    pipeline retried it. Nothing PharmCAT or PyPGx reads lies on those contigs.
+    """
+    if not reference_lengths:
+        # No readable .fai: nothing to judge by, and an empty BED would stop GATK.
+        return None, []
+    skipped = [c for c in header_contigs if c not in reference_lengths]
+    if not skipped:
+        return None, []
+    bed = os.path.join(work_dir, 'variant_pass_contigs.bed')
+    with open(bed, 'w', encoding='utf-8') as fh:
+        for contig in header_contigs:
+            if contig in reference_lengths:
+                fh.write(f"{contig}\t0\t{reference_lengths[contig]}\n")
+    return bed, skipped
+
+
 def vcf_header_contigs(path):
     """The contig IDs a (bgzipped) VCF's header declares."""
     contigs = []
@@ -6436,13 +6462,26 @@ def convert_gvcf_to_vcf(
     # and PyPGx reads a missing position as reference. For a DeepVariant-class gVCF
     # that QUAL is GATK's prior applied to DeepVariant's calibrated PLs (see
     # GVCF_MIN_VARIANT_QUAL), so the pass runs at 0 and keeps a call on its GQ, the
-    # bar the PGx pass applies.
+    # bar the PGx pass applies. Only over the contigs the reference has
+    # (variant_pass_intervals).
+    on_reference, off_reference = variant_pass_intervals(
+        vcf_header_contigs(staged),
+        contig_lengths_from_fai(f"{reference_path}.fai"),
+        work_dir,
+    )
+    if off_reference:
+        logger.warning(
+            f"Job {job_label}: the gVCF declares {len(off_reference)} contig(s) the "
+            f"reference does not have (first: {', '.join(off_reference[:3])}); the "
+            "variant pass skips them"
+        )
     _run_tool(
         job_label,
         build_genotype_gvcfs_argv(
             reference_path,
             staged,
             variant_vcf,
+            intervals=on_reference,
             exclude_intervals=positions_path,
             min_confidence=0 if symbolic else None,
         ),
