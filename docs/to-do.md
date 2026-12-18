@@ -641,8 +641,9 @@ Open:
 ## FHIR & Exporting
 
 - [DONE Nov 2026, feat/fhir-input-method] The FHIR bundle says how its genotypes were
-  obtained, in `Observation.method`. Open: the IG's `genomic-study-analysis` profile, the
-  fuller home for the same facts.
+  obtained, in `Observation.method`. [DONE Dec 2026, feat/fhir-genomic-study-analysis] The
+  genomic study names its analysis, a Procedure with the IG's `genomic-study-analysis`
+  profile carrying the same method concept and the GRCh38 build.
 
 - [DONE Oct 2026, feat/fhir-push-hapi] The FHIR bundle validates against the HL7 Genomics
   Reporting IG 3.0.0 profiles with no errors (HAPI FHIR 8.12 `$validate` with the IG
@@ -675,6 +676,10 @@ Open:
   IG adds them.
 - Medication recommendations carry no code: the profile's codes (LOINC LL4049-4: consider
   an alternative, decrease dose, ...) would have to be chosen from each guideline's text.
+  No structured source exists to take them from: CPIC's API carries per-recommendation
+  flags (`dosinginformation`, `alternatedrugavailable`, `otherprescribingguidance`), but
+  all three are false on every one of its 2,159 recommendations (checked 2026-12-14),
+  including the 1,178 whose text says to avoid the drug or consider an alternative.
 - [DONE Nov 2026, feat/fhir-rxnorm-drugs] Drugs carry RxNorm codes
   (`config/rxnorm_drugs.json`); rebuild it with `scripts/build_rxnorm_drugs.py` on every
   PharmCAT bump.
