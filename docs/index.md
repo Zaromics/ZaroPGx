@@ -15,11 +15,11 @@ It is research software, not a clinical test.
 
 | | Genes | Called by |
 |---|---:|---|
-| PharmCAT's panel | 25 | PharmCAT (21); CYP2D6 from PyPGx, HLA-A and HLA-B from OptiType, MT-RNR1 from mtDNA-Server 2, as outside calls |
-| Beyond PharmCAT | 65 | PyPGx |
+| PharmCAT's panel | 26 | PharmCAT (22); CYP2D6 from PyPGx, HLA-A and HLA-B from OptiType, MT-RNR1 from mtDNA-Server 2, as outside calls |
+| Beyond PharmCAT | 64 | PyPGx |
 | HLA-C | 1 | OptiType |
 
-The panel's 25 genes carry the drug guidance. `config/genes.json` lists them all.
+The panel's genes carry the drug guidance, apart from APOE, F2 and F5, which PharmCAT calls without any. `config/genes.json` lists them all.
 
 ## Getting started
 

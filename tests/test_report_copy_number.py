@@ -1002,9 +1002,11 @@ def test_the_notes_fit_one_page_in_the_worst_case(monkeypatch, tmp_path):
     ((_, used),) = section_fragments(document, "exec-summary")
     assert used > 0.99, used
     assert len(section_pages(document, "exec-summary-notes")) == 1, notes
-    # With room to spare, not just inside the page.
+    # With room to spare, not just inside the page. 0.95: APOE, which PharmCAT 3.5
+    # calls with no phenotype, brings the "N/A phenotype" legend into this worst case
+    # (0.91 with it, 0.84 before), as VKORC1 or CYP4F2 does in any real report.
     ((_, notes_used),) = section_fragments(document, "exec-summary-notes")
-    assert notes_used < 0.9, notes_used
+    assert notes_used < 0.95, notes_used
     assert "⚠️ ABCG2, CACNA1S, CFTR" in notes
 
 

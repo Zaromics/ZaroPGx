@@ -6,10 +6,10 @@ page; without PharmCAT's TSV it listed every gene the run reported, so a BAM wit
 PyPGx's whole record ran to 91 rows over four pages; and CFTR's "ivacaftor
 non-responsive in CF patients", unbroken, ran the table to the paper's edge.
 
-Now the summary is one sheet. Its table lists PharmCAT's panel, the 25 genes its
-guidelines use, in the same order on every report, called or not, and the PDF
+Now the summary is one sheet. Its table lists PharmCAT's panel, the 26 genes it
+reports, in the same order on every report, called or not, and the PDF
 tightens its proportions a step at a time when it would run over
-(app/reports/pdf_fit.py). The worst case below -- all 25 genes called, two
+(app/reports/pdf_fit.py). The worst case below -- all 26 genes called, two
 unresolved, the long phenotypes -- must fit. The table opens on a right-hand page
 and its notes take the page behind it, so a double-sided print holds both on one
 leaf.
@@ -63,7 +63,7 @@ def _tsv_rows(path):
 
 
 def _worst_case_tsv():
-    """PharmCAT's example, its seven missing genes added, two calls unresolved."""
+    """PharmCAT's example, its eight missing genes added, two calls unresolved."""
     lines = EXAMPLE_TSV.read_text(encoding="utf-8").splitlines()
     rows = _tsv_rows(EXAMPLE_TSV)
     unphased = _tsv_rows(UNPHASED_TSV)
@@ -72,6 +72,8 @@ def _worst_case_tsv():
     rows["CYP2C9"] = _row("CYP2C9", "*1/*3", "Intermediate Metabolizer", "1.0")
     rows.update(
         {
+            # PharmCAT 3.5 calls APOE, with no phenotype.
+            "APOE": _row("APOE", "E2/E4", "n/a"),
             "CYP2D6": _row(
                 "CYP2D6", "*1/*4", "Intermediate Metabolizer", "1.0", outside="yes"
             ),
@@ -95,7 +97,7 @@ def _worst_case_tsv():
             "NAT2": _row("NAT2", "*5/*6", "Poor Metabolizer"),
         }
     )
-    assert len(rows) == 25
+    assert len(rows) == 26
     return "\n".join(lines[:2] + list(rows.values())) + "\n"
 
 
@@ -227,10 +229,10 @@ def _pills(document):
 def test_the_worst_case_fits_one_page(monkeypatch, tmp_path):
     data = json.loads(EXAMPLE_JSON.read_text(encoding="utf-8"))
     page = _report_html(monkeypatch, tmp_path, data, _worst_case_tsv())
-    assert len(_summary_genes(page)) == 25
+    assert len(_summary_genes(page)) == 26
     document, levels = generator_module.render_pdf_document(page)
     assert len(section_pages(document, "exec-summary")) == 1
-    # It took tightening: the template's own proportions do not hold 25 rows.
+    # It took tightening: the template's own proportions do not hold 26 rows.
     assert levels["exec-summary"] >= 1
     assert _past_the_paper_edge(document) == []
 

@@ -275,6 +275,18 @@ def test_ci_checks_the_zenodo_tarball_too():
     )
 
 
+def test_the_e2e_stack_builds_the_pharmcat_compose_pins():
+    """scripts/e2e-up.sh bakes the images CI's E2E runs, with its own PharmCAT default.
+    The 3.5.1 bump left it at 3.4.0 while the Dockerfile's SHA-256 moved on, so CI
+    downloaded 3.4.0's pipeline and failed its 3.5.1 checksum (2026-12-19)."""
+    root = SOURCE.parent.parent.parent
+    version = re.search(
+        r"PHARMCAT_VERSION:-([0-9.]+)", (root / "compose.yml").read_text()
+    ).group(1)
+    e2e = (root / "scripts" / "e2e-up.sh").read_text(encoding="utf-8")
+    assert f'PHARMCAT_VERSION="${{PHARMCAT_VERSION:-{version}}}"' in e2e
+
+
 def test_ci_stages_the_position_list_the_downloader_pins():
     """CI's E2E stack runs no download (compose.e2e.yml), so ci.yml fetches PharmCAT's
     position list itself. Same file, same pin, same PharmCAT release as compose's: a
