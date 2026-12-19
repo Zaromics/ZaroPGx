@@ -163,7 +163,7 @@ def test_provisional_inputs_are_still_analysed(upload):
         (False, 400),
         # Flagged AND provisional: let through, which is what is_provisional means and
         # what the GRCh37 VCF case above asserts. 23andMe reaching this state is the
-        # point of the lane -- the analysis IS provisional, on under a fifth of
+        # point of the lane -- the analysis IS provisional, on a fraction of
         # PharmCAT's positions.
         (True, 200),
     ],

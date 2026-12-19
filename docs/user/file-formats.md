@@ -211,19 +211,9 @@ In practice a chip determines the genes defined by a single position — `ABCG2`
 
 ### Why this was refused for so long
 
-Measured against the 1,226 positions in PharmCAT's own `pharmcat_positions.vcf` (22 genes, 157 of the positions *CYP2D6*), counting each vendor's published manifest — which is the union of every revision of that chip, and therefore an upper bound on any individual file:
+Neither 23andMe nor AncestryDNA publishes the content of its chip, so how many of PharmCAT's positions a file carries is counted from the file when it is read, and the report states it. Few of them are there: PharmCAT's maintainers describe consumer-array data as having "limited overlap with most of the gene definitions used by PharmCAT".
 
-| | 23andMe v3 | v4 | v5 | AncestryDNA v1 | v2 |
-|---|---:|---:|---:|---:|---:|
-| **All positions** | 183 (14.9%) | 193 (15.7%) | 229 (18.7%) | 43 (3.5%) | 380 (31.0%) |
-| **CYP2D6** (157) | 22 | 23 | 25 | 2 | 14 |
-| CYP2C9 (88) | 15 | 16 | 22 | 2 | 7 |
-| CYP2C19 (35) | 17 | 19 | 17 | 5 | 8 |
-| NUDT15 (20) | 0 | 0 | 1 | 0 | 0 |
-
-Only 222 of 23andMe v5's 229 are SNVs, so its real ceiling is 18.1%. A newer chip is not uniformly a better pharmacogenomic chip: v5 covers fewer *CYP2C19* markers in the gene window than v4 does (17 against 19).
-
-The variants that define the common star alleles are absent by name. 23andMe v5 has no `rs3892097` (`CYP2D6*4`, roughly 20% allele frequency in Europeans), no `rs1065852` (`*10`, the most common East Asian allele), and neither `rs16947` nor `rs1135840` (both core to `*2`); it also lacks `rs28371686` (`CYP2C9*5`) and `rs7900194` (`CYP2C9*8`). `rs35742686` (`CYP2D6*3`) and `rs3064744` (the `UGT1A1*28` TA repeat) are absent from every version of every vendor. And no chip, by any method, can detect the gene duplications and deletions that decide the phenotype for *CYP2D6* and several other genes.
+The variants that define the common star alleles can be absent by name. 23andMe v5 files carry no `rs3892097` (`CYP2D6*4`, roughly 20% allele frequency in Europeans) and no `rs1065852` (`*10`, the most common East Asian allele); neither is on any revision of Illumina's Global Screening Array, which that chip is built on. The `UGT1A1*28` TA repeat (`rs3064744`) is not a sequence a chip reports at all. And no chip, by any method, can detect the gene duplications and deletions that decide the phenotype for *CYP2D6* and several other genes.
 
 **PharmCAT alone does not degrade honestly, measured.** Run through its own full pipeline on a 9-position array-derived VCF — preprocessor included, with neither assume-reference flag, and PyPGx nowhere in the run — PharmCAT declined every gene it had no position for, but reported `CYP2C9 *1/*1, Normal Metabolizer, Activity Score 2.0` from 2 of that gene's 88 defining positions, and `CYP2C19 *2/*2, Poor Metabolizer` from 2 of 35. A gene it sees a little of gets a confident verdict. ZaroPGx now withholds such a verdict itself, against the AMP/CAP minimum allele set for the gene — see [Reports](reports.md#when-a-gene-is-not-called-because-the-test-could-not-see-enough-of-it).
 
@@ -237,7 +227,7 @@ Upload sequencing data for a complete result, in a format from the table at the 
 
 MyHeritage, FamilyTreeDNA, Living DNA, Genes for Good, DNA.Land, SelfDecode, WeGene and tellmeGen raw-data downloads are read the same way, by rs identifier. Upload the download as the vendor gave it: a `.zip` is opened and the one genotype file in it analyzed, and FamilyTreeDNA's `.csv.gz` is unpacked. The vendor is read from the file's own first lines, so the plan and the report name it. Several of these vendors write exactly 23andMe's column header, and until 0.4.6 their files were taken for 23andMe's and quoted 23andMe's chip coverage.
 
-A file's own coverage is counted when it is read and stated in the report. The table above is measured for 23andMe and AncestryDNA only; no other vendor's manifest has been counted, so nothing is claimed about them in advance.
+A file's own coverage is counted when it is read and stated in the report.
 
 **A table you made yourself** is read too, if its header row names an rs identifier column (`rsid`, `snp`, `name`, `marker`, `id`) and either a genotype column (`genotype`, `result`, `call`, `gt`) or two allele columns (`allele1`, `allele2`). Tab, comma and space separated files are all read.
 
