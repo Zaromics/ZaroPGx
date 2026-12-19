@@ -67,8 +67,9 @@ curated: true
   process memory, about 12 GB of scratch disk at the peak, report complete. Getting
   there took two changes to the first cut: sort runs after bwa rather than beside it
   (15.2 GB as one pipe), and bwa's batch is 10 M bases, not GATK's 100 M (12.9 GB
-  against 5.9 GB, same time, same calls). Open: a call-accuracy comparison with
-  BwaSpark on a 30x panel.
+  against 5.9 GB, same time, same calls). On the NA12878 30x pharmacogene panel
+  (898,855 pairs) its calls are identical to BwaSpark's, PharmCAT's 22 genes and PyPGx's
+  87.
 - **Consumer genotyping arrays (SHIPPED in 0.4.3)**: 23andMe and AncestryDNA raw-data
   exports, read onto PharmCAT's own GRCh38 positions **by rs identifier** rather than by
   coordinate — a coordinate-keyed conversion silently drops `rs6025` (Factor V Leiden),
