@@ -3607,9 +3607,11 @@ def _run_align_step(job_label, argv, label):
 # bwa mem's threads: the CPUs this container may use, at most 8, as for Spark. Its
 # memory hardly moves with them (the 5.4 GB index plus a batch of reads per thread).
 BWA_MAX_THREADS = 8
-# Reads bwa mem takes per batch, fixed so its output does not depend on the threads
-# (bwa's own advice, and what GATK's pipelines pass).
-BWA_BATCH_BASES = "100000000"
+# Bases bwa mem takes per batch, fixed so its output does not depend on the threads.
+# 10 M, not the 100 M GATK's pipelines pass: bwa holds a batch's alignments in memory,
+# and MEASURED 2026-12-19 on the 1.3x NA12878 pair, 4 threads under 16 GB, its process
+# memory peaked at 12.9 GB with 100 M and 5.9 GB with 10 M, in the same 63 minutes.
+BWA_BATCH_BASES = "10000000"
 # samtools sort's memory per thread before it spills to work_dir.
 SORT_MEMORY_PER_THREAD = "512M"
 
@@ -3642,8 +3644,8 @@ def bwa_mem_pipeline(reads_argv, out_bam, work_dir, *, read_group=None, header=N
     it chooses between pairs with. Not cosmetic, for the reason /align-fastq gives.
 
     Two pipes, not one, for memory. MEASURED 2026-12-19, 1.3x NA12878 pair, 4 threads
-    under 16 GB: as one pipe, bwa (9.4 GB with its index) and samtools sort, filling
-    its buffers beside it, held 15.2 GB of process memory at once. bwa's output goes
+    under 16 GB, at bwa's then 100 M batch: as one pipe, bwa and samtools sort,
+    filling its buffers beside it, held 15.2 GB of process memory at once. bwa's output goes
     to work_dir first, at fast compression, and sort starts once bwa has exited, so
     the peak is the larger of the two rather than their sum.
     """
