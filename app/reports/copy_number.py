@@ -108,7 +108,7 @@ NULL_DELETION: Dict[str, str] = {"GSTM1": "*0", "GSTT1": "*0", "UGT2B17": "*2"}
 # missed copy-number change can move.
 _PHENOTYPE_GENES = frozenset({"CYP2B6", "CYP2D6", "G6PD"})
 
-# The structural alleles PharmCAT 3.4.0 says it cannot detect, in its own words:
+# The structural alleles PharmCAT says it cannot detect (3.4.0 and 3.5.1 alike), in its own words:
 # "Structural variation star alleles that cannot be detected using VCF file data:
 # CYP2B7-CYP2B6 hybrids: CYP2B6*29, CYP2B6*30; Partial and whole gene deletions:
 # CYP2C19*36, CYP2C19*37, CYP4F2*16, SLCO1B1*48, SLCO1B1*49" (its HTML report's

@@ -14,7 +14,7 @@ SERVICES=(db app pharmcat nextflow pypgx gatk-api genome-downloader zarohla krok
 
 # Bake/compose image tag + PharmCAT arg (compose.yml defaults if unset).
 ZAROPGX_TAG="${ZAROPGX_TAG:-0.4.7}"
-PHARMCAT_VERSION="${PHARMCAT_VERSION:-3.4.0}"
+PHARMCAT_VERSION="${PHARMCAT_VERSION:-3.5.1}"
 if [[ -f .env.e2e ]]; then
   _tag="$(grep -E '^ZAROPGX_TAG=' .env.e2e | head -n1 | cut -d= -f2- || true)"
   _pcv="$(grep -E '^PHARMCAT_VERSION=' .env.e2e | head -n1 | cut -d= -f2- || true)"

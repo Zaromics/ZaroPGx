@@ -142,14 +142,22 @@ def test_every_gene_pharmcat_reports_is_checked_but_those_no_exon_scan_can_read(
     """PharmCAT's panel (config/genes.json), CFTR, RYR1, CACNA1S, F2 and F5 among them:
     the user chose every PharmCAT gene, though a variant there can also bear on a
     disease (2026-10-24). Not IFNL3 (one association variant outside its exons),
-    MT-RNR1 (mitochondrial rRNA) or HLA (typed by OptiType)."""
+    MT-RNR1 (mitochondrial rRNA), HLA (typed by OptiType) or APOE, which PharmCAT 3.5
+    calls with no drug guidance at all: a damaging variant there bears on a disease
+    only, the reason it was out before PharmCAT called it."""
     import json
     from pathlib import Path
 
     genes = json.loads(
         (Path(__file__).resolve().parents[1] / "config" / "genes.json").read_text()
     )
-    panel = set(genes["sets"]["pharmcat_all"]) - {"IFNL3", "MT-RNR1", "HLA-A", "HLA-B"}
+    panel = set(genes["sets"]["pharmcat_all"]) - {
+        "IFNL3",
+        "MT-RNR1",
+        "HLA-A",
+        "HLA-B",
+        "APOE",
+    }
     assert panel - set(bundle.GENES) == set()
     for gene in ("CFTR", "RYR1", "CACNA1S", "F2", "F5"):
         assert gene in bundle.GENES, gene

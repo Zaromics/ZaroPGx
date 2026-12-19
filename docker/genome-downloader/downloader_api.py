@@ -32,7 +32,7 @@ app = FastAPI(title="Genome Downloader API", version="0.4.7", description="REST 
 # PHARMCAT_VERSION (which the pharmcat image is built from), because
 # pharmcat_positions.vcf is version-specific: see the pharmcat_positions entry below.
 # Defaulted rather than required so a bare `python downloader_api.py` still runs.
-PHARMCAT_VERSION = os.environ.get("PHARMCAT_VERSION", "3.4.0")
+PHARMCAT_VERSION = os.environ.get("PHARMCAT_VERSION", "3.5.1")
 
 # The SHA-256 of every download whose content is fixed, checked while it streams
 # and before it moves into place (download_file); one that does not match is
@@ -81,6 +81,14 @@ PHARMCAT_SHA256 = {
         # pharmcat_regions.bed at tag v3.4.0 (blob 00edabc9), 756 bytes. Not a
         # release asset: the file as the tag holds it.
         "pharmcat_regions": "9755c524125481c6140e9996e9569b8fb01544322ee704e854f2f7c6eaf4e14a",
+    },
+    "3.5.1": {
+        # Release asset pharmcat_positions_3.5.1.vcf, 65,480 bytes: GitHub's asset digest
+        # (release of 2026-12-18). 1,236 positions: 3.4.0's 1,226 unchanged, plus 8 for
+        # CYP2C19 *43-*52 and 2 for APOE.
+        "pharmcat_positions": "4f2d3a65986dc34cf1cd420ae534e9ec48f88979dbb713e7ed2bb96e47ff0fd3",
+        # pharmcat_regions.bed at tag v3.5.1: 3.4.0's, plus one line for APOE.
+        "pharmcat_regions": "eaabd6b3c77b2896206071483be9365941a50b03509e1b53a31cc55c5e36b09f",
     },
 }
 

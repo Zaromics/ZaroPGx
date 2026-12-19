@@ -8,7 +8,7 @@ samples, on the samples whose 1000 Genomes 30x genome is public: 208 of GeT-RM's
 | `truth.tsv` | GeT-RM's genotypes for those 208 samples, copied as published, with the study each came from; HLA-A, -B and -C from IGSR's typing of the 1000 Genomes panel |
 | `samples.tsv` | Each sample's population and CRAM URL |
 | `core.txt` | The 60 samples run by default: every NUDT15 and TPMT variant carrier, the DPYD variants that change dosing, 27 CYP2D6 diplotypes with deletions, duplications and hybrids, and all five continental groups |
-| `pharmcat_alleles.tsv` | The alleles PharmCAT 3.4.0 defines, so the score can tell an allele PharmCAT cannot name from a wrong call |
+| `pharmcat_alleles.tsv` | The alleles PharmCAT 3.5.1 defines, so the score can tell an allele PharmCAT cannot name from a wrong call |
 | `build_truth.py` | Writes `truth.tsv` and `samples.tsv` from the sources below |
 | `cut.sh` | Cuts each sample's CRAM to the reads ZaroPGx reads (`scripts/make-demo-cram.sh`, as the demo is made): about 30 MB and 10 minutes a sample, fetched by region from the AWS Open Data mirror, which carries every sample in `samples.tsv`, with `samples.tsv`'s archive URL as the fallback |
 | `run.py` | Runs each cut through a ZaroPGx instance and keeps the outputs the score reads |

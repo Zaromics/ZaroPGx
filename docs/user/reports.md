@@ -42,7 +42,7 @@ quality 0 (an alignment that was not ALT-aware), the CYP2D6 and UGT2B loci when 
 were aligned again (or could not be), genes called without copy number (below), a PharmCAT
 version nobody has verified. Read these first.
 
-**Executive Summary.** The 25 genes PharmCAT reports on, on one page, the same genes in the
+**Executive Summary.** The 26 genes PharmCAT reports on, on one page, the same genes in the
 same order in every report. Each row has the diplotype, the phenotype and, where the
 guideline uses one, the activity score. A reference call is shown as PharmCAT labels it
 (CFTR's as "Reference/Reference"; the notes give the allele's name). A gene the data did not call is a gray "Not called"
@@ -51,7 +51,7 @@ reads had mapping quality 0, or some of its positions were read as the reference
 nothing to show it. The page is a right-hand page, and its notes are on the page behind
 it, so a double-sided print holds both on one sheet.
 
-**Genetic Results.** Every gene the run called: up to 91, PharmCAT's 25 and the other 66
+**Genetic Results.** Every gene the run called: up to 91, PharmCAT's 26 and the other 65
 from PyPGx and OptiType. Columns: diplotype, phenotype, activity score, implications, and
 **Call**, the tool the run records for the gene: the one that made the call or, for a gene
 without a call, the one that tried. C PharmCAT, P PyPGx, O OptiType, M mtDNA-Server 2, X an
@@ -114,7 +114,7 @@ whole-genome alignment's report has none of these.
 PharmCAT's own calls get the same kind of note. PharmCAT calls *CYP2B6*, *CYP2C19*,
 *CYP4F2* and *SLCO1B1* itself, from small variants, on every input, a whole genome
 included, unless `PYPGX_PHARMCAT_PREFERENCE` is `pypgx`, which gives them to PyPGx
-({doc}`configuration`). PharmCAT 3.4
+({doc}`configuration`). PharmCAT 3.5
 names the structural alleles it cannot detect from a VCF: the *CYP2B7*-*CYP2B6* hybrids
 *CYP2B6* \*29 and \*30, and the deletions *CYP2C19* \*36 and \*37, *CYP4F2* \*16 and
 *SLCO1B1* \*48 and \*49. It says so in its own HTML report's disclaimers, not in the

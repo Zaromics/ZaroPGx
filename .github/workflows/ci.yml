@@ -246,8 +246,8 @@ jobs:
           mkdir -p reference/pharmcat
           curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 \
             -o reference/pharmcat/pharmcat_positions.vcf \
-            https://github.com/PharmGKB/PharmCAT/releases/download/v3.4.0/pharmcat_positions_3.4.0.vcf
-          echo "63f49b9004b6a5ca921deebe8ec59f8e45f6990543e07b7890c0d6201f5e69fc  reference/pharmcat/pharmcat_positions.vcf" \
+            https://github.com/PharmGKB/PharmCAT/releases/download/v3.5.1/pharmcat_positions_3.5.1.vcf
+          echo "4f2d3a65986dc34cf1cd420ae534e9ec48f88979dbb713e7ed2bb96e47ff0fd3  reference/pharmcat/pharmcat_positions.vcf" \
             | sha256sum -c -
 
       - name: Bring up e2e stack

@@ -32,37 +32,41 @@ from app.pharmcat.amp_tier1 import (
     statement,
 )
 
-# PharmCAT 3.4.0's own uncallableHaplotypes lists, as measured on this stack. Trimmed to
-# what each assertion needs, but every string is verbatim from the real output.
+# PharmCAT 3.5.1's own uncallableHaplotypes lists, verbatim: its match.json on PharmCAT's
+# position list with GT 0/0 everywhere except the positions that define the alleles
+# named here (2026-12-18). The 3.4.0 fixtures this replaced carried CYP2C19 "*4A" and
+# NUDT15 "*2", which neither release defines.
 CHIP_UNCALLED = {
-    "CYP2C9": ["*5", "*6", "*8", "*11", "*12", "*13", "*15", "*61"],
-    "CYP2C19": ["*3", "*4A", "*9", "*10", "*35"],
-    "TPMT": ["*2", "*3A", "*3B", "*3C", "*11", "*29", "*42"],
-    "NUDT15": ["*2", "*3", "*4", "*6", "*9"],
+    "CYP2C9": ["*61", "*2", "*11", "*5", "*12", "*6", "*13", "*8", "*15", "*27"],
+    "CYP2C19": ["*3", "*10", "*35", "*15", "*9"],
+    "TPMT": ["*29", "*41", "*2", "*3A", "*42", "*3B", "*3C", "*11"],
+    "NUDT15": ["*3", "*4", "*6", "*9"],
     "CYP3A5": ["*3", "*6", "*7", "*8", "*9"],
-    "CYP3A4": ["*22", "*20", "*2"],
+    "CYP3A4": ["*2", "*20", "*22"],
     "DPYD": [
         "c.1905+1G>A (*2A)",
-        "c.1679T>G (*13)",
-        "c.1129-5923C>G, c.1236G>A (HapB3)",
-        "c.557A>G",
-        "c.868A>G",
         "c.2279C>T",
-        "c.2846A>T",
+        "c.557A>G",
         "c.703C>T (*8)",
+        "c.1129-5923C>G, c.1236G>A (HapB3)",
+        "c.1679T>G (*13)",
+        "c.1129-5923C>G",
+        "c.868A>G",
+        "c.2846A>T",
     ],
 }
 
 # What a COMPLETE input leaves unassessable: rare alleles that need structural or
-# copy-number evidence no VCF carries. Measured on PharmCAT's own example VCF. None of
-# these is Tier 1, which is the fact that makes the gate usable at all.
+# copy-number evidence no VCF carries. PharmCAT 3.5.1 on its own example VCF
+# (test_data/pharmcat.example.vcf). None of these is Tier 1, which is the fact that
+# makes the gate usable at all.
 COMPLETE_UNCALLED = {
-    "CYP2C9": ["*45", "*52", "*55", "*58", "*60", "*61", "*62"],
-    "CYP2C19": [],
+    "CYP2C9": ["*90", "*91", "*94", "*86", "*87", "*88", "*89"],
+    "CYP2C19": ["*43", "*49"],
     "TPMT": ["*45", "*47"],
     "NUDT15": ["*21", "*22", "*23"],
     "CYP3A5": ["*10", "*11"],
-    "CYP3A4": ["*21", "*22x2", "*33", "*34"],
+    "CYP3A4": ["*51", "*52", "*53", "*49"],
     "DPYD": [],
 }
 
@@ -179,7 +183,7 @@ def test_a_complete_input_keeps_every_verdict(gene, uncalled):
 @pytest.mark.parametrize(
     "gene,expected",
     [
-        ("CYP2C9", ("*5", "*6", "*8", "*11")),
+        ("CYP2C9", ("*2", "*5", "*6", "*8", "*11")),
         ("CYP2C19", ("*3",)),
         ("TPMT", ("*2", "*3A", "*3B", "*3C")),
         ("NUDT15", ("*3",)),
@@ -246,9 +250,10 @@ def test_dpyds_tier_1_names_are_pharmcats_spelling_not_the_papers():
 
 
 def test_the_alleles_are_listed_in_numeric_order():
-    """Plain string order gives "*11, *5, *6, *8", which reads as a mistake in a
+    """Plain string order gives "*11, *2, *5, *6, *8", which reads as a mistake in a
     sentence a clinician is meant to act on."""
     assert adequacy("CYP2C9", CHIP_UNCALLED["CYP2C9"]).missing == (
+        "*2",
         "*5",
         "*6",
         "*8",

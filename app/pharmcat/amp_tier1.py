@@ -49,8 +49,10 @@ invites exactly the false trust this module exists to prevent. AMP's own words -
 complete, or incomplete and which alleles are unassessed -- are what can be defended.
 
 THE ALLELE NAMES ARE PHARMCAT'S, NOT AMP'S. Every string below was taken from a real
-PharmCAT 3.4.0 ``uncallableHaplotypes`` list on this stack, not transcribed from the
-papers: AMP writes DPYD's Tier 1 as ``c.1905+1G>A`` and PharmCAT writes
+PharmCAT ``uncallableHaplotypes`` list on this stack, not transcribed from the papers, and
+re-read for 3.5.1 (2026-12-18): with the positions that define them left out of the
+input, all 25 names PharmCAT's matcher reports appear verbatim, and CYP2D6's 10, which it
+calls only as outside calls, are unchanged in its allele definitions: AMP writes DPYD's Tier 1 as ``c.1905+1G>A`` and PharmCAT writes
 ``c.1905+1G>A (*2A)``, and a table keyed on the paper's spelling would match nothing and
 fail open -- every gene adequate, silently. tests/test_amp_tier1.py pins the spellings
 against the fixtures.
@@ -88,7 +90,7 @@ from typing import Any, Dict, FrozenSet, Iterable, Optional, Tuple
 #: from. Bump it only after re-reading those names out of the new jar -- see the module
 #: docstring, and tests/test_tier1_names_track_pharmcat.py, which fails when this and the
 #: stack's pinned PharmCAT disagree.
-VERIFIED_AGAINST = "3.4.0"
+VERIFIED_AGAINST = "3.5.1"
 
 PRIMARY = "primary"
 SECONDARY = "secondary"
