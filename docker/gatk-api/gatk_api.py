@@ -3630,7 +3630,8 @@ def bwa_version():
 
 def bwa_mem_pipeline(reads_argv, out_bam, work_dir, *, read_group=None, header=None,
                      interleaved=False, comments=False):
-    """bwa mem, then mate fixing, coordinate sort and duplicate marking, as one pipe.
+    """bwa mem with mate fixing, then coordinate sort and duplicate marking: two pipes,
+    run one after the other (_run_pipes).
 
     ``reads_argv``: bwa's read arguments -- one FASTQ, two mates, or "-" when a stage
     before feeds it. ``read_group``: bwa's -R line. ``header``: a file of header lines
@@ -3639,8 +3640,12 @@ def bwa_mem_pipeline(reads_argv, out_bam, work_dir, *, read_group=None, header=N
 
     Duplicates are marked with samtools markdup, after fixmate -m adds the mate scores
     it chooses between pairs with. Not cosmetic, for the reason /align-fastq gives.
-    Its memory is bounded (sort spills to work_dir past SORT_MEMORY_PER_THREAD per
-    thread), which MarkDuplicatesSpark's is not.
+
+    Two pipes, not one, for memory. MEASURED 2026-12-19, 1.3x NA12878 pair, 4 threads
+    under 16 GB: as one pipe, bwa (9.4 GB with its index) and samtools sort, filling
+    its buffers beside it, held 15.2 GB of process memory at once. bwa's output goes
+    to work_dir first, at fast compression, and sort starts once bwa has exited, so
+    the peak is the larger of the two rather than their sum.
     """
     threads = str(bwa_threads())
     bwa = [
@@ -3655,15 +3660,28 @@ def bwa_mem_pipeline(reads_argv, out_bam, work_dir, *, read_group=None, header=N
         ALIGN_REFERENCE_FASTA,
         *reads_argv,
     ]
+    aligned = os.path.join(work_dir, "aligned.fixmate.bam")
     return [
-        bwa,
-        ["samtools", "fixmate", "-m", "-u", "-", "-"],
+        [bwa, ["samtools", "fixmate", "-m", "-O", "bam,level=1", "-", aligned]],
         [
-            "samtools", "sort", "-u", "-@", threads, "-m", SORT_MEMORY_PER_THREAD,
-            "-T", os.path.join(work_dir, "sort"), "-",
+            [
+                "samtools", "sort", "-u", "-@", threads, "-m", SORT_MEMORY_PER_THREAD,
+                "-T", os.path.join(work_dir, "sort"), aligned,
+            ],
+            ["samtools", "markdup", "-@", threads, "-", out_bam],
         ],
-        ["samtools", "markdup", "-@", threads, "-", out_bam],
     ]
+
+
+def _run_pipes(job_label, pipes, label):
+    """Each of ``pipes`` in turn (_run_pipe); a file one writes for the next is
+    removed once the next has read it."""
+    for i, stages in enumerate(pipes):
+        _run_pipe(job_label, stages, label)
+        if i:
+            previous = pipes[i - 1][-1][-1]
+            if os.path.isfile(previous):
+                os.remove(previous)
 
 
 def _run_pipe(job_label, stages, label):
@@ -3744,7 +3762,7 @@ async def align_fastq(
     ALIGN_ENGINE picks how; both are BWA-MEM, and both mark duplicates.
 
       bwa (default)  bwa mem | samtools fixmate -m | samtools sort | samtools markdup,
-                     one pipe (bwa_mem_pipeline), against bwa's own index. Fits the
+                     two pipes (bwa_mem_pipeline), against bwa's own index. Fits the
                      16 GB minimum host (see ALIGN_ENGINE's comment for the measurements).
       spark          GATK's FastqToSam (FASTQ -> unaligned BAM with the read group;
                      the Bwa*Spark tools take no FASTQ), BwaSpark against GATK's index
@@ -3934,7 +3952,7 @@ async def align_fastq(
             ])
             async with _to_thread_semaphore:
                 await asyncio.to_thread(
-                    _run_pipe,
+                    _run_pipes,
                     local_job_id,
                     bwa_mem_pipeline(
                         [p for p in (input_path, mate_path) if p],
@@ -4136,17 +4154,17 @@ def _realign_bwa_stages(job_label, unaligned, paired, out_bam, work_dir):
             handle.write("\n".join(names) + "\n")
         select += ["-N", "^" + names_file]
         logger.info(f"Job {job_label}: leaving out {len(names)} QC-failed read name(s)")
+    align, mark = bwa_mem_pipeline(
+        ["-"],
+        out_bam,
+        work_dir,
+        header=header_file,
+        interleaved=paired,
+        comments=True,
+    )
     return [
-        select + [unaligned],
-        ["samtools", "fastq", "-T", "RG", "-"],
-        *bwa_mem_pipeline(
-            ["-"],
-            out_bam,
-            work_dir,
-            header=header_file,
-            interleaved=paired,
-            comments=True,
-        ),
+        [select + [unaligned], ["samtools", "fastq", "-T", "RG", "-"], *align],
+        mark,
     ]
 
 
@@ -4204,7 +4222,7 @@ async def realign_reads(
                 _realign_bwa_stages, local_job_id, unaligned, paired, marked, work_dir
             )
             async with _to_thread_semaphore:
-                await asyncio.to_thread(_run_pipe, local_job_id, stages, "bwa mem")
+                await asyncio.to_thread(_run_pipes, local_job_id, stages, "bwa mem")
         else:
             aligned = os.path.join(work_dir, "aligned.bam")
             async with _to_thread_semaphore:

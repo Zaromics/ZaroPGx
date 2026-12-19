@@ -1011,7 +1011,8 @@ def test_bwa_realignment_keeps_read_groups_and_leaves_qc_failed_pairs_out(
     stages = gatk_api._realign_bwa_stages(
         "t", str(tmp_path / "u.bam"), True, str(tmp_path / "m.bam"), str(tmp_path)
     )
-    select, fastq, bwa = stages[0], stages[1], stages[2]
+    align, mark = stages
+    select, fastq, bwa = align[0], align[1], align[2]
     assert select[:3] == ["samtools", "view", "-u"]
     names = select[select.index("-N") + 1]
     assert names.startswith("^") and Path(names[1:]).read_text() == "r7\n"
@@ -1020,8 +1021,8 @@ def test_bwa_realignment_keeps_read_groups_and_leaves_qc_failed_pairs_out(
     groups = Path(bwa[bwa.index("-H") + 1]).read_text()
     assert groups == "@RG\tID:g1\tSM:s\n@RG\tID:g2\tSM:s\n"
     assert bwa[-1] == "-"
-    assert stages[-1][:2] == ["samtools", "markdup"]
-    assert stages[-1][-1] == str(tmp_path / "m.bam")
+    assert mark[-1][:2] == ["samtools", "markdup"]
+    assert mark[-1][-1] == str(tmp_path / "m.bam")
 
 
 def test_bwa_realignment_of_single_reads_with_nothing_failed(
@@ -1033,8 +1034,8 @@ def test_bwa_realignment_of_single_reads_with_nothing_failed(
     stages = gatk_api._realign_bwa_stages(
         "t", str(tmp_path / "u.bam"), False, str(tmp_path / "m.bam"), str(tmp_path)
     )
-    assert "-N" not in stages[0]
-    assert "-p" not in stages[2]
+    assert "-N" not in stages[0][0]
+    assert "-p" not in stages[0][2]
 
 
 def test_realign_reads_with_bwa_needs_no_index_image(
@@ -1064,4 +1065,4 @@ def test_realign_reads_with_bwa_needs_no_index_image(
     )
     assert resp.status_code == 200, resp.text
     assert resp.content == b"\x1f\x8bmarked"
-    assert ran == ["bwa mem"]
+    assert ran == ["bwa mem", "bwa mem"]

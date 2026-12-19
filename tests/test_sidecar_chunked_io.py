@@ -730,9 +730,9 @@ def test_to_thread_semaphore_wraps_the_heavy_call_sites():
         # 9P-backed mount the mmap otherwise stalls. A multi-GB read, so it takes
         # the same semaphore as the GATK steps it precedes.
         "_warm_index_image",
-        # The bwa engine's one pipe per route: bwa mem holding its 5.4 GB index,
-        # then samtools sorting and marking -- the same reason as the GATK steps.
-        "_run_pipe",
+        # The bwa engine's pipes per route: bwa mem holding its 5.4 GB index, then
+        # samtools sorting and marking -- the same reason as the GATK steps.
+        "_run_pipes",
     }
     driven = set()
     for call in guarded_to_thread_calls:

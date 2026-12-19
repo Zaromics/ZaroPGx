@@ -2475,7 +2475,8 @@ def test_align_fastq_with_bwa_single_end(client, fake_bwa):
     body = resp.json()
     assert body["paired"] is False and body["duplicates_marked"] is True
     assert body["aligner"] == "bwa mem 0.7.19-r1273"
-    ((bwa, fixmate, sort, markdup),) = fake_bwa
+    # Two pipes: bwa and fixmate to a file, then sort and markdup once bwa is done.
+    (bwa, fixmate), (sort, markdup) = fake_bwa
     assert bwa[:2] == ["bwa", "mem"]
     assert "-p" not in bwa and "-C" not in bwa
     # One FASTQ after the reference, read as uploaded.
@@ -2485,6 +2486,7 @@ def test_align_fastq_with_bwa_single_end(client, fake_bwa):
     assert read_group.startswith("@RG\\tID:") and "\\tPL:ILLUMINA" in read_group
     assert fixmate[:3] == ["samtools", "fixmate", "-m"]
     assert sort[:2] == ["samtools", "sort"] and "-T" in sort
+    assert sort[-1] == fixmate[-1], "sort reads what fixmate wrote"
     assert markdup[:2] == ["samtools", "markdup"]
     assert markdup[-1] == body["bam_path"]
 
@@ -2515,10 +2517,10 @@ def test_bwa_threads_are_capped(gatk_api, monkeypatch):
     assert gatk_api.bwa_threads() == 8
     monkeypatch.setattr(gatk_api, "available_cpus", lambda: 4)
     assert gatk_api.bwa_threads() == 4
-    stages = gatk_api.bwa_mem_pipeline(["r1.fq"], "/out.bam", "/work")
-    assert stages[0][stages[0].index("-t") + 1] == "4"
+    bwa = gatk_api.bwa_mem_pipeline(["r1.fq"], "/out.bam", "/work")[0][0]
+    assert bwa[bwa.index("-t") + 1] == "4"
     # A fixed batch, so the output does not depend on the threads.
-    assert "-K" in stages[0]
+    assert "-K" in bwa
 
 
 @pytest.mark.parametrize("align_with", ["bwa", "spark"])
@@ -2576,3 +2578,18 @@ def test_a_failing_stage_is_named_not_the_one_it_starved(gatk_api, tmp_path):
     detail = caught.value.detail
     assert "failed in sh -c" in detail
     assert "bad index" in detail
+
+
+def test_the_aligned_file_goes_once_it_is_sorted(gatk_api, tmp_path):
+    first, out = tmp_path / "aligned.bam", tmp_path / "out.bam"
+    gatk_api._run_pipes(
+        "t",
+        [
+            # As fixmate does, the file it writes is its last argument.
+            [["printf", "reads"], ["sh", "-c", 'cat > "$0"', str(first)]],
+            [["cat", str(first)], ["sh", "-c", f"cat > {out}"]],
+        ],
+        "pipe",
+    )
+    assert out.read_text() == "reads"
+    assert not first.exists()
