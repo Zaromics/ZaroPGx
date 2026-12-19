@@ -155,7 +155,9 @@ def readme_block() -> str:
     for kind, title in (("software", "Software"), ("data", "Data")):
         lines += [f"**{title}**", ""]
         for credit in CREDITS:
-            if credit.kind != kind or credit.key == "zaropgx":
+            # BWA-MEM is credited twice (bwa itself, and the copy inside GATK), but
+            # it is one piece of work: the README acknowledges it once.
+            if credit.kind != kind or credit.key in ("zaropgx", "bwa-gatk"):
                 continue
             lines.append(f"- [{credit.name}]({credit.url})")
             for paper in credit.papers + tuple(p for _, p in credit.papers_when):

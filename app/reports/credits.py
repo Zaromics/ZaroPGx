@@ -1157,20 +1157,20 @@ CREDITS: Tuple[Credit, ...] = (
         "https://gatk.broadinstitute.org",
         "Apache-2.0",
         lambda run: run.ran(
-            "gvcf_to_vcf", "liftover", "gatk_alignment", "alt_realignment"
+            "gvcf_to_vcf", "liftover", "spark_alignment", "spark_realignment"
         ),
         (GATK_BOOK_2020, MCKENNA_2010),
         service="gatk",
         papers_when=(("gvcf_to_vcf", POPLIN_2017),),
         used_when=(
-            "gVCF, GRCh37 VCF or BCF, FASTQ; an alignment with reads on the CYP2D6 "
-            "or UGT2B ALT contigs"
+            "gVCF, GRCh37 VCF or BCF; with ALIGN_ENGINE=spark, FASTQ and an alignment "
+            "with reads on the CYP2D6 or UGT2B ALT contigs"
         ),
         uses=(
             (("gvcf_to_vcf",), "gVCF genotyping"),
             (("liftover",), "liftover"),
-            (("gatk_alignment",), "read alignment"),
-            (("alt_realignment",), "re-alignment of the CYP2D6 and UGT2B loci"),
+            (("spark_alignment",), "read alignment"),
+            (("spark_realignment",), "re-alignment of the CYP2D6 and UGT2B loci"),
         ),
     ),
     Credit(
@@ -1180,32 +1180,57 @@ CREDITS: Tuple[Credit, ...] = (
         "LiftoverVcf (GRCh37 to GRCh38) and FastqToSam",
         "https://broadinstitute.github.io/picard/",
         "MIT",
-        lambda run: run.ran("liftover", "gatk_alignment"),
+        lambda run: run.ran("liftover", "spark_alignment"),
         (PICARD_2019,),
         service="gatk",
         component="picard",
-        used_when="GRCh37 VCF or BCF, FASTQ",
+        used_when="GRCh37 VCF or BCF; FASTQ with ALIGN_ENGINE=spark",
         uses=(
             (("liftover",), "LiftoverVcf (GRCh37 to GRCh38)"),
-            (("gatk_alignment",), "FastqToSam"),
+            (("spark_alignment",), "FastqToSam"),
         ),
     ),
+    # Two programs: bwa itself (ALIGN_ENGINE=bwa, the default), GPL-3.0, run beside
+    # the rest as its own process; and the copy GATK builds into its jar for BwaSpark.
     Credit(
         "bwa",
         "BWA-MEM",
+        "software",
+        "Aligns to GRCh38 a FASTQ's reads and the CYP2D6 and UGT2B loci's reads",
+        "https://github.com/lh3/bwa",
+        "GPL-3.0",
+        lambda run: run.ran("bwa_alignment", "bwa_realignment"),
+        (BWA_MEM_2013,),
+        service="gatk",
+        component="bwa",
+        used_when=(
+            "FASTQ; an alignment with reads on the CYP2D6 or UGT2B ALT contigs "
+            "(ALIGN_ENGINE=bwa, the default)"
+        ),
+        uses=(
+            (("bwa_alignment",), "a FASTQ's reads"),
+            (("bwa_realignment",), "the CYP2D6 and UGT2B loci's reads"),
+        ),
+        uses_lead="Aligns to GRCh38 ",
+    ),
+    Credit(
+        "bwa-gatk",
+        "BWA-MEM (GATK's BwaSpark)",
         "software",
         "Aligns to GRCh38, with GATK's BwaSpark, a FASTQ's reads and the CYP2D6 and "
         "UGT2B loci's reads",
         "https://github.com/lh3/bwa",
         "Apache-2.0 (as built into GATK)",
-        lambda run: run.ran("gatk_alignment", "alt_realignment"),
+        lambda run: run.ran("spark_alignment", "spark_realignment"),
         (BWA_MEM_2013,),
         service="gatk",
-        component="bwa",
-        used_when="FASTQ; an alignment with reads on the CYP2D6 or UGT2B ALT contigs",
+        used_when=(
+            "FASTQ; an alignment with reads on the CYP2D6 or UGT2B ALT contigs "
+            "(ALIGN_ENGINE=spark)"
+        ),
         uses=(
-            (("gatk_alignment",), "a FASTQ's reads"),
-            (("alt_realignment",), "the CYP2D6 and UGT2B loci's reads"),
+            (("spark_alignment",), "a FASTQ's reads"),
+            (("spark_realignment",), "the CYP2D6 and UGT2B loci's reads"),
         ),
         uses_lead="Aligns to GRCh38, with GATK's BwaSpark, ",
     ),
@@ -1801,7 +1826,7 @@ def resolve_version(
 
     if credit.key == "zaropgx":
         return _clean(zaropgx_version) or NOT_RECORDED
-    if credit.key == "bwa":
+    if credit.key == "bwa-gatk":
         gatk = _clean(versions.get("gatk"))
         return f"in GATK {gatk}" if gatk else "in GATK"
     if credit.key == "htslib":

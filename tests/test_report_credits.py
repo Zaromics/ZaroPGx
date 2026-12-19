@@ -219,12 +219,33 @@ def test_a_cram_run_with_hla_and_mtdna():
         "mermaid",
     } <= credited
     # Not aligned from FASTQ, not lifted, not a gVCF.
-    assert not credited & {"gatk", "bwa", "picard", "ucsc_chain", "grch37"}
+    assert not credited & {"gatk", "bwa", "bwa-gatk", "picard", "ucsc_chain", "grch37"}
 
 
-def test_a_fastq_run_credits_the_aligner():
-    run = CreditRun(steps=frozenset({"gatk_alignment"}), file_type="fastq")
-    assert {"gatk", "bwa", "picard", "ucsc_hg38"} <= _credited(run)
+def test_a_fastq_run_credits_the_aligner_that_ran():
+    """bwa itself by default: GATK and Picard did none of it, and the BWA-MEM it ran
+    is the GPL program, not the copy inside GATK."""
+    run = CreditRun(
+        steps=frozenset({"gatk_alignment", "bwa_alignment"}), file_type="fastq"
+    )
+    credited = _credited(run)
+    assert {"bwa", "ucsc_hg38"} <= credited
+    assert not credited & {"gatk", "picard", "bwa-gatk"}
+
+
+def test_a_spark_fastq_run_credits_gatk_picard_and_gatk_s_bwa():
+    run = CreditRun(
+        steps=frozenset({"gatk_alignment", "spark_alignment"}), file_type="fastq"
+    )
+    credited = _credited(run)
+    assert {"gatk", "bwa-gatk", "picard", "ucsc_hg38"} <= credited
+    assert "bwa" not in credited
+
+
+def test_the_two_bwas_carry_their_own_terms():
+    by_key = {credit.key: credit for credit in CREDITS}
+    assert by_key["bwa"].licence == "GPL-3.0"
+    assert by_key["bwa-gatk"].licence == "Apache-2.0 (as built into GATK)"
 
 
 def test_a_grch37_vcf_credits_the_liftover_and_its_terms():
@@ -244,7 +265,7 @@ def _used_for(run):
     "steps, gatk, picard, hg38",
     [
         (
-            {"gatk_alignment", "pypgx_bam2vcf"},
+            {"gatk_alignment", "spark_alignment", "pypgx_bam2vcf"},
             "Read alignment",
             "FastqToSam",
             "The reference for reads",
@@ -257,7 +278,7 @@ def _used_for(run):
         ),
         ({"gvcf_to_vcf"}, "gVCF genotyping", None, "The reference for gVCFs"),
     ],
-    ids=["fastq", "grch37-vcf", "gvcf"],
+    ids=["spark-fastq", "grch37-vcf", "gvcf"],
 )
 def test_a_tool_with_several_jobs_says_the_ones_this_run_did(steps, gatk, picard, hg38):
     """A FASTQ run's GATK aligned the reads; its row does not also claim liftover
@@ -344,14 +365,15 @@ def test_versions_come_from_the_services():
     versions = {"gatk": "The Genome Analysis Toolkit () v4.7.0.0", "pypgx": "0.27.0"}
     components = {
         "pypgx": {"beagle": "5.4 (22Jul22.46e)", "pypgx-bundle": "0.27.0"},
-        "gatk": {"picard": "3.5.0"},
+        "gatk": {"picard": "3.5.0", "bwa": "0.7.19-r1273"},
         "pharmcat": {"bcftools": "1.24"},
         "mtdna-server-2": {"bcftools": "1.19", "phylotree": "phylotree-fu-rcrs@1.3"},
     }
     out = report_credits(CreditRun(), versions, components)
     v = {row["key"]: row["version"] for row in out["software"] + out["data"]}
     assert v["gatk"] == "4.7.0.0"
-    assert v["bwa"] == "in GATK 4.7.0.0"
+    assert v["bwa"] == "0.7.19-r1273"
+    assert v["bwa-gatk"] == "in GATK 4.7.0.0"
     assert v["picard"] == "3.5.0"
     assert v["beagle"] == "5.4 (22Jul22.46e)"
     assert v["htslib"] == "1.24; 1.19 in mtDNA-Server 2"

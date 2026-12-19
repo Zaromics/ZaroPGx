@@ -577,6 +577,38 @@ def app_components() -> Dict[str, str]:
     return found
 
 
+def _engine_of(aligner: Any) -> str:
+    """ "bwa" or "spark" from a gatk_alignment step's ``aligner`` ("bwa mem
+    0.7.19-r1273", "GATK BwaSpark"). A step without one ran before bwa shipped, when
+    BwaSpark was the only aligner."""
+    return "bwa" if str(aligner or "").strip().lower().startswith("bwa") else "spark"
+
+
+def alignment_engine_steps(
+    records: Optional[List[Dict[str, Any]]], completed: frozenset
+) -> frozenset:
+    """``bwa_alignment``/``spark_alignment`` for a FASTQ the run aligned, by the
+    engine its step recorded; ``bwa_realignment``/``spark_realignment`` for ALT loci
+    it re-aligned, by the engine gatk-api's manifest records (that step does not say,
+    and the setting is the install's)."""
+    steps = set()
+    if "gatk_alignment" in completed:
+        output = next(
+            (r.get("output") for r in records or () if r["name"] == "gatk_alignment"),
+            None,
+        )
+        aligner = output.get("aligner") if isinstance(output, dict) else None
+        steps.add(f"{_engine_of(aligner)}_alignment")
+    if "alt_realignment" in completed:
+        try:
+            recorded = (get_components().get("gatk") or {}).get("align_engine")
+        except Exception:
+            recorded = None
+        engine = "bwa" if str(recorded or "").strip().lower() == "bwa" else "spark"
+        steps.add(f"{engine}_realignment")
+    return frozenset(steps)
+
+
 def credit_run_for_job(
     records: Optional[List[Dict[str, Any]]],
     file_type: Optional[str],
@@ -611,6 +643,11 @@ def credit_run_for_job(
     # Not a step either: Nextflow's UnlistedVariants, whose result says it ran.
     if completed is not None and unlisted_checked:
         completed = completed | {"unlisted_variants"}
+    # Which aligner did the aligning, as pseudo-steps: GATK and Picard did it only on
+    # the Spark path, and the two BWA-MEMs are different programs under different
+    # licenses (credits.py).
+    if completed is not None:
+        completed = completed | alignment_engine_steps(records, completed)
     pypgx = next(
         (r.get("output") for r in records or () if r["name"] == "pypgx_analysis"),
         None,
