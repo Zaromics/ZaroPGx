@@ -108,6 +108,8 @@ pypgx:         PyPGx 0.28.0 and fuc 0.38.0 (MIT), https://github.com/sbslee;
 gatk-api:      GATK 4.7.0.0 (Apache-2.0), https://github.com/broadinstitute/gatk,
                with Picard (MIT), HTSJDK (MIT) and BWA-MEM via gatk-bwamem-jni
                (Apache-2.0 build of BWA; BSD-3-Clause bindings);
+               bwa 0.7.19 (GPL-3.0), https://github.com/lh3/bwa, built from the
+               source of its v0.7.19 tag and run as its own program;
                samtools, bcftools and HTSlib 1.25; OpenJDK 21; PyPGx 0.28.0's
                gene table (lexicon/gene-table.csv, MIT, section 1).
 zarohla:       OptiType 1.5.0 (BSD-3-Clause), https://github.com/FRED-2/OptiType,

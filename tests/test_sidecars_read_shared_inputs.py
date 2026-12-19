@@ -348,6 +348,8 @@ def test_align_fastq_holds_shared_reads_to_the_upload_budget(
     image.write_bytes(b"img")
     monkeypatch.setattr(gatk_api, "ALIGN_REFERENCE_FASTA", str(ref))
     monkeypatch.setattr(gatk_api, "ALIGN_INDEX_IMAGE", str(image))
+    for suffix in gatk_api.ALIGN_BWA_INDEX_SUFFIXES:
+        (tmp_path / f"align.fasta{suffix}").write_bytes(b"idx")
     monkeypatch.setattr(gatk_api, "FASTQ_MAX_UPLOAD_BYTES", 10)
     mate1 = shared.root / "uploads" / "r_1.fastq"
     mate2 = shared.root / "uploads" / "r_2.fastq"
@@ -377,6 +379,8 @@ def test_align_fastq_takes_one_mate_by_path_and_one_uploaded(
     image.write_bytes(b"img")
     monkeypatch.setattr(gatk_api, "ALIGN_REFERENCE_FASTA", str(ref))
     monkeypatch.setattr(gatk_api, "ALIGN_INDEX_IMAGE", str(image))
+    for suffix in gatk_api.ALIGN_BWA_INDEX_SUFFIXES:
+        (tmp_path / f"align.fasta{suffix}").write_bytes(b"idx")
     reads = b"@r\nACGT\n+\n"  # 10 bytes
     on_disk = shared.root / "uploads" / "r_2.fastq"
     on_disk.write_bytes(reads)

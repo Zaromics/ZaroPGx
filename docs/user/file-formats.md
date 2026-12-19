@@ -163,7 +163,8 @@ SAM → samtools (BAM conversion) → then as BAM
 ## FASTQ: accepted up to 20 GB
 
 Short-read FASTQ, single-end or an R1/R2 pair uploaded together. ZaroPGx aligns it to GRCh38
-with bwa-mem (bundled in GATK), marks duplicates, then runs the BAM path. The two files of a
+with bwa mem, marks duplicates with samtools, then runs the BAM path (`ALIGN_ENGINE`,
+{doc}`configuration`, chooses GATK's BwaSpark instead). The two files of a
 pair must be mates of one run. The alignment index must have been built first
 (`scripts/build-align-index.sh`; see {doc}`installation`).
 
@@ -185,7 +186,7 @@ Refused, with the reason:
 - **More than the free disk can hold.** Alignment keeps several BAM-sized files at once until it finishes, up to about 9 times the gzipped FASTQ's size in all (measured: 6 times, on 1 GB of reads; an uncompressed FASTQ counts as a third of its size), so the GATK service checks the free disk before it starts and refuses with how much is needed and how much is free.
 - **No detectable sequencing platform.** The platform is read from the read names, which SRA re-exports lose. Upload the original run files, or align the reads yourself.
 
-The limit is about disk and time: alignment is slow, and a whole genome would take hours. Whether duplicate marking fits the GATK service's memory at whole-genome scale has not been tested. An aligned BAM or CRAM is much faster, and a GRCh38 VCF is fastest.
+The limit is about disk and time: alignment is slow, and a whole genome would take hours. Measured on a low-coverage genome (1.3x NA12878, 17.4 million read pairs, 4 CPUs): bwa mem aligned it in 72 minutes in under 9 GB of memory. An aligned BAM or CRAM is much faster, and a GRCh38 VCF is fastest.
 
 ## Consumer genotyping arrays (23andMe, AncestryDNA): accepted, and short
 

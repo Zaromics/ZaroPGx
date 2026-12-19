@@ -702,11 +702,11 @@ def test_to_thread_semaphore_wraps_the_heavy_call_sites():
             ):
                 guarded_to_thread_calls.append(call)
 
-    assert len(guarded_to_thread_calls) == 13, (
-        f"expected 13 semaphore-guarded asyncio.to_thread() calls "
+    assert len(guarded_to_thread_calls) == 15, (
+        f"expected 15 semaphore-guarded asyncio.to_thread() calls "
         f"(cram_to_bam, sam_to_bam, liftover_vcf, bcf_to_vcf, gvcf_to_vcf, "
-        f"align_fastq's index warm-up plus its three GATK steps, and "
-        f"realign_reads' warm-up plus its two), "
+        f"align_fastq's bwa pipe, or its index warm-up plus three GATK steps, and "
+        f"realign_reads' bwa pipe, or its warm-up plus two), "
         f"found {len(guarded_to_thread_calls)}"
     )
     # The audited set of heavy workers each guarded call may drive. Anything
@@ -730,6 +730,9 @@ def test_to_thread_semaphore_wraps_the_heavy_call_sites():
         # 9P-backed mount the mmap otherwise stalls. A multi-GB read, so it takes
         # the same semaphore as the GATK steps it precedes.
         "_warm_index_image",
+        # The bwa engine's pipes per route: bwa mem holding its 5.4 GB index, then
+        # samtools sorting and marking -- the same reason as the GATK steps.
+        "_run_pipes",
     }
     driven = set()
     for call in guarded_to_thread_calls:

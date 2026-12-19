@@ -831,25 +831,77 @@ def test_a_record_from_before_the_realignment_reads_as_it_did():
     assert alt_realignment_diagram_line(output) is None
 
 
-def test_the_credits_name_bwa_and_gatk_for_a_realigned_run():
+@pytest.mark.parametrize("recorded", ["spark", None])
+def test_a_spark_realignment_credits_gatk_s_bwa_and_gatk(recorded, monkeypatch):
+    """The engine is gatk-api's (its manifest records it); an install whose manifest
+    predates the setting had only BwaSpark."""
+    from app.reports import generator
     from app.reports.credits import CREDITS
     from app.reports.generator import credit_run_for_job
 
+    gatk_components = {"align_engine": recorded} if recorded else {}
+    monkeypatch.setattr(generator, "get_components", lambda: {"gatk": gatk_components})
     records = [
         {"name": "pypgx_bam2vcf", "status": "completed", "output": _realigned_output()},
         {"name": "pypgx_analysis", "status": "completed", "output": {}},
     ]
     run = credit_run_for_job(records, "bam")
     by_key = {credit.key: credit for credit in CREDITS}
-    assert by_key["bwa"].when(run) and by_key["gatk"].when(run)
-    assert by_key["bwa"].used_for_in(run) == (
+    assert by_key["bwa-gatk"].when(run) and by_key["gatk"].when(run)
+    assert not by_key["bwa"].when(run)
+    assert by_key["bwa-gatk"].used_for_in(run) == (
         "Aligns to GRCh38, with GATK's BwaSpark, the CYP2D6 and UGT2B loci's reads"
     )
     assert by_key["gatk"].used_for_in(run) == (
         "Re-alignment of the CYP2D6 and UGT2B loci"
     )
     plain = credit_run_for_job(records[1:], "bam")
-    assert not by_key["bwa"].when(plain)
+    assert not by_key["bwa-gatk"].when(plain)
+
+
+def test_a_bwa_realignment_credits_bwa_alone(monkeypatch):
+    from app.reports import generator
+    from app.reports.credits import CREDITS
+    from app.reports.generator import credit_run_for_job
+
+    monkeypatch.setattr(
+        generator, "get_components", lambda: {"gatk": {"align_engine": "bwa"}}
+    )
+    records = [
+        {"name": "pypgx_bam2vcf", "status": "completed", "output": _realigned_output()},
+    ]
+    run = credit_run_for_job(records, "bam")
+    by_key = {credit.key: credit for credit in CREDITS}
+    assert by_key["bwa"].when(run)
+    assert not by_key["bwa-gatk"].when(run) and not by_key["gatk"].when(run)
+    assert by_key["bwa"].used_for_in(run) == (
+        "Aligns to GRCh38 the CYP2D6 and UGT2B loci's reads"
+    )
+
+
+@pytest.mark.parametrize(
+    "aligner, credited, not_credited",
+    [
+        ("bwa mem 0.7.19-r1273", {"bwa"}, {"bwa-gatk", "gatk", "picard"}),
+        ("GATK BwaSpark", {"bwa-gatk", "gatk", "picard"}, {"bwa"}),
+        # A FASTQ aligned before bwa shipped: BwaSpark was all there was.
+        (None, {"bwa-gatk", "gatk", "picard"}, {"bwa"}),
+    ],
+    ids=["bwa", "spark", "before-the-setting"],
+)
+def test_a_fastq_run_credits_the_aligner_its_step_recorded(
+    aligner, credited, not_credited
+):
+    from app.reports.credits import CREDITS
+    from app.reports.generator import credit_run_for_job
+
+    output = {"aligner": aligner} if aligner else {}
+    run = credit_run_for_job(
+        [{"name": "gatk_alignment", "status": "completed", "output": output}], "fastq"
+    )
+    by_key = {credit.key: credit for credit in CREDITS}
+    assert {key for key in credited if by_key[key].when(run)} == credited
+    assert not {key for key in not_credited if by_key[key].when(run)}
 
 
 # --------------------------------------------------------------------------
@@ -859,6 +911,8 @@ def test_the_credits_name_bwa_and_gatk_for_a_realigned_run():
 
 @pytest.fixture()
 def gatk(gatk_api, monkeypatch, tmp_path):  # noqa: F811
+    """The Spark path (ALIGN_ENGINE=spark), GATK's steps stubbed."""
+    monkeypatch.setenv("ALIGN_ENGINE", "spark")
     fasta = tmp_path / "ref.fasta"
     fasta.write_text(">chr1\nACGT\n", encoding="utf-8")
     image = tmp_path / "ref.fasta.img"
@@ -929,3 +983,86 @@ def test_realign_reads_refusals(gatk, client, monkeypatch):  # noqa: F811
     assert resp.status_code == 503
     assert "build-align-index.sh" in resp.json()["detail"]
     assert ran == []
+
+
+# --- /realign-reads with bwa mem, the default engine ------------------------------
+
+
+def _fake_samtools(header, qc_failed):
+    def run(argv, *args, **kwargs):
+        if argv[:3] == ["samtools", "view", "-H"]:
+            return subprocess.CompletedProcess(argv, 0, header, "")
+        if argv[:4] == ["samtools", "view", "-f", "0x200"]:
+            return subprocess.CompletedProcess(argv, 0, qc_failed, "")
+        raise AssertionError(argv)
+
+    return run
+
+
+def test_bwa_realignment_keeps_read_groups_and_leaves_qc_failed_pairs_out(
+    gatk_api, monkeypatch, tmp_path  # noqa: F811
+):
+    """bwa reads FASTQ, so RG goes through as a comment (-T RG, then -C) and the @RG
+    lines through -H; a QC-failed read would lose its flag in FASTQ and be counted,
+    so it is left out with its mate, by name."""
+    header = "@HD\tVN:1.6\tSO:queryname\n@RG\tID:g1\tSM:s\n@RG\tID:g2\tSM:s\n"
+    failed = "r7\t589\t*\t0\t0\t*\t*\t0\t0\tACGT\tIIII\tRG:Z:g1\n"
+    monkeypatch.setattr(gatk_api.subprocess, "run", _fake_samtools(header, failed))
+    stages = gatk_api._realign_bwa_stages(
+        "t", str(tmp_path / "u.bam"), True, str(tmp_path / "m.bam"), str(tmp_path)
+    )
+    align, mark = stages
+    select, fastq, bwa = align[0], align[1], align[2]
+    assert select[:3] == ["samtools", "view", "-u"]
+    names = select[select.index("-N") + 1]
+    assert names.startswith("^") and Path(names[1:]).read_text() == "r7\n"
+    assert fastq == ["samtools", "fastq", "-T", "RG", "-"]
+    assert bwa[:2] == ["bwa", "mem"] and "-p" in bwa and "-C" in bwa
+    groups = Path(bwa[bwa.index("-H") + 1]).read_text()
+    assert groups == "@RG\tID:g1\tSM:s\n@RG\tID:g2\tSM:s\n"
+    assert bwa[-1] == "-"
+    assert mark[-1][:2] == ["samtools", "markdup"]
+    assert mark[-1][-1] == str(tmp_path / "m.bam")
+
+
+def test_bwa_realignment_of_single_reads_with_nothing_failed(
+    gatk_api, monkeypatch, tmp_path  # noqa: F811
+):
+    monkeypatch.setattr(
+        gatk_api.subprocess, "run", _fake_samtools("@RG\tID:g1\tSM:s\n", "")
+    )
+    stages = gatk_api._realign_bwa_stages(
+        "t", str(tmp_path / "u.bam"), False, str(tmp_path / "m.bam"), str(tmp_path)
+    )
+    assert "-N" not in stages[0][0]
+    assert "-p" not in stages[0][2]
+
+
+def test_realign_reads_with_bwa_needs_no_index_image(
+    gatk_api, client, monkeypatch, tmp_path  # noqa: F811
+):
+    monkeypatch.delenv("ALIGN_ENGINE", raising=False)
+    fasta = tmp_path / "ref.fasta"
+    fasta.write_text(">chr1\nACGT\n", encoding="utf-8")
+    for suffix in gatk_api.ALIGN_BWA_INDEX_SUFFIXES:
+        Path(str(fasta) + suffix).write_bytes(b"x")
+    monkeypatch.setattr(gatk_api, "ALIGN_REFERENCE_FASTA", str(fasta))
+    monkeypatch.setattr(gatk_api, "ALIGN_INDEX_IMAGE", "/nonexistent.img")
+    monkeypatch.setattr(
+        gatk_api.subprocess, "run", _fake_samtools("@RG\tID:g1\tSM:s\n", "")
+    )
+    ran = []
+
+    def fake_pipe(job_label, stages, label):
+        ran.append(label)
+        Path(stages[-1][-1]).write_bytes(b"\x1f\x8bmarked")
+
+    monkeypatch.setattr(gatk_api, "_run_pipe", fake_pipe)
+    resp = client.post(
+        "/realign-reads",
+        files={"file": ("reads.bam", UBAM, "application/octet-stream")},
+        data={"paired": "true"},
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.content == b"\x1f\x8bmarked"
+    assert ran == ["bwa mem", "bwa mem"]

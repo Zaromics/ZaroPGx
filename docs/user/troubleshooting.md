@@ -64,8 +64,9 @@ the cache to staged genomes only on a start-up run, and its `/start-download` an
 `already_completed`. Remove that line from `.env` or set it to `true`, then
 `docker compose up -d genome-downloader`; it fetches only the cache.
 
-**FASTQ: "The bwa-mem index image is not present".** Build the alignment index once:
-`./scripts/build-align-index.sh`.
+**FASTQ: "ALIGN_ENGINE=bwa needs bwa's index, and it is not built".** Build the alignment
+index once: `./scripts/build-align-index.sh`. With `ALIGN_ENGINE=spark` the message names
+GATK's index image instead; build that with `ALIGN_ENGINE=spark ./scripts/build-align-index.sh`.
 
 **The report flags CYP2D6 or UGT2B15 for reads on ALT contigs, not re-aligned.** The
 alignment put 20 or more of that locus's reads on GRCh38's ALT contigs as their primary
