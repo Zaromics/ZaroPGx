@@ -52,12 +52,11 @@ though there might be variants". So a 23andMe v5 file, which carries no
 ``rs3892097``, yields ``CYP2D6 *1/*1`` and the report tells a ``*4/*4`` poor
 metaboliser they metabolise codeine and tamoxifen normally.
 
-Measured coverage of PharmCAT's 1,226 positions (2026-08-31, from each vendor's
-published manifest -- a union of every chip revision, so an upper bound): 23andMe
-v5 229 (18.7%), of which 222 SNVs; AncestryDNA v2 380 (31.0%). Of the 157 CYP2D6
-positions: 25 and 14 respectively.
+No vendor publishes its chip's content, so no count of PharmCAT's positions on a chip
+is quoted in advance; the report counts the file's own.
 """
 
+import re
 import uuid
 
 import pytest
@@ -199,24 +198,6 @@ def test_the_plan_names_the_vendor_rather_than_calling_it_unrecognized(file_type
     assert "Unrecognized" not in text
 
 
-@pytest.mark.parametrize(
-    "file_type,positions,cyp2d6",
-    [
-        (FileType.TWENTYTHREE_AND_ME, "229", "25"),
-        (FileType.ANCESTRY_DNA, "380", "14"),
-    ],
-)
-def test_the_plan_carries_the_measured_numbers(file_type, positions, cyp2d6):
-    """Not "limited variant coverage" -- the counts, and the denominator. They were the
-    argument for refusing and they are now the expectation set before the job runs."""
-    text = " ".join(_workflow_for(file_type)["warnings"])
-
-    assert positions in text
-    assert "1,226" in text
-    assert cyp2d6 in text
-    assert "157" in text
-
-
 @pytest.mark.parametrize("file_type", ARRAY_TYPES)
 def test_the_plan_states_how_the_confident_wrong_answer_is_prevented(file_type):
     """Low coverage alone argues for an incomplete report, which a user may reasonably
@@ -278,20 +259,37 @@ def test_the_copy_still_names_the_better_inputs(file_type):
         assert better in text
 
 
-def test_only_23andme_names_variants_we_actually_audited():
-    """AncestryDNA's per-variant absences were never audited, so its copy gives
-    counts and stops. Naming variants we have not checked for would be the same
-    kind of confident-sounding invention the refusal exists to prevent."""
+def test_only_23andme_names_variants_observed_missing():
+    """A variant is named as absent only where it has been observed absent: rs3892097
+    and rs1065852 from 23andMe v5 raw-data files and from every GSA revision. Nothing
+    has been observed about AncestryDNA's chip, so its copy names no variant."""
     twentythree = " ".join(_workflow_for(FileType.TWENTYTHREE_AND_ME)["warnings"])
     ancestry = " ".join(_workflow_for(FileType.ANCESTRY_DNA)["warnings"])
 
     assert "rs3892097" in twentythree
     assert "rs1065852" in twentythree
     assert "rs3892097" not in ancestry
-    # The two that ARE absent from every vendor and version are said for both.
     for text in (twentythree, ancestry):
-        assert "rs35742686" in text
+        # The TA repeat is no sequence a chip reports, on any chip.
         assert "rs3064744" in text
+        # rs35742686 (CYP2D6*3) was once said to be absent from every chip of both
+        # vendors. Published files carry it on 23andMe v4 and on AncestryDNA, and GSA
+        # v2 carries it, so it is named nowhere.
+        assert "rs35742686" not in text
+
+
+@pytest.mark.parametrize("file_type", ARRAY_TYPES)
+def test_no_chip_coverage_figure_is_quoted_in_advance(file_type):
+    """No vendor publishes its chip's content, so a count of PharmCAT's positions on a
+    chip could only be a guess. The report counts the file's own instead."""
+    text = " ".join(
+        _workflow_for(file_type)["warnings"]
+        + _workflow_for(file_type)["recommendations"]
+    )
+
+    assert "the report says how many" in text
+    assert not re.search(r"\d+ of (the )?[\d,]+ positions|\d+(\.\d+)?% of", text)
+    assert "manifest" not in text.lower()
 
 
 # --- end to end through the real endpoint ------------------------------------

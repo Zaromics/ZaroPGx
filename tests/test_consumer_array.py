@@ -343,7 +343,7 @@ def test_a_consumer_array_is_accepted_and_plans_its_conversion(vendor):
     assert workflow["needs_array_conversion"] is True
     assert workflow["needs_gatk"] is True
     assert workflow["needs_report"] is True
-    # Analyzed, and provisionally: under a fifth of PharmCAT's positions.
+    # Analyzed, and provisionally: on a fraction of PharmCAT's positions.
     assert workflow["is_provisional"] is True
 
 
@@ -382,9 +382,9 @@ def test_the_plan_says_what_the_chip_cannot_give():
     workflow = _array_workflow(FileType.TWENTYTHREE_AND_ME)
     text = " ".join(workflow["warnings"] + workflow["recommendations"]).lower()
 
-    # the measured ceiling, before the job runs
-    assert "229 of the 1,226" in text or "229" in text
-    assert "18.7%" in text
+    # the file's own coverage, counted when it is read; no vendor figure in advance
+    assert "the report says how many" in text
+    assert "229" not in text and "1,226" not in text
     # what no chip can do, and why PyPGx is not the answer to it
     assert "duplications or deletions" in text
     assert "a chip has no reads" in text
