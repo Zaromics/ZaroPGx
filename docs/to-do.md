@@ -346,9 +346,13 @@ curated: true
     `genes=neuropsychopharmacogenes` was refused as an unsupported gene; a new
     `resolve_gene_selection()` takes a set, else a category, else a 400. Found while
     adding `pypgx_preferred_genes`, which reads `load_config()` directly.
-  - CYP2D6 and CYP2A6 have no second caller in the stack, so their seven wrong calls on
-    GeT-RM went unchallenged. Say so in the report when nothing corroborates a call,
-    rather than printing it as flatly as a corroborated one.
+  - [DONE Dec 2026] CYP2D6 and CYP2A6 have no second caller in the stack, so their seven
+    wrong calls on GeT-RM went unchallenged. A PyPGx call of either now carries "Single
+    caller (PyPGx); not independently confirmed" beside it, and one informational alert
+    states the limitation: no second caller or orthogonal method, and, where copy number
+    was measured, the limited accuracy of short-read structural-variant calling
+    (`app/reports/single_caller.py`). A second caller that could actually disagree, such
+    as StellarPGx run as a disagreement detector, is still open.
 ### HLA Typing
   - [DONE Sep 2026] ZaroHLA types HLA-A/B/C from the aligned BAM on every alignment lane, a
     FASTQ after its alignment to GRCh38; the raw-FASTQ OptiType route was removed (3f53a38).
