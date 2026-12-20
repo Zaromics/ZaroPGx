@@ -118,10 +118,7 @@ from app.reports.tier1_gate import (
 )
 from app.services.pharmcat_data_service import PharmCATDataService
 from app.utils.env import env_flag
-from app.utils.literature import (
-    format_literature_reference,
-    format_literature_references,
-)
+from app.utils.literature import format_literature_references
 from app.utils.pharmcat_assume_ref import (
     ALIGNMENT_INPUT_TYPES,
     EXPLICIT_CALL_INPUT_TYPES,
@@ -135,9 +132,6 @@ from app.visualizations.job_workflow import (
     to_mermaid,
 )
 from app.visualizations.workflow_diagram import render_with_kroki
-
-# Keep below import commented out; this prevents circular import
-# from app.reports.pdf_generators import generate_pdf_report_dual_lane
 
 # FHIR Export - imported lazily to avoid circular imports; see fhir_export_enabled()
 # below and the FHIRExportService import inside generate_report. There is no
@@ -214,23 +208,6 @@ def get_license_url() -> str:
 
 def get_source_url() -> str:
     return os.getenv("SOURCE_URL", "https://github.com/Zaromics/ZaroPGx")
-
-
-def _normalize_version_text(version_text: str) -> str:
-    """Extract a clean, numeric version string from arbitrary text.
-
-    Examples:
-    - "The Genome Analysis Toolkit () v4.7.0.0" -> "4.7.0.0"
-    - "v6.8.0" -> "6.8.0"
-    - "3.0.0" -> "3.0.0"
-    - "N/A" -> "N/A"
-    """
-    if not version_text:
-        return "N/A"
-    text = str(version_text).strip()
-    # Find the first dotted numeric sequence (at least major.minor)
-    match = re.search(r"\d+(?:\.\d+)+", text)
-    return match.group(0) if match else text
 
 
 def _responsive_svg(svg_str: str) -> str:
@@ -797,7 +774,7 @@ REPORT_CONFIG = {
     "write_tsv": True,  # Generate TSV export
     # Visualization assets
     "write_workflow_svg": True,  # Write workflow.svg alongside report outputs
-    "write_workflow_png": True,  # Also write workflow.png for robust PDF embedding
+    "write_workflow_png": True,  # Also write workflow.png for the PDF to embed
     # PharmCAT original reports - now controlled by environment variables
     "show_pharmcat_html_report": INCLUDE_PHARMCAT_HTML,  # Original HTML report from PharmCAT
     "show_pharmcat_json_report": INCLUDE_PHARMCAT_JSON,  # Original JSON report from PharmCAT
@@ -2367,7 +2344,7 @@ def render_pdf_document(html_content: str):
             stylesheets.append(CSS(filename=CSS_FILE, font_config=FontConfiguration()))
         else:
             stylesheets.append(CSS(filename=CSS_FILE))
-    # Enhanced print-safe defaults via inline CSS for better workflow diagram handling
+    # Print-safe defaults via inline CSS for the workflow diagram
     # Focus on PNG image rendering which works reliably in WeasyPrint
     pdf_css = """
         @page {
@@ -3750,7 +3727,6 @@ def generate_report(
             logger.info(
                 f"Attempting to get PharmCAT data from database for job {job_id}"
             )
-            logger.info(f"Database session type: {type(db_session)}")
             pharmcat_service = PharmCATDataService(db_session)
             data = pharmcat_service.get_pharmcat_data_for_workflow(job_id)
             if data:
@@ -4098,11 +4074,8 @@ def generate_report(
         else:
             enhanced_diplotypes.append(diplotype)
 
-    # Update the data with enhanced diplotypes
     data["genes"] = enhanced_diplotypes
-    logger.info(
-        f"Enhanced {len(enhanced_diplotypes)} diplotypes with tool source information"
-    )
+    logger.info(f"Recorded the calling tool on {len(enhanced_diplotypes)} diplotypes")
 
     # Optionally prepare Executive Summary rows from TSV
     execsum_rows_from_tsv = []
@@ -4982,7 +4955,7 @@ def generate_report(
             )
 
             # Log what we have for the template
-            logger.info(f"Workflow content prepared for HTML template:")
+            logger.info("Workflow content prepared for HTML template:")
             logger.info(f"  Kroki Mermaid SVG: {len(workflow_kroki_svg_in_html)} chars")
             logger.info(f"  PNG data URI: {len(workflow_png_data_uri_html)} chars")
             logger.info(f"  HTML fallback: {len(workflow_html_fallback_html)} chars")
@@ -5104,10 +5077,10 @@ def generate_report(
                     workflow_html_fallback=workflow_html_fallback_html,
                 )
                 logger.info(
-                    f"✓ Template rendered successfully, HTML content length: {len(html_content)}"
+                    f"Template rendered successfully, HTML content length: {len(html_content)}"
                 )
             except Exception as e:
-                logger.error(f"✗ Template rendering failed: {str(e)}", exc_info=True)
+                logger.error(f"Template rendering failed: {str(e)}", exc_info=True)
                 # Try to provide more context about what might be missing
                 logger.error(f"Template data keys: {list(template_data.keys())}")
                 logger.error(
@@ -5123,9 +5096,9 @@ def generate_report(
             try:
                 with open(html_path, "w", encoding="utf-8") as f:
                     f.write(html_content)
-                logger.info(f"✓ HTML report written to file: {html_path}")
+                logger.info(f"HTML report written to file: {html_path}")
             except Exception as e:
-                logger.error(f"✗ Failed to write HTML report to file: {str(e)}")
+                logger.error(f"Failed to write HTML report to file: {str(e)}")
                 raise
 
             # Add to report paths
@@ -5142,7 +5115,7 @@ def generate_report(
                 )
                 data["workflow_svg_url"] = report_paths["workflow_svg_path"]
                 logger.info(
-                    f"✓ Workflow SVG URL added: {report_paths['workflow_svg_path']}"
+                    f"Workflow SVG URL added: {report_paths['workflow_svg_path']}"
                 )
 
             png_path = os.path.join(report_dir, workflow_png_filename)
@@ -5152,10 +5125,10 @@ def generate_report(
                 )
                 data["workflow_png_url"] = report_paths["workflow_png_path"]
                 logger.info(
-                    f"✓ Workflow PNG URL added: {report_paths['workflow_png_path']}"
+                    f"Workflow PNG URL added: {report_paths['workflow_png_path']}"
                 )
 
-            logger.info(f"=== HTML REPORT GENERATION COMPLETE ===")
+            logger.info("=== HTML REPORT GENERATION COMPLETE ===")
         else:
             logger.info("HTML report generation disabled in config")
 
@@ -5200,13 +5173,13 @@ def generate_report(
                 try:
                     generate_pdf_from_html(pdf_html_content, pdf_path)
                     logger.info(
-                        f"✓ PDF report generated successfully using WeasyPrint: {pdf_path}"
+                        f"PDF report generated successfully using WeasyPrint: {pdf_path}"
                     )
                     pdf_generated = True
                 except Exception as e:
-                    logger.error(f"✗ WeasyPrint PDF generation failed: {str(e)}")
+                    logger.error(f"WeasyPrint PDF generation failed: {str(e)}")
                     if PDF_FALLBACK:
-                        logger.info("🔄 Attempting ReportLab fallback...")
+                        logger.info("Attempting ReportLab fallback...")
                         try:
                             # Lazy import avoids circular import with pdf_generators
                             from app.reports.pdf_generators import (
@@ -5220,16 +5193,16 @@ def generate_report(
                             )
                             if result["success"]:
                                 logger.info(
-                                    f"✓ PDF generated successfully using ReportLab fallback: {result['generator_used']}"
+                                    f"PDF generated successfully using ReportLab fallback: {result['generator_used']}"
                                 )
                                 pdf_generated = True
                             else:
                                 logger.error(
-                                    f"✗ ReportLab fallback also failed: {result['error']}"
+                                    f"ReportLab fallback also failed: {result['error']}"
                                 )
                         except Exception as fallback_error:
                             logger.error(
-                                f"✗ ReportLab fallback failed: {str(fallback_error)}"
+                                f"ReportLab fallback failed: {str(fallback_error)}"
                             )
 
             elif PDF_ENGINE == "reportlab":
@@ -5244,38 +5217,38 @@ def generate_report(
                     )
                     if result["success"]:
                         logger.info(
-                            f"✓ PDF report generated successfully using ReportLab: {result['generator_used']}"
+                            f"PDF report generated successfully using ReportLab: {result['generator_used']}"
                         )
                         pdf_generated = True
                     else:
                         logger.error(
-                            f"✗ ReportLab PDF generation failed: {result['error']}"
+                            f"ReportLab PDF generation failed: {result['error']}"
                         )
                         if PDF_FALLBACK:
-                            logger.info("🔄 Attempting WeasyPrint fallback...")
+                            logger.info("Attempting WeasyPrint fallback...")
                             try:
                                 generate_pdf_from_html(pdf_html_content, pdf_path)
                                 logger.info(
-                                    f"✓ PDF generated successfully using WeasyPrint fallback"
+                                    "PDF generated successfully using WeasyPrint fallback"
                                 )
                                 pdf_generated = True
                             except Exception as fallback_error:
                                 logger.error(
-                                    f"✗ WeasyPrint fallback failed: {str(fallback_error)}"
+                                    f"WeasyPrint fallback failed: {str(fallback_error)}"
                                 )
                 except Exception as e:
-                    logger.error(f"✗ ReportLab PDF generation failed: {str(e)}")
+                    logger.error(f"ReportLab PDF generation failed: {str(e)}")
                     if PDF_FALLBACK:
-                        logger.info("🔄 Attempting WeasyPrint fallback...")
+                        logger.info("Attempting WeasyPrint fallback...")
                         try:
                             generate_pdf_from_html(pdf_html_content, pdf_path)
                             logger.info(
-                                f"✓ PDF generated successfully using WeasyPrint fallback"
+                                "PDF generated successfully using WeasyPrint fallback"
                             )
                             pdf_generated = True
                         except Exception as fallback_error:
                             logger.error(
-                                f"✗ WeasyPrint fallback failed: {str(fallback_error)}"
+                                f"WeasyPrint fallback failed: {str(fallback_error)}"
                             )
 
             # Add to report paths if PDF was generated
@@ -5288,7 +5261,7 @@ def generate_report(
                 try:
                     txt_path = pdf_path.replace(".pdf", ".txt")
                     with open(txt_path, "w", encoding="utf-8") as f:
-                        f.write(f"PDF GENERATION FAILED: All engines failed\n\n")
+                        f.write("PDF GENERATION FAILED: All engines failed\n\n")
                         f.write("Report content would be here.\n")
                         f.write("Please check the HTML report instead.\n")
                     logger.info(f"Created fallback text file: {txt_path}")
@@ -5373,11 +5346,11 @@ def generate_report(
                             if fmt == "json":
                                 report_paths["fhir_json_path"] = url
                                 data["fhir_json_url"] = url
-                                logger.info(f"✓ FHIR JSON export generated: {url}")
+                                logger.info(f"FHIR JSON export generated: {url}")
                             elif fmt == "xml":
                                 report_paths["fhir_xml_path"] = url
                                 data["fhir_xml_url"] = url
-                                logger.info(f"✓ FHIR XML export generated: {url}")
+                                logger.info(f"FHIR XML export generated: {url}")
 
                         # Mark workflow as having FHIR export
                         data["exported_to_fhir"] = True
@@ -5441,7 +5414,7 @@ def generate_report(
         # Add the processed data to the report paths for reference
         report_paths["processed_data"] = data
 
-        logger.info(f"Report generation completed successfully")
+        logger.info("Report generation completed successfully")
         logger.info(f"Generated {len(report_paths)} report paths")
         logger.info(f"Report paths keys: {list(report_paths.keys())}")
 
