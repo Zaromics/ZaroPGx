@@ -4,9 +4,7 @@ import json
 import logging
 import re
 import shutil
-import time
 import uuid
-import csv
 import psutil
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -237,32 +235,6 @@ def _publish_version_manifest() -> None:
 
 _publish_version_manifest()
 
-# --------------------------------------------------------------------------
-# Upload filename sanitising
-# --------------------------------------------------------------------------
-# `file.filename` arrives in the multipart body and nothing upstream of this
-# service constrains it. The Nextflow HLA processes post `-F file=@<staged
-# name>` (pipelines/pgx/main.nf), and that staged name derives from the
-# patient's own upload, so joining it onto the job directory made it a
-# path-write primitive: `../` walks out of TEMP_DIR, and `*`, `?`, `[...]` and
-# `{...}` survive into paths that later reach glob-expanding code -- an upload
-# filename doing exactly that in the Nextflow lane produced a verified
-# cross-patient disclosure. This service runs no `shell=True`, so it was never
-# command injection here; the write primitive is reason enough on its own.
-#
-# DOCUMENTED DUPLICATE of docker/pypgx/pypgx_wrapper.py's ALLOWED_UPLOAD_SUFFIXES
-# and safe_upload_name(): same tuple in the same order, same fallback
-# semantics, same uuid4-hex stem. It is copied rather than imported because
-# these are separate images and this module is imported before sys.path is
-# extended with the shared /job-client directory -- the same argument the
-# bounded-logging block above makes. The copy is held honest by
-# tests/test_command_injection_hardening.py, which execs both implementations
-# out of their sources and asserts they choose the same suffix for the same
-# name; an undocumented divergence is what that test exists to prevent.
-#
-# Longest suffixes first: `.vcf.gz` must win over `.vcf`, and `.fastq.gz` over
-# `.fastq` -- OptiType is a FASTQ consumer, so the gzipped FASTQ suffixes are
-# the ones that matter most here.
 # The HLA class I genes OptiType types -- HLA-A, -B and -C -- as GRCh38 gene loci
 # (Ensembl), each padded by 1 kb. The probe asks about THESE, not the whole 5 Mb MHC it
 # used to: a panel FASTQ re-aligned against the no-ALT reference put two MAPQ-0 strays
@@ -318,6 +290,32 @@ _BUILD_ALIASES = {
     "b37": "GRCh37",
 }
 
+# --------------------------------------------------------------------------
+# Upload filename sanitising
+# --------------------------------------------------------------------------
+# `file.filename` arrives in the multipart body and nothing upstream of this
+# service constrains it. The Nextflow HLA processes post `-F file=@<staged
+# name>` (pipelines/pgx/main.nf), and that staged name derives from the
+# patient's own upload, so joining it onto the job directory made it a
+# path-write primitive: `../` walks out of TEMP_DIR, and `*`, `?`, `[...]` and
+# `{...}` survive into paths that later reach glob-expanding code -- an upload
+# filename doing exactly that in the Nextflow lane produced a verified
+# cross-patient disclosure. This service runs no `shell=True`, so it was never
+# command injection here; the write primitive is reason enough on its own.
+#
+# DOCUMENTED DUPLICATE of docker/pypgx/pypgx_wrapper.py's ALLOWED_UPLOAD_SUFFIXES
+# and safe_upload_name(): same tuple in the same order, same fallback
+# semantics, same uuid4-hex stem. It is copied rather than imported because
+# these are separate images and this module is imported before sys.path is
+# extended with the shared /job-client directory -- the same argument the
+# bounded-logging block above makes. The copy is held honest by
+# tests/test_command_injection_hardening.py, which execs both implementations
+# out of their sources and asserts they choose the same suffix for the same
+# name; an undocumented divergence is what that test exists to prevent.
+#
+# Longest suffixes first: `.vcf.gz` must win over `.vcf`, and `.fastq.gz` over
+# `.fastq` -- OptiType is a FASTQ consumer, so the gzipped FASTQ suffixes are
+# the ones that matter most here.
 ALLOWED_UPLOAD_SUFFIXES = (
     ".vcf.gz",
     ".vcf.bgz",

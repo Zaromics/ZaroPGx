@@ -1,5 +1,4 @@
 import asyncio
-import csv
 import functools
 import json
 import logging
@@ -13,7 +12,6 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-import psutil
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
@@ -141,7 +139,7 @@ logger = logging.getLogger("mtdna")
 _warn_about_unopened_logs(logger)
 
 sys.path.append("/mtdna-lib")
-# MitoBuild is imported here (not only in the alignment branch) because Task 8's
+# MitoBuild is imported here (not only in the alignment branch) because
 # _call_from_alignment compares against MitoBuild.HG19 and MitoBuild.GRCH38.
 from mtdna.builds import (  # noqa: E402
     MitoBuild,
@@ -410,8 +408,7 @@ async def _call_from_vcf(
     see `_call_from_alignment` for the branch that actually has the inputs.
     """
     # Classify from the VCF's OWN ##contig header, not from build_name.
-    # file_processor._normalize_reference_genome maps "hg19" -> "GRCh37"
-    # (file_processor.py:611-612) -- deliberately, because the two builds are
+    # The app reports "hg19" as "GRCh37" -- deliberately, because the two builds are
     # identical across the autosomes and differ only in contig naming. chrM is
     # the one contig where that is false, so by the time a build label reaches
     # this service the hg19/b37 distinction is already gone. Trusting it would
