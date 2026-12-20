@@ -5037,6 +5037,15 @@ GVCF_MIN_REF_READS = 7
 GVCF_MAX_OTHER_FRACTION = 0.05
 GVCF_MIN_VARIANT_GQ = 20
 GVCF_MIN_VARIANT_QUAL = 30
+# ...except for a DeepVariant-class gVCF (`<*>` blocks), where the QUAL bar does not
+# apply. GenotypeGVCFs recomputes QUAL from the caller's PLs with GATK's own prior,
+# which suits HaplotypeCaller's PLs and not DeepVariant's: DeepVariant's are calibrated
+# and stop in the 50s, so a confident het's QUAL lands near 30 minus the prior.
+# MEASURED on DeepVariant 1.10's public HG003 WGS gVCF (2026-12-14): GATK genotyped all
+# 21 of DeepVariant's PASS calls at PharmCAT's positions exactly as DeepVariant did, GQ
+# 22 to 50, but QUAL 9.4 to 29.6 on 13 of them -- DPYD c.1627A>G, CYP2C19 *17, UGT1A1
+# *80 and *28, CYP2B6 *6's 516G>T and 785A>G among them -- and the QUAL bar no-called
+# all 13. GQ is the confidence in the genotype the row states, and is kept.
 
 
 def _as_int(value):
@@ -5057,8 +5066,11 @@ def _allowed_other_reads(total):
     return int(total * GVCF_MAX_OTHER_FRACTION)
 
 
-def _gvcf_row_status(fields):
-    """'reference', 'variant', 'uncertain' or 'missing', for one row of the PGx pass."""
+def _gvcf_row_status(fields, min_variant_qual=GVCF_MIN_VARIANT_QUAL):
+    """'reference', 'variant', 'uncertain' or 'missing', for one row of the PGx pass.
+
+    min_variant_qual None: a variant is judged on GQ alone (a DeepVariant-class gVCF;
+    see GVCF_MIN_VARIANT_QUAL)."""
     if len(fields) < 10:
         return 'missing'
     fmt = dict(zip(fields[8].split(':'), fields[9].split(':')))
@@ -5071,7 +5083,10 @@ def _gvcf_row_status(fields):
         qual = _as_float(fields[5])
         if (
             gq is not None and gq >= GVCF_MIN_VARIANT_GQ
-            and qual is not None and qual >= GVCF_MIN_VARIANT_QUAL
+            and (
+                min_variant_qual is None
+                or (qual is not None and qual >= min_variant_qual)
+            )
         ):
             return 'variant'
         return 'uncertain'
@@ -5787,7 +5802,12 @@ def vcf_header_has(path, line):
     return False
 
 
-def judge_pgx_pass(pgx_vcf_text_lines, positions_path, contested=()):
+def judge_pgx_pass(
+    pgx_vcf_text_lines,
+    positions_path,
+    contested=(),
+    min_variant_qual=GVCF_MIN_VARIANT_QUAL,
+):
     """PharmCAT's positions in the PGx pass, as PharmCAT can read them, honestly.
 
     Each row is judged by _gvcf_row_status. Then, at every PharmCAT position:
@@ -5858,7 +5878,7 @@ def judge_pgx_pass(pgx_vcf_text_lines, positions_path, contested=()):
         pos = _as_int(f[1]) if len(f) >= 10 else None
         if pos is None:
             continue
-        status = _gvcf_row_status(f)
+        status = _gvcf_row_status(f, min_variant_qual)
         for base in range(pos, pos + max(1, len(f[3]))):
             before = base_status.get((f[0], base))
             base_status[(f[0], base)] = status if before in (None, status) else 'uncertain'
@@ -5898,7 +5918,7 @@ def judge_pgx_pass(pgx_vcf_text_lines, positions_path, contested=()):
         done.add(key)
         rows = by_key[key]
         pharmcat = known.get(key)
-        statuses = [_gvcf_row_status(r) for r in rows]
+        statuses = [_gvcf_row_status(r, min_variant_qual) for r in rows]
 
         if not pharmcat:
             for r, status in zip(rows, statuses):
@@ -5991,10 +6011,15 @@ def judge_pgx_pass(pgx_vcf_text_lines, positions_path, contested=()):
     )
 
 
-def rewrite_homref_to_pharmcat_alleles(pgx_vcf_text_lines, positions_path, contested=()):
+def rewrite_homref_to_pharmcat_alleles(
+    pgx_vcf_text_lines,
+    positions_path,
+    contested=(),
+    min_variant_qual=GVCF_MIN_VARIANT_QUAL,
+):
     """judge_pgx_pass's PharmCAT lines alone: (lines, rewritten, left as no-calls)."""
     lines, _, rewritten, demoted = judge_pgx_pass(
-        pgx_vcf_text_lines, positions_path, contested
+        pgx_vcf_text_lines, positions_path, contested, min_variant_qual
     )
     return lines, rewritten, demoted
 
@@ -6167,7 +6192,13 @@ def convert_gvcf_to_vcf(
     contested = gvcf_contested_spans(job_label, staged, positions_path, work_dir)
     with _open_vcf_text(pgx_vcf) as handle:
         fixed_lines, general_lines, n_homref_rewritten, n_positions_uncertain = (
-            judge_pgx_pass(handle.readlines(), positions_path, contested)
+            judge_pgx_pass(
+                handle.readlines(),
+                positions_path,
+                contested,
+                # GQ alone for a DeepVariant-class gVCF (GVCF_MIN_VARIANT_QUAL).
+                None if symbolic else GVCF_MIN_VARIANT_QUAL,
+            )
         )
     fixed_text = os.path.join(work_dir, 'pgx_positions.pharmcat_alleles.vcf')
     with open(fixed_text, 'w', encoding='utf-8') as fh:
@@ -6316,7 +6347,11 @@ def convert_gvcf_to_vcf(
         "confidence, left as no-calls"
     )
 
-    # 3. The variant pass.
+    # 3. The variant pass. GATK's threshold of 30 drops a variant it scores below it,
+    # and PyPGx reads a missing position as reference. For a DeepVariant-class gVCF
+    # that QUAL is GATK's prior applied to DeepVariant's calibrated PLs (see
+    # GVCF_MIN_VARIANT_QUAL), so the pass runs at 0 and keeps a call on its GQ, the
+    # bar the PGx pass applies.
     _run_tool(
         job_label,
         build_genotype_gvcfs_argv(
@@ -6324,9 +6359,22 @@ def convert_gvcf_to_vcf(
             staged,
             variant_vcf,
             exclude_intervals=positions_path,
+            min_confidence=0 if symbolic else None,
         ),
         'Genotyping the remaining variants (GATK GenotypeGVCFs)',
     )
+    if symbolic:
+        kept = variant_vcf[: -len('.vcf.gz')] + '.gq.vcf.gz'
+        _run_tool(
+            job_label,
+            [
+                'bcftools', 'view',
+                '-e', f'GT="alt" && FMT/GQ<{GVCF_MIN_VARIANT_GQ}',
+                '-O', 'z', '-o', kept, variant_vcf,
+            ],
+            f'Keeping the calls with GQ >= {GVCF_MIN_VARIANT_GQ} (bcftools view)',
+        )
+        os.replace(kept, variant_vcf)
 
     # 3b. The PGx pass has the last word at every position it wrote a row for. A record
     # that starts at a PharmCAT position and runs past its interval is emitted by BOTH
