@@ -1,5 +1,3 @@
-import asyncio
-import glob
 import json
 import logging
 import os
@@ -7,15 +5,13 @@ import re
 import shutil
 import subprocess
 import threading
-import time
 import uvicorn
 from datetime import datetime, timezone
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Dict, Optional
 
-import requests
-from fastapi import FastAPI, HTTPException, Form, File, UploadFile
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, field_validator
 from sqlalchemy import create_engine, text
@@ -131,15 +127,6 @@ def _publish_version_manifest() -> None:
 # not wait for it.
 threading.Thread(target=_publish_version_manifest, daemon=True).start()
 
-def check_external_service_health(service_name: str) -> bool:
-    """Check if an external service is healthy."""
-    try:
-        response = requests.get(f"http://{service_name}:5000/health", timeout=2)
-        return response.status_code == 200
-    except:
-        return False
-
-
 @app.get("/health")
 def health() -> Dict[str, str]:
     return {"status": "ok"}
@@ -247,7 +234,7 @@ class NextflowRunRequest(BaseModel):
 
 @app.post("/run")
 async def run(request: NextflowRunRequest):
-    """Run Nextflow pipeline with workflow monitoring integration."""
+    """Start a Nextflow run in a background thread."""
     
     if not request.input or not request.input_type or not request.patient_id:
         raise HTTPException(status_code=400, detail="Missing required params: input, input_type, patient_id")
@@ -257,13 +244,9 @@ async def run(request: NextflowRunRequest):
     outdir = request.outdir or f"/data/reports/{request.patient_id}/{report_id}"
     job_id = request.job_id or request.patient_id
 
-    # Nextflow is the executor, not a workflow step
-    # Individual containers report their own progress
     # Check if workflow has been cancelled before starting
     if request.job_id:
         try:
-            # Use direct database query for better performance
-
             # Get database connection parameters (no shared default password)
             db_user = os.getenv("DB_USER", "zaropgx_user")
             db_password = os.getenv("DB_PASSWORD")
@@ -276,14 +259,12 @@ async def run(request: NextflowRunRequest):
                     "set it in .env and recreate the stack."
                 )
 
-            # Create database URL and engine
             database_url = (
                 f"postgresql+psycopg://{db_user}:{db_password}"
                 f"@{db_host}:{db_port}/{db_name}"
             )
             engine = create_engine(database_url, connect_args={"connect_timeout": 5})
             
-            # Query job status directly
             with Session(engine) as db:
                 query = text("SELECT status FROM jobs WHERE id = :job_id")
                 result = db.execute(query, {"job_id": request.job_id}).fetchone()
@@ -429,9 +410,6 @@ def build_nextflow_command(input_path: str, input_type: str, patient_id: str, re
         '-ansi-log', 'false'
     ]
 
-    # NOTE: sample_identifier is intentionally NOT emitted here - it reaches main.nf as
-    # the SAMPLE_IDENTIFIER environment variable (see run_nextflow_job), not as a param.
-
     cmd.extend([
         '--pharmcat_absent_to_ref', pharmcat_absent_to_ref,
         '--pharmcat_unspecified_to_ref', pharmcat_unspecified_to_ref,
@@ -454,7 +432,6 @@ def build_nextflow_command(input_path: str, input_type: str, patient_id: str, re
 def run_nextflow_job(job_key: str, input_path: str, input_type: str, patient_id: str, report_id: str, reference: str, outdir: str, skip_hla: str = 'false', skip_pypgx: str = 'false', job_id: Optional[str] = None, sample_identifier: Optional[str] = None, pharmcat_absent_to_ref: str = 'false', pharmcat_unspecified_to_ref: str = 'false', skip_gatk: str = 'false', skip_report: str = 'false', source_build: str = '', skip_mtdna: str = 'true', input2: str = ''):
     """Run Nextflow job in background thread. Nextflow orchestrates individual containers that report their own progress."""
     try:
-        # Update job status
         running_jobs[job_key]["status"] = "running"
         running_jobs[job_key]["message"] = "Nextflow pipeline started"
 
@@ -499,7 +476,6 @@ def run_nextflow_job(job_key: str, input_path: str, input_type: str, patient_id:
         if os.path.exists(input_path):
             logger.info(f"Input file size: {os.path.getsize(input_path)} bytes")
         
-        # Start Nextflow process (non-blocking)
         proc = subprocess.Popen(cmd, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
         running_jobs[job_key]["nextflow_process"] = proc
         
@@ -591,14 +567,8 @@ def _is_cancel_target(job: dict, job_id: str) -> bool:
 @app.post("/cancel")
 async def cancel_workflow_job(request: CancelRequest):
     """
-    Cancel a running workflow job.
-    
-    This is the standardized cancel endpoint that all containers should implement.
-    It should:
-    1. Find running processes for the given workflow_id/patient_id
-    2. Terminate those processes gracefully
-    3. Clean up any temporary files
-    4. Return success/failure status
+    Cancel a running workflow job: SIGTERM its Nextflow process (SIGKILL after 30 s)
+    and delete the paths registered with it.
     """
     try:
         job_id = request.job_id
@@ -606,22 +576,18 @@ async def cancel_workflow_job(request: CancelRequest):
         
         logger.info(f"Cancelling job {job_id} for patient {patient_id}")
         
-        # Find and terminate processes
         terminated_count = 0
         
-        # Method 1: Check our stored job registry
         job_found = False
         for job_key, job in running_jobs.items():
             if _is_cancel_target(job, job_id):
                 
                 job_found = True
                 
-                # Check if job can be cancelled
                 if job["status"] in ["completed", "failed", "cancelled"]:
                     logger.info(f"Job {job_key} cannot be cancelled. Current status: {job['status']}")
                     continue
                 
-                # Mark job as cancelled
                 job["status"] = "cancelled"
                 job["message"] = "Job cancelled by user"
                 job["end_time"] = datetime.now(timezone.utc).isoformat()

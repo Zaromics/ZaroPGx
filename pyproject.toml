@@ -1,9 +1,9 @@
-## THIS PyProject.TOML IS FOR DEVELOPMENT ONLY
-## PEP 621 project metadata for uv
+# The app image installs its dependencies from this file and uv.lock
+# (Dockerfile: uv export --frozen --no-dev).
 [project]
 name = "zaropgx"
 version = "0.4.7"
-description = "[DEVELOPMENT] ZaroPGx Pharmacogenomic Analysis Platform"
+description = "ZaroPGx pharmacogenomic analysis platform"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 authors = [
@@ -33,7 +33,7 @@ dependencies = [
   "jinja2>=3.1.6,<4.0.0",
   # WeasyPrint and ReportLab draw images with it; the tests read the diagram's PNG.
   "pillow>=11.3.0,<14.0.0",
-  "reportlab>=4.4.3,<6.0.0", # Professional PDF generation lane
+  "reportlab>=4.4.3,<6.0.0",
   # HTTP and async utilities
   "requests>=2.32.4,<3.0.0",
   "httpx>=0.28.1,<1.0.0",
@@ -107,10 +107,10 @@ ignore_missing_imports = true
 follow_imports = "silent"
 warn_unused_configs = true
 exclude = "^(dist|reference|docs/_build|\\.venv|work)/"
-# ADOPTION BASELINE, not a gate. Stock settings report ~658 errors across 27 files;
-# muting the annotation-quality categories below leaves ~142 in 11 files, which is
-# small enough to actually read. The survivors are attr-defined/name-defined — the
-# real-bug class. Delete one entry at a time to ratchet strictness. Do not add
+# ADOPTION BASELINE, not a gate. Muting the annotation-quality categories below
+# leaves a list small enough to read (93 errors in 10 files on 2026-12-14, most of
+# them attr-defined `.append` on a narrowly inferred type). Delete one entry at a
+# time to ratchet strictness. Do not add
 # check_untyped_defs or disallow_untyped_defs yet; nothing in app/ is annotated
 # end to end. mypy is deliberately NOT in the CI gate until these are triaged.
 disable_error_code = [
