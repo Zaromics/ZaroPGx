@@ -666,9 +666,12 @@ class FileAnalysis:
     array_vendor: Optional[str] = None
 
 
-# PharmCAT's own position list, as shipped: 1,226 records across 22 genes in
-# pharmcat_positions.vcf, 157 of them CYP2D6. The denominator for every coverage
-# figure quoted to the user below.
+# PharmCAT 3.4.0's position list: 1,226 records across 22 genes in
+# pharmcat_positions.vcf, 157 of them CYP2D6. The denominator for the chip coverage
+# figures quoted to the user below, which were counted against it (2026-08-31).
+# PharmCAT 3.5.1's list adds 10 (8 for CYP2C19 *43-*52, 2 for APOE, which it does not
+# report yet; CYP2D6 unchanged). The figures stay on the list they were counted
+# against until the manifests are counted again; until then this is not 1,236.
 PHARMCAT_POSITIONS = 1226
 PHARMCAT_CYP2D6_POSITIONS = 157
 

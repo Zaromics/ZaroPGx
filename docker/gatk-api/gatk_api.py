@@ -329,7 +329,7 @@ LIFTOVER_CHAIN_SHA256 = CHAIN_SHA256
 #
 # Deliberately the plain `.vcf`, not `pharmcat_positions.vcf.bgz`: GATK reads an
 # uncompressed VCF as an interval list without needing a tabix index alongside it, and
-# the file is 1,226 records.
+# the file is 1,236 records (PharmCAT 3.5.1).
 PHARMCAT_POSITIONS_PATH = os.path.join(
     REFERENCE_DIR, 'pharmcat', 'pharmcat_positions.vcf'
 )
@@ -337,7 +337,7 @@ PHARMCAT_POSITIONS_PATH = os.path.join(
 # PHARMCAT_VERSION as to genome-downloader). A release with no pin is not checked,
 # as genome-downloader fetches it unpinned.
 PHARMCAT_POSITIONS_PIN = PHARMCAT_POSITIONS_SHA256.get(
-    os.environ.get("PHARMCAT_VERSION", "3.4.0")
+    os.environ.get("PHARMCAT_VERSION", "3.5.1")
 )
 
 # Builds /liftover-vcf accepts as `source_build`. An allowlist, not a passthrough:
@@ -5072,7 +5072,9 @@ PHARMCAT_GVCF_NAME_RE = re.compile(r'\.(g|genomic)\.vcf(\.b?gz)?$', re.IGNORECAS
 # positions lift GRCh38 -> GRCh37, and all 1,226 lift back to the EXACT same GRCh38
 # coordinate -- 0 rejected and 0 moved in either direction. 7 lift by REF/ALT swap, which
 # costs nothing here because only the coordinates are used: GATK reads this file as an
-# interval list.
+# interval list. PharmCAT 3.5.1's 1,236 (the same 1,226 plus 10) measured the same on
+# 2026-12-20: all lift with this module's own derive_grch37_positions, and all return to
+# their exact GRCh38 coordinate.
 #
 # ALL-OR-NOTHING, deliberately. If the lift ever drops a position, the pass would run
 # over a partial list and every dropped position would come back a no-call for a reason
@@ -5189,7 +5191,7 @@ def derive_grch37_positions(job_label, positions_path, work_dir):
                 + (f" ({dropped} rejected)" if dropped is not None else "")
                 + ". Genotyping over a partial list would turn every dropped position "
                 "into a no-call with nothing in the output to explain it, so this is "
-                "refused instead. All 1,226 lifted cleanly when measured, so a shortfall "
+                "refused instead. All 1,236 lifted cleanly when measured, so a shortfall "
                 "means the chain or the position list has changed."
             ),
         )
@@ -5293,7 +5295,7 @@ def read_vcf_positions(path, limit=100000):
     """The set of DISTINCT (CHROM, POS) keys in a (possibly bgzipped) VCF.
 
     Bounded: it stops at `limit` keys. Deliberately only ever called on
-    pharmcat_positions.vcf (1,226 records), but the cap keeps a mistaken caller from
+    pharmcat_positions.vcf (1,236 records), but the cap keeps a mistaken caller from
     building a set of tens of millions of tuples in a process that also holds a GATK
     heap. Returns an empty set for a missing file.
     """
@@ -6546,8 +6548,8 @@ def convert_gvcf_to_vcf(
         #   GRCH37_POSITIONS_HEAP is the measured figure for exactly this file (4g; 3g
         #   OOMs), so the two lifts of it share one constant.
         # * A BETTER GUARD IS AVAILABLE. The helper's reject-RATE guard suits an unknown
-        #   upload. This file is PharmCAT's own position list and every one of its 1,226
-        #   positions is measured to round-trip, so the honest check is an exact count:
+        #   upload. This file is PharmCAT's own position list and every one of its 1,236
+        #   positions is measured to round-trip (3.5.1's, 2026-12-20), so the honest check is an exact count:
         #   anything less means the chain or the list changed, not that some positions
         #   were expected to fall out. The helper's contig renaming and MT special-casing
         #   are both inert here anyway -- this file is chr-named and carries no chrM.
@@ -6577,7 +6579,7 @@ def convert_gvcf_to_vcf(
                     + (f" ({dropped} rejected)" if dropped is not None else "")
                     + ". PharmCAT would then be handed a partial position list and every "
                     "dropped position would read as a no-call with nothing in the output "
-                    "to explain it. All 1,226 round-tripped when measured, so a "
+                    "to explain it. All 1,236 round-tripped when measured, so a "
                     "shortfall means the chain or the position list has changed."
                 ),
             )

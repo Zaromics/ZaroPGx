@@ -92,7 +92,7 @@ which come with those terminologies' terms (section 4).
 The images install these, unmodified, from their publishers; each keeps its
 licence, and each one's source is at the address given.
 
-pharmcat:      PharmCAT 3.4.0 (MPL-2.0), https://github.com/PharmGKB/PharmCAT;
+pharmcat:      PharmCAT 3.5.1 (MPL-2.0), https://github.com/PharmGKB/PharmCAT;
                bcftools, HTSlib and samtools 1.25 (MIT; HTSlib's CRAM code
                BSD-3-Clause), https://www.htslib.org;
                Eclipse Temurin 17 (GPL-2.0-only WITH Classpath-exception-2.0).
@@ -166,8 +166,8 @@ Debian packages keep their copyright files under /usr/share/doc in each image.
 - DPWG guidelines (KNMP), through ClinPGx. FDA tables: U.S. Government work.
 - PharmCAT's GRCh38 reference FASTA: Woon M, Zenodo,
   doi:10.5281/zenodo.7288118, CC BY 4.0; derived from NCBI's GRCh38 analysis set.
-- PharmCAT's position list (pharmcat_positions_3.4.0.vcf, from its v3.4.0
-  release) and regions BED (pharmcat_regions.bed, from its development branch),
+- PharmCAT's position list (pharmcat_positions_3.5.1.vcf, from its v3.5.1
+  release) and regions BED (pharmcat_regions.bed, from its v3.5.1 tag),
   which the genome downloader fetches from GitHub: MPL-2.0,
   https://github.com/PharmGKB/PharmCAT.
 - UCSC hg38 and hg19 FASTAs: freely available; UCSC asks that data be credited.

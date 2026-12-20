@@ -39,7 +39,7 @@ Where a template ships a different value from the code's default, both are given
 | `ZAROPGX_TAG` | the release | Tag of the `zaromicsresearch/zaropgx-*` images to pull. `latest` follows the newest |
 | `HAPI_FHIR_TAG` | `v9.0.0-1` | The HAPI FHIR image. A new version updates its database schema on first start (Hibernate `update`: tables and columns are added, never changed or removed), one way: back up first |
 | `HAPI_JAVA_HEAP` | `2g` | The HAPI FHIR server's Java heap (`-Xmx`). 2 GB covers its first start, which installs the Genomics Reporting IG, and pushes of whole-genome bundles; raise it if its log shows `OutOfMemoryError` |
-| `PHARMCAT_VERSION` | `3.4.0` | The PharmCAT release built into the PharmCAT image |
+| `PHARMCAT_VERSION` | `3.5.1` | The PharmCAT release built into the PharmCAT image |
 | `NETWORK_SUBNET` | `172.28.0.0/16` (`.env.local`: `172.20.0.0/16`) | The Compose network's subnet; change it if it collides with yours |
 | `JAVA_OPTS` | `-Xmx4g` | PharmCAT's JVM options |
 | `DB_USER`, `DB_NAME`, `DB_HOST`, `DB_PORT` | `zaropgx_user`, `zaropgx_db`, `db`, `5432` | The database's user, name, host and port, which the templates set. The app's database address is built from all four with no defaults, so keep them in `.env`. The user and name are fixed when the database volume is first created |

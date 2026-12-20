@@ -22,9 +22,11 @@ from app.services.fhir_export_service import FHIRExportService
 REPO = Path(__file__).resolve().parents[1]
 TABLE = json.loads((REPO / "config" / "rxnorm_drugs.json").read_text("utf-8"))
 ROWS = TABLE["drugs"]
-FIXTURES_340 = [
-    REPO / "test_data" / "pharmcat.example.v340.report.json",
-    REPO / "test_data" / "pharmcat.unphased.example.report.json",
+#: Reports from the PharmCAT the table was built for. A report from an earlier release
+#: can name a drug this one dropped (3.5.1 merged 3.4.0's two vitamin C entries into
+#: PA451898); that drug goes as text, test_a_drug_without_a_code_stays_text.
+FIXTURES = [
+    REPO / "test_data" / "pharmcat.example.v351.report.json",
 ]
 
 
@@ -46,7 +48,7 @@ def test_the_table_was_built_from_the_pharmcat_the_stack_pins():
     assert TABLE["pharmcat_version"] == _pinned_pharmcat()
 
 
-@pytest.mark.parametrize("fixture", FIXTURES_340, ids=lambda p: p.name)
+@pytest.mark.parametrize("fixture", FIXTURES, ids=lambda p: p.name)
 def test_every_drug_a_real_report_names_is_in_the_table(fixture):
     report = json.loads(fixture.read_text(encoding="utf-8"))
     assert report["pharmcatVersion"] == TABLE["pharmcat_version"]
@@ -58,7 +60,11 @@ def test_every_drug_a_real_report_names_is_in_the_table(fixture):
     assert named
     assert {k: v for k, v in named.items() if k not in ROWS} == {}
     for accession, name in named.items():
-        assert ROWS[accession]["name"] == name
+        # By name the way app/services/fhir/rxnorm.py looks one up: lower-cased.
+        # PharmCAT 3.5.1's report writes "ascorbic acid (vitamin c), combinations"
+        # where its prescribing guidance, which the table is built from, writes
+        # "Ascorbic acid (vitamin C), combinations".
+        assert ROWS[accession]["name"].lower() == name.lower()
 
 
 def test_every_code_says_what_it_is_and_how_it_was_found():
@@ -83,6 +89,7 @@ SYNONYMS = {
     "PA164781042",  # flucloxacillin -> floxacillin (its US name)
     "PA166182735",  # lidocaine and tetracaine -> lidocaine / tetracaine
     "PA166268821",  # toluidine blue -> tolonium chloride
+    "PA451898",  # vitamin c -> ascorbic acid (2026-12-18, PharmCAT 3.5.1's name)
 }
 
 
@@ -164,7 +171,7 @@ def _bundle_from_the_generator(monkeypatch, tmp_path):
     monkeypatch.setattr(generator_module, "fhir_export_enabled", lambda: False)
     job_id = "11111111-1111-1111-1111-111111111111"
     generator_module.generate_report(
-        {"data": json.loads(FIXTURES_340[0].read_text(encoding="utf-8"))},
+        {"data": json.loads(FIXTURES[0].read_text(encoding="utf-8"))},
         str(tmp_path),
         {"id": "p1"},
         job_id=job_id,

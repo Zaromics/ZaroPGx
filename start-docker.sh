@@ -4,6 +4,9 @@
 # For native PowerShell support, use start-docker.ps1 instead
 
 RELEASE_VERSION="0.4.7"
+# The PharmCAT this release's images carry; compose.yml pins the same (a test holds
+# the two together).
+PHARMCAT_RELEASE="3.5.1"
 
 # Parse command line arguments
 AUTO_LOCAL=false
@@ -125,6 +128,34 @@ _migrate_release_tag() {
     echo "Updated ZAROPGX_TAG from ${current} to ${release_version}, the release this checkout is"
 }
 
+_migrate_pharmcat_version() {
+    local release_version="$1"
+    local pharmcat="$2"
+    local tag current
+    tag="$(_env_value ZAROPGX_TAG)"
+    tag="${tag%$'\r'}"
+    current="$(_env_value PHARMCAT_VERSION)"
+    current="${current%$'\r'}"
+
+    # PHARMCAT_VERSION tells genome-downloader which position list to fetch and
+    # gatk-api which pin to check it against, and names the version the report
+    # credits. A published pharmcat image holds one PharmCAT, so on this release's
+    # images any other value is stale: left in an updated .env, it keeps last
+    # release's position list (it passes last release's pin, so nothing replaces it)
+    # under the new PharmCAT, and the report credits the old version. A blank
+    # ZAROPGX_TAG means compose's default, which is this release. A local build or
+    # another release's images are an operator's choice, and the line stays.
+    [[ -z "$tag" || "$tag" == "$release_version" ]] || return 0
+    [[ -n "$current" && "$current" != "$pharmcat" ]] || return 0
+
+    _set_env_var PHARMCAT_VERSION "$pharmcat"
+    if [[ "$(_env_value PHARMCAT_VERSION)" != "$pharmcat" ]]; then
+        echo "ERROR: PHARMCAT_VERSION migration did not persist" >&2
+        exit 1
+    fi
+    echo "Updated PHARMCAT_VERSION from ${current} to ${pharmcat}, the PharmCAT this release's images carry"
+}
+
 _is_secret_sentinel() {
     case "$1" in
         ""|change_me|change_me_in_production|supersecretkey|supersecretkey_for_development|test123)
@@ -233,6 +264,7 @@ else
 fi
 
 _migrate_release_tag "$RELEASE_VERSION"
+_migrate_pharmcat_version "$RELEASE_VERSION" "$PHARMCAT_RELEASE"
 _ensure_install_secrets
 echo ""
 

@@ -476,6 +476,7 @@ SUPPORTED_VERSION_SERIES: Dict[Tuple[int, int], str] = {
         "87dda76 three days later); A/B-verified at the time, no payload retained"
     ),
     (3, 4): "test_data/pharmcat.example.v340.report.json + 5 real runs (3.4.0, flat)",
+    (3, 5): "test_data/pharmcat.example.v351.report.json (3.5.1, flat)",
 }
 
 # ``v2.15.4-20-g7f763d7c``, ``3.4.0``, ``v3.5.0-SNAPSHOT`` -- take the leading
