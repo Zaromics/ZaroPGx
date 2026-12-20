@@ -7,8 +7,8 @@ PharmCAT has emitted two live ``genes`` shapes:
 
 ``normalize_pharmcat_results`` and ``PharmCATParser._parse_genes`` used to sniff
 and walk these independently. All format detection, gene iteration, and
-``sourceDiplotypes`` extraction belongs here so Wave 4 unification has a
-single contract under test.
+``sourceDiplotypes`` extraction belongs here so there is a single contract
+under test.
 
 ``validate_report`` (BACKLOG 265) is the standing gate over both: it records
 which PharmCAT version produced a payload and checks the structures the walkers

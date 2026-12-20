@@ -15,7 +15,7 @@ import re
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
@@ -52,12 +52,6 @@ def fhir_export_enabled() -> bool:
     reads the same variable through the same parser, and by the time anyone asks
     (router mounting at the bottom of ``app/main.py``, request handlers, or
     ``FHIRExportService.is_enabled``) ``load_dotenv()`` has already run.
-
-    The parse is inline rather than a shared ``env_flag`` helper on purpose:
-    this codebase already carries four near-copies of a private ``_env_flag``
-    (app/main.py, app/reports/generator.py, app/api/routes/upload_router.py,
-    app/visualizations/workflow_diagram.py) and a fifth generic parser living in
-    a FHIR service is not the consolidation anyone wants.
     """
     raw = os.getenv("FHIR_EXPORT_ENABLED")
     if raw is None:
@@ -2035,7 +2029,7 @@ class FHIRExportService:
         drug_lower = drug_name.lower().replace(" ", "-") if drug_name else ""
 
         if source_upper == "CPIC" or source_upper == "C":
-            return f"https://www.clinpgx.org/guidelineAnnotations"
+            return "https://www.clinpgx.org/guidelineAnnotations"
         elif source_upper == "DPWG" or source_upper == "D":
             return "https://www.pharmgkb.org/page/dpwg"
         elif source_upper == "FDA" or source_upper == "F":
@@ -2046,8 +2040,3 @@ class FHIRExportService:
     def _bundle_to_xml(self, bundle: Dict[str, Any]) -> str:
         """The bundle as FHIR XML (app.services.fhir.xml_format)."""
         return xml_format.bundle_to_xml(bundle)
-
-
-def get_fhir_export_service(db: Session) -> FHIRExportService:
-    """Factory function to get FHIR export service instance."""
-    return FHIRExportService(db)

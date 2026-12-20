@@ -1,4 +1,4 @@
-"""Canonical workflow Stage / Step vocabulary (Wave 4 / item 136).
+"""Canonical workflow Stage / Step vocabulary.
 
 Coarse stages are persisted as snake_case. Fine-grained Nextflow/container
 ``step_name`` strings stay unchanged and map into stages via STEP_TO_STAGE.

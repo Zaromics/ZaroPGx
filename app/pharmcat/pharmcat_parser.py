@@ -13,13 +13,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-# psycopg3 for modern PostgreSQL connections
-import psycopg
-
 # SQLAlchemy 2.0 imports
 from sqlalchemy import (
     DECIMAL,
-    JSON,
     Boolean,
     Column,
     DateTime,
@@ -27,10 +23,8 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
-    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import Session
 
@@ -984,20 +978,6 @@ class PharmCATParser:
                         )
                         self.db_session.add(condition_record)
 
-    def _parse_recommendation_conditions(
-        self, conditions: List[Dict[str, Any]], recommendation_id: str, run_id: str
-    ) -> None:
-        """Parse recommendation conditions (legacy method for backward compatibility)"""
-        for condition in conditions:
-            condition_record = PharmCATRecommendationCondition(
-                created_at=self._written_at(),
-                recommendation_id=recommendation_id,
-                gene_symbol=condition.get("gene"),
-                phenotype=condition.get("phenotype"),
-                condition_data=condition,
-            )
-            self.db_session.add(condition_record)
-
     def _parse_unannotated_gene_calls(
         self, unannotated_calls: List[Dict[str, Any]], run_id: str
     ) -> None:
@@ -1213,29 +1193,6 @@ class PharmCATParser:
 
         return PharmCATDataService(self.db_session).get_actionable_findings(run_id)
 
-    def get_all_runs(self) -> List[Dict[str, Any]]:
-        """Get all PharmCAT runs from the database"""
-        results = (
-            self.db_session.query(PharmCATResult)
-            .order_by(PharmCATResult.created_at.desc())
-            .all()
-        )
-
-        return [
-            {
-                "id": str(r.id),
-                "run_id": r.run_id,
-                "title": r.run_id,  # run_id is typically the title
-                "run_timestamp": r.run_timestamp,
-                "pharmcat_version": r.pharmcat_version,
-                "data_version": r.data_version,
-                "genome_build": r.genome_build,
-                "created_at": r.created_at,
-                "loaded_at": r.loaded_at,
-            }
-            for r in results
-        ]
-
     def explore_structure(
         self, data: Dict[str, Any], path: str = "", max_depth: int = 5
     ) -> None:
@@ -1298,7 +1255,7 @@ def get_pharmcat_summary(
     run_id: str, db_session: Optional[Session] = None
 ) -> Optional[Dict[str, Any]]:
     """
-    Get a comprehensive summary of a PharmCAT run
+    Get a summary of a PharmCAT run
 
     Args:
         run_id: PharmCAT run identifier
@@ -1364,11 +1321,11 @@ if __name__ == "__main__":
     try:
         # Load the file
         run_id = load_pharmcat_file(filepath)
-        print(f"✓ Successfully loaded as run ID: {run_id}")
+        print(f"Successfully loaded as run ID: {run_id}")
 
         # Get summary
         summary = get_pharmcat_summary(run_id)
-        print(f"\n=== PharmCAT Summary ===")
+        print("\n=== PharmCAT Summary ===")
         print(f"Total genes analyzed: {summary['total_genes']}")
         print(f"Total diplotypes: {summary['total_diplotypes']}")
         print(f"Actionable findings: {summary['actionable_findings']}")
@@ -1376,15 +1333,15 @@ if __name__ == "__main__":
 
         # Show actionable findings
         if summary["actionable_findings"]:
-            print(f"\n=== Actionable Findings ===")
+            print("\n=== Actionable Findings ===")
             for finding in summary["actionable_findings"][:5]:  # Show first 5
-                print(f"  ⚠ {finding['gene_symbol']} - {finding['diplotype_label']}")
+                print(f"  {finding['gene_symbol']} - {finding['diplotype_label']}")
                 print(f"    Phenotype: {finding['phenotype']}")
                 if finding["activity_score"]:
                     print(f"    Activity Score: {finding['activity_score']}")
 
-        print(f"\n✓ Analysis complete!")
+        print("\nAnalysis complete!")
 
     except Exception as e:
-        print(f"✗ Error: {e}")
+        print(f"Error: {e}")
         sys.exit(1)
