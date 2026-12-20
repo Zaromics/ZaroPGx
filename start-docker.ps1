@@ -25,6 +25,9 @@ param(
 )
 
 $ReleaseVersion = "0.4.7"
+# The PharmCAT this release's images carry; compose.yml pins the same (a test holds
+# the two together).
+$PharmcatRelease = "3.5.1"
 
 Write-Host "Starting ZaroPGx with Docker Compose" -ForegroundColor Green
 Write-Host "======================================" -ForegroundColor Green
@@ -134,6 +137,34 @@ function Update-KnownReleaseTag {
     Write-Host "  [OK] Updated ZAROPGX_TAG from $current to $ReleaseVersion, the release this checkout is" -ForegroundColor Green
 }
 
+function Update-PharmcatVersion {
+    param(
+        [Parameter(Mandatory = $true)][string]$ReleaseVersion,
+        [Parameter(Mandatory = $true)][string]$PharmcatRelease
+    )
+    $tag = Get-EnvVarFromFile -Key "ZAROPGX_TAG"
+    $current = Get-EnvVarFromFile -Key "PHARMCAT_VERSION"
+    # PHARMCAT_VERSION tells genome-downloader which position list to fetch and
+    # gatk-api which pin to check it against, and names the version the report
+    # credits. A published pharmcat image holds one PharmCAT, so on this release's
+    # images any other value is stale: left in an updated .env, it keeps last
+    # release's position list (it passes last release's pin, so nothing replaces it)
+    # under the new PharmCAT, and the report credits the old version. A blank
+    # ZAROPGX_TAG means compose's default, which is this release. A local build or
+    # another release's images are an operator's choice, and the line stays.
+    if ($tag -ne "" -and $tag -ne $ReleaseVersion) { return }
+    if ($current -eq "" -or $current -eq $PharmcatRelease) { return }
+    try {
+        Set-EnvVarInFile -Key "PHARMCAT_VERSION" -Value $PharmcatRelease
+    } catch {
+        throw "Could not migrate PHARMCAT_VERSION in .env: $($_.Exception.Message)"
+    }
+    if ((Get-EnvVarFromFile -Key "PHARMCAT_VERSION") -ne $PharmcatRelease) {
+        throw "PHARMCAT_VERSION migration did not persist"
+    }
+    Write-Host "  [OK] Updated PHARMCAT_VERSION from $current to $PharmcatRelease, the PharmCAT this release's images carry" -ForegroundColor Green
+}
+
 function Test-SecretSentinel {
     param([AllowEmptyString()][string]$Value)
     $sentinels = @(
@@ -237,6 +268,7 @@ if (-not (Test-Path ".env")) {
 }
 
 Update-KnownReleaseTag -ReleaseVersion $ReleaseVersion
+Update-PharmcatVersion -ReleaseVersion $ReleaseVersion -PharmcatRelease $PharmcatRelease
 Ensure-InstallSecrets
 Write-Host ""
 
