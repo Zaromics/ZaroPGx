@@ -1358,25 +1358,6 @@
                     this.isAnimating = false;
                     // No throttling needed - progress only increases and animation is already frame-rate limited
                     this.pendingStageUpdate = null; // Queue for pending stage updates
-                    
-                    // Stage simulation properties
-                    this.isSimulating = false;
-                    this.simulationId = null;
-                    this.simulationStartTime = null;
-                    this.simulationStartProgress = 0;
-                    this.simulationTargetProgress = 0;
-                    this.simulationStage = null;
-                    this.simulationIsSkipped = false;
-                    
-                    // Stage definitions with progress ranges and simulation settings
-                    this.stageDefinitions = {
-                        'analysis': { min: 1, max: 9, quickStage: true, simulationRatio: 0.5 }, // 1 sec : 2%
-                        'gatk': { min: 10, max: 49, quickStage: false, simulationRatio: 0.2 }, // 1 sec : 5%
-                        'hla': { min: 20, max: 34, quickStage: false, simulationRatio: 0.2 },
-                        'pypgx': { min: 50, max: 74, quickStage: false, simulationRatio: 0.2 },
-                        'pharmcat': { min: 75, max: 89, quickStage: false, simulationRatio: 0.2 },
-                        'report': { min: 90, max: 100, quickStage: true, simulationRatio: 0.5 } // 1 sec : 2%
-                    };
                 }
 
                 updateProgress(targetProgress, stage, message) {
@@ -1387,9 +1368,6 @@
                         console.warn(`Invalid progress value: ${targetProgress}, skipping update`);
                         return;
                     }
-                    
-                    // Stop any ongoing simulation
-                    this.stopSimulation();
                     
                     // Check if we need to enforce minimum stage duration.
                     // Never for the terminal update: minStageDuration exists to stop
@@ -1442,20 +1420,15 @@
                         this.progressStatus.textContent = message;
                     }
 
-                    // Check if we should start stage simulation
-                    if (this.shouldSimulateStage(stage, targetProgress)) {
-                        this.startStageSimulation(stage, targetProgress, message);
-                    } else {
-                        // Ease from where the bar is to the new target. An animation
-                        // already under way used to run on to its old target and then
-                        // snap to the new one.
-                        if (this.isAnimating) {
-                            cancelAnimationFrame(this.animationId);
-                            this.animationId = null;
-                            this.isAnimating = false;
-                        }
-                        this.animateProgress();
+                    // Ease from where the bar is to the new target. An animation
+                    // already under way used to run on to its old target and then
+                    // snap to the new one.
+                    if (this.isAnimating) {
+                        cancelAnimationFrame(this.animationId);
+                        this.animationId = null;
+                        this.isAnimating = false;
                     }
+                    this.animateProgress();
                 }
 
                 animateProgress() {
@@ -1497,169 +1470,6 @@
                     return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
                 }
 
-                // Stage simulation methods
-                shouldSimulateStage(stage, targetProgress) {
-                    const stageDef = this.stageDefinitions[stage];
-                    if (!stageDef) return false;
-                    
-                    // Only simulate quick stages (analysis and report)
-                    if (!stageDef.quickStage) return false;
-                    
-                    // Check if we're jumping to the stage's maximum progress
-                    const progressJump = targetProgress - this.currentProgress;
-                    const stageRange = stageDef.max - stageDef.min;
-                    
-                    // If we're jumping more than 50% of the stage range, simulate
-                    return progressJump > (stageRange * 0.5);
-                }
-
-                startStageSimulation(stage, targetProgress, message) {
-                    const stageDef = this.stageDefinitions[stage];
-                    if (!stageDef) return;
-                    
-                    console.log(`Starting stage simulation for ${stage}: ${this.currentProgress}% -> ${targetProgress}%`);
-                    
-                    this.isSimulating = true;
-                    this.simulationStartTime = Date.now();
-                    this.simulationStartProgress = this.currentProgress;
-                    this.simulationTargetProgress = targetProgress;
-                    this.simulationStage = stage;
-                    this.simulationIsSkipped = false;
-                    
-                    // Calculate simulation duration based on progress range and ratio
-                    const progressRange = targetProgress - this.currentProgress;
-                    const simulationDuration = Math.max(1000, progressRange / stageDef.simulationRatio * 1000); // Convert to milliseconds
-                    
-                    console.log(`Simulation duration: ${simulationDuration}ms for ${progressRange}% progress`);
-                    
-                    this.animateStageSimulation(simulationDuration, message);
-                }
-
-                animateStageSimulation(duration, message) {
-                    if (!this.isSimulating) return;
-                    
-                    const startTime = Date.now();
-                    const startProgress = this.simulationStartProgress;
-                    const progressDiff = this.simulationTargetProgress - startProgress;
-                    
-                    const animate = () => {
-                        if (!this.isSimulating) return;
-                        
-                        const elapsed = Date.now() - startTime;
-                        const progress = Math.min(elapsed / duration, 1);
-                        
-                        // Use cubic easing for smooth simulation
-                        const easedProgress = this.easeInOutCubic(progress);
-                        const currentValue = startProgress + (progressDiff * easedProgress);
-                        
-                        // Update progress bar
-                        this.currentProgress = Math.round(currentValue);
-                        this.progressBar.style.width = `${this.currentProgress}%`;
-                        this.progressBar.textContent = `${this.currentProgress}%`;
-                        this.progressBar.setAttribute('aria-valuenow', this.currentProgress);
-                        
-                        // Update status message
-                        if (this.progressStatus && message) {
-                            this.progressStatus.textContent = message;
-                        }
-                        
-                        if (progress < 1) {
-                            this.simulationId = requestAnimationFrame(animate);
-                        } else {
-                            // Simulation complete
-                            this.currentProgress = this.simulationTargetProgress;
-                            this.isSimulating = false;
-                            this.simulationId = null;
-                            console.log(`Stage simulation complete for ${this.simulationStage}`);
-                        }
-                    };
-                    
-                    this.simulationId = requestAnimationFrame(animate);
-                }
-
-                stopSimulation() {
-                    if (this.isSimulating) {
-                        console.log(`Stopping stage simulation for ${this.simulationStage}`);
-                        this.isSimulating = false;
-                        if (this.simulationId) {
-                            cancelAnimationFrame(this.simulationId);
-                            this.simulationId = null;
-                        }
-                    }
-                }
-
-                // Method to handle skipped stages
-                simulateSkippedStage(skippedStage, fromProgress, toProgress) {
-                    const stageDef = this.stageDefinitions[skippedStage];
-                    if (!stageDef) return;
-                    
-                    console.log(`Simulating skipped stage ${skippedStage}: ${fromProgress}% -> ${toProgress}%`);
-                    
-                    this.isSimulating = true;
-                    this.simulationStartTime = Date.now();
-                    this.simulationStartProgress = fromProgress;
-                    this.simulationTargetProgress = toProgress;
-                    this.simulationStage = skippedStage;
-                    this.simulationIsSkipped = true;
-                    
-                    // Calculate simulation duration for skipped stages (1 sec : 5%)
-                    const progressRange = toProgress - fromProgress;
-                    const simulationDuration = Math.max(500, progressRange / 0.2 * 1000); // 1 sec : 5%
-                    
-                    console.log(`Skipped stage simulation duration: ${simulationDuration}ms for ${progressRange}% progress`);
-                    
-                    this.animateStageSimulation(simulationDuration, `Skipping ${skippedStage} stage`);
-                }
-
-                // Helper method to detect and handle skipped stages
-                detectAndSimulateSkippedStages(currentStage, currentProgress) {
-                    const stageOrder = ['analysis', 'gatk', 'hla', 'pypgx', 'pharmcat', 'report'];
-                    const currentStageIndex = stageOrder.indexOf(currentStage);
-                    
-                    if (currentStageIndex === -1) return;
-                    
-                    // Check for gaps in progress that might indicate skipped stages
-                    for (let i = 0; i < currentStageIndex; i++) {
-                        const stage = stageOrder[i];
-                        const stageDef = this.stageDefinitions[stage];
-                        if (!stageDef) continue;
-                        
-                        // Check if we've jumped over this stage's range
-                        if (currentProgress > stageDef.max && this.currentProgress <= stageDef.min) {
-                            console.log(`Detected potential skipped stage: ${stage}`);
-                            // Don't simulate here - let the workflow system handle this
-                            // This is just for detection and logging
-                        }
-                    }
-                }
-
-                // Public method to manually trigger skipped stage simulation
-                simulateSkippedStages(skippedStages, fromProgress, toProgress) {
-                    if (!Array.isArray(skippedStages) || skippedStages.length === 0) return;
-                    
-                    console.log(`Manually simulating skipped stages: ${skippedStages.join(', ')}`);
-                    
-                    // Calculate progress per stage
-                    const totalProgressRange = toProgress - fromProgress;
-                    const progressPerStage = totalProgressRange / skippedStages.length;
-                    
-                    let currentFromProgress = fromProgress;
-                    
-                    skippedStages.forEach((stage, index) => {
-                        const stageToProgress = Math.min(
-                            currentFromProgress + progressPerStage,
-                            toProgress
-                        );
-                        
-                        // Add a small delay between stages for visual effect
-                        setTimeout(() => {
-                            this.simulateSkippedStage(stage, currentFromProgress, stageToProgress);
-                        }, index * 200); // 200ms delay between stages
-                        
-                        currentFromProgress = stageToProgress;
-                    });
-                }
-
                 reset() {
                     if (this.animationId) {
                         cancelAnimationFrame(this.animationId);
@@ -1670,17 +1480,7 @@
                     this.targetProgress = 0;
                     this.currentStage = null;
                     this.stageStartTime = null;
-                    
-                    // Reset simulation state
-                    this.stopSimulation();
-                    this.isSimulating = false;
-                    this.simulationId = null;
-                    this.simulationStartTime = null;
-                    this.simulationStartProgress = 0;
-                    this.simulationTargetProgress = 0;
-                    this.simulationStage = null;
-                    this.simulationIsSkipped = false;
-                    
+
                     this.progressBar.style.width = '0%';
                     this.progressBar.textContent = '0%';
                     this.progressBar.setAttribute('aria-valuenow', 0);
@@ -1701,7 +1501,6 @@
                         this.animationId = null;
                     }
                     this.isAnimating = false;
-                    this.stopSimulation();
                     // A stage update still waiting out minStageDuration is stale once
                     // the bar stops: fired later, it moved a finished or failed bar
                     // again and replaced its final status line.
