@@ -943,9 +943,9 @@ def test_a_missing_reference_fasta_is_a_400(client, tools, gatk_api, monkeypatch
 
 @pytest.mark.parametrize("reference_genome", ["hg19", "grch37", "chm13"])
 def test_only_grch38_is_accepted(client, tools, reference_genome):
-    """PharmCAT's position list exists in GRCh38 coordinates only, so there is no
-    interval list to run the reference pass over for anything else. A GRCh37 gVCF is
-    refused at upload; this is the server-side half of that decision."""
+    """reference_genome is the build the result is reported on, and that is GRCh38
+    only: PharmCAT's position list exists in GRCh38 coordinates. A GRCh37 gVCF says
+    so in source_build, not here."""
     resp = _post(client, reference_genome=reference_genome)
 
     assert resp.status_code == 400, resp.text
