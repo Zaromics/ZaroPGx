@@ -14,6 +14,10 @@ title: Contributing
   says so; merge them in order.
 - A pull request needs CI green: lint, tests and the end-to-end VCF lane
   ({doc}`testing`).
+- `scripts/outgoing.py` lists the branches in a clone that have not gone out: those not
+  on GitHub that would change `main`, those with commits not yet pushed, and those pushed
+  but not merged, each with the branch it is stacked on. A squash-merged branch counts as
+  merged. `--all` lists the merged ones too.
 
 ## Commits
 
