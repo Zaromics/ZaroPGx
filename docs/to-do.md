@@ -13,7 +13,8 @@ curated: true
   chain). Unliftable variants are dropped and counted; an implausibly high reject rate
   fails the run instead of producing a near-empty result.
 - **Priority 2   (Testing)**: BAM, CRAM, SAM, BCF, gVCF (NGS-derived; GRCh38, except that a
-  GRCh37 BCF is converted and then lifted over like a VCF). A GRCh38 gVCF
+  GRCh37 BCF is converted and then lifted over like a VCF, and a GRCh37 gVCF is genotyped
+  at PharmCAT's positions expressed in GRCh37 and then lifted). A GRCh38 gVCF
   is genotyped into a plain VCF by gatk-api's `/gvcf-to-vcf` (two `GenotypeGVCFs` passes,
   the first `--include-non-variant-sites` over `pharmcat_positions.vcf`) before analysis.
   A gVCF whose reference blocks are written `<*>` rather than GATK's `<NON_REF>`
@@ -32,20 +33,16 @@ curated: true
   a synthetic file built to it.
 - **Not accepted**: a gVCF whose reference blocks carry NO alternate allele — ALT `.`
   with the extent in INFO `END`. MEASURED (bcftools 1.24, `bcftools mpileup -a FORMAT/DP
-  | bcftools call -m -g 10`) as what **bcftools** writes, which corrects a claim this
-  repo carried in several places: `bcftools call -g` does **not** write `<*>`.
+  | bcftools call -m -g 10`) as what **bcftools** writes: `bcftools call -g` does **not**
+  write `<*>`.
   `chr10 94762900 . A . . . END=94762974;MIN_DP=30 GT:DP 0/0:30`. Renaming has no allele
   to rename and the blocks carry no non-reference likelihood (`GT:DP`, no `PL`), so
-  GenotypeGVCFs has nothing to genotype. **These are now detected and refused at the
-  door** — before this they were typed a plain VCF, carried the whole way down, and
-  refused INSIDE PharmCAT (its own detector fires on ALT `.` spanning more than one
-  base) behind main.nf's `|| true`: no PharmCAT output and no error. Supporting them is
-  a real option and a separate lane — expand the blocks over `pharmcat_positions.vcf`
+  GenotypeGVCFs has nothing to genotype. **These are detected and refused at upload.**
+  Supporting them is a real option and a separate lane — expand the blocks over `pharmcat_positions.vcf`
   without GATK (`bcftools convert --gvcf2vcf` + `bcftools view -T positions -a` yields
   exactly the 1,226 rows, measured) — but the genotypes would then be the caller's own
   rather than re-derived, so the provenance paragraph needs its own wording.
-  Also not accepted: a gVCF carrying nothing identifiable in the records read, and
-  GRCh37/hg19 gVCFs, because `pharmcat_positions.vcf` exists in GRCh38 coordinates only.
+  Also not accepted: a gVCF carrying nothing identifiable in the records read.
 - **FASTQ** (in testing): short-read, single- or paired-end, up to 20 GB. Aligned to GRCh38
   with the bwa-mem GATK already bundles, then analyzed as a BAM. Refused: over the cap
   (`FASTQ_MAX_UPLOAD_BYTES`, 20 GB by default), more than the free disk can hold (about 9x
@@ -57,8 +54,7 @@ curated: true
 - **Consumer genotyping arrays (SHIPPED in 0.4.3)**: 23andMe and AncestryDNA raw-data
   exports, read onto PharmCAT's own GRCh38 positions **by rs identifier** rather than by
   coordinate — a coordinate-keyed conversion silently drops `rs6025` (Factor V Leiden),
-  where the two builds disagree about which allele is the reference. What this entry used
-  to say — "detected by name and refused for now" — was true until #236.
+  where the two builds disagree about which allele is the reference.
 
   The problem it named is solved by the AMP/CAP Tier 1 gate rather than by the conversion:
   a gene whose minimum allele set the file cannot assess is reported as not called, naming
@@ -419,9 +415,7 @@ existing "Genes without a call" path.
 MEASURED, and the reason this exists: the full `pharmcat_pipeline` -- preprocessor
 included, NEITHER assume-reference flag, no PyPGx anywhere -- reported `CYP2C9 Normal
 Metabolizer, Activity Score 2.0` from 2 of 88 positions and `CYP2C19 *2/*2 Poor
-Metabolizer` from 2 of 35. So `docs/user/file-formats.md`'s old claim that "PharmCAT
-alone would degrade honestly" was **false**, and the consumer-array refusal's argument
-blamed PyPGx for something PharmCAT does on its own.
+Metabolizer` from 2 of 35.
 
 Validated both directions: nothing is withheld on any of the repo's four PharmCAT
 fixtures (5-37 genes each, with real `uncalledHaplotypes` lists) or on PharmCAT's own
@@ -437,10 +431,11 @@ Open:
   still `SECONDARY`, and not for want of trying: Europe PMC reports PMID 29474986 with
   no PMCID, `isOpenAccess=N` and `inEPMC=N`, jmdjournal.org, ScienceDirect and the
   institutional repository mirrors answer 403 or a bot challenge, and the authors' own
-  abstract states the two-tier framework without listing the alleles. No public text
-  carries them. Its list agrees across
-  three independent secondary sources. **Reading it needs institutional access** — the
-  one item here an owner can close and an agent cannot.
+  abstract states the two-tier framework without listing the alleles. Its list agrees
+  across three independent secondary sources. Unpaywall lists an open copy (checked
+  2026-12-14) in Indiana University's repository, https://hdl.handle.net/1805/15738,
+  which times out or answers 500 to automated requests: **open it in a browser** and
+  compare its Tier 1 table with `*2, *3, *17`.
   `tests/test_amp_tier1.py` pins which genes are in which set, so the distinction cannot
   drift. Reading the primaries paid for itself twice: a secondary summary had omitted
   CYP2D6 `*41`, and NUDT15's Tier 1 is `*3` alone where `*2` is the better-known name
@@ -497,11 +492,6 @@ Open:
     variant had no frequency before, so the parent bullet's "none in 28" becomes
     "none in 25"; the median is still one allele named per report and the most is
     still four, and the PDF gains no page.
-    - To deploy: the bundle builder is baked into the genome-downloader image, so that
-      image has to be rebuilt, and the bundle itself rebuilt (BUNDLE_VERSION 3 makes
-      the downloader do it). The app side needs no image: rarity.py is on the bind
-      mount. Until the new bundle is in place rarity.py reads regions.bed as before,
-      and the report says what a version 2 bundle can support.
   - [DONE Nov 2026, feat/pharmcat-variant-table] PharmCAT's own per-gene `variants`
     (chromosome, position, rsID, call, reference allele, which alleles the position
     defines) were in its report JSON and on no report surface, so none of the 23 genes
@@ -702,8 +692,8 @@ Open:
   uploaded FHIR bundles; it names no FHIR export and no genomics. A ZaroPGx bundle could
   be uploaded into it by hand, but it is not a maintained bridge to or from HAPI.
 - Export a GA4GH Phenopacket (schema v2, ISO 4454:2022) beside the FHIR bundle, for
-  research, rare-disease tools and the individual, not hospitals (owner, Nov 2026: hospital
-  export is one goal, not the only one). Not built yet. What fits the schema as designed:
+  research, rare-disease tools and the individual, not hospitals. Not built yet. What fits
+  the schema as designed:
   the unlisted-variant screen's ClinVar-classified variants (a diagnosis naming ClinVar's
   condition, holding a `VariantInterpretation` with ClinVar's class, the VCF record, HGVS,
   gene and zygosity; a prediction-only variant is `NOT_PROVIDED`, its score in the
