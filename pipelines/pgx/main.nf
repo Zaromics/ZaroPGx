@@ -1,12 +1,10 @@
 nextflow.enable.dsl=2
 
 /*
-  Comprehensive PGx Nextflow pipeline
-  
-  Optimal workflow (FASTQ input - per workflow_logic.md):
-    FASTQ -> OptiType/HLA calling (parallel) + GATK alignment -> BAM -> PyPGx -> PharmCAT
-  
-  Alternative workflows:
+  PGx Nextflow pipeline
+
+  Workflows, by input:
+    FASTQ -> GATK alignment (via gatk-api) -> BAM -> OptiType/HLA + PyPGx -> PharmCAT
     CRAM/SAM -> GATK conversion -> BAM -> OptiType/HLA + PyPGx -> PharmCAT
     BAM -> OptiType/HLA + PyPGx -> PharmCAT  
     VCF -> PyPGx -> PharmCAT (quick pipeline, no HLA)
@@ -396,9 +394,8 @@ PY
 }
 
 // BCF -> bgzipped VCF, via gatk-api's bcftools endpoint. A real re-encode, not a
-// rename: docker/pharmcat's /genotype gates on the filename and its 400 is swallowed
-// by the PharmCAT curl's `|| true`, so a `.bcf` carried downstream verbatim ends the
-// run with no PharmCAT output and no error. BCF and VCF hold the same records, so
+// rename: docker/pharmcat's /genotype gates on the filename, so a `.bcf` carried
+// downstream verbatim is refused there. BCF and VCF hold the same records, so
 // nothing is lost here - the endpoint refuses (HTTP 4xx/5xx -> --fail-with-body ->
 // run failure) rather than returning a file it cannot vouch for as non-empty BGZF.
 // Consumer genotyping array (23andMe, AncestryDNA) -> GRCh38 VCF on PharmCAT's own
@@ -727,7 +724,7 @@ process PyPGxGenotypeAll {
     // (pharmcat_absent_ch): off for an input whose VCF says which genes were covered
     // (an alignment's, a gVCF's). Off, a gene a VCF has no genotype in gets no PyPGx
     // call, where PyPGx would read it as the reference sequence; see
-    // genotype_evidence in the pypgx wrapper.
+    // position_evidence in the pypgx wrapper.
     val absent_to_ref
     // What the user uploaded: params.input_type, before the correction above. The
     // wrapper reads the VCF's ##ZaroPGx_ coverage lines only when this lane wrote them
@@ -1077,9 +1074,9 @@ workflow {
     // silently single-end run.
     mate2_ch = params.input2 ? file(params.input2, checkIfExists: true) : empty_file_ch
 
-    // Handle different input types with optimal HLA calling strategy
+    // Handle different input types
     
-    // For FASTQ: HLA first (if enabled), then BAM conversion, then PyPGx sequentially
+    // For FASTQ: BAM conversion, then HLA from the BAM (if enabled), then PyPGx
     if (params.input_type == 'fastq') {
         // Convert FASTQ to BAM (needed for PyPGx regardless of HLA). .first() makes
         // this reusable by the mtDNA wiring below too -- see input_ch's comment above

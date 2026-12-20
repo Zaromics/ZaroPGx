@@ -1,4 +1,3 @@
-# Use a small base image with Python
 # Debian 13 (trixie), not 12 (bookworm): WeasyPrint 70 with bookworm's Pango 1.50
 # measures a line with its trailing space, so a line that just fits is split after
 # its first word (Kozea/WeasyPrint#2946). The check after the Python install keeps
@@ -27,7 +26,7 @@ RUN apt-get update && \
     gettext \
     libcurl4-openssl-dev \
     libdeflate-dev \
-    # WeasyPrint dependencies - complete set for proper SVG rendering
+    # WeasyPrint's dependencies, and fonts
          libcairo2 \
          libpango-1.0-0 \
          libpangocairo-1.0-0 \
@@ -124,5 +123,4 @@ RUN mkdir -p /opt/zaropgx && printf '{"tag":"%s","commit":"%s","built":"%s"}\n' 
 # Expose the port for the application
 EXPOSE 8000
 
-# Command to run the application with debug mode but without reload
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--log-level", "debug"] 

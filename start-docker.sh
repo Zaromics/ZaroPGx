@@ -17,18 +17,18 @@ while [[ "$#" -gt 0 ]]; do
     shift
 done
 
-echo "🚀 Starting ZaroPGx with Docker Compose"
+echo "Starting ZaroPGx with Docker Compose"
 echo "======================================"
 
 # Detect environment
 if [[ "$OSTYPE" == "msys" ]] || [[ "$OSTYPE" == "cygwin" ]]; then
-    echo "📱 Detected: Windows environment"
+    echo "Detected: Windows environment"
 elif [[ "$OSTYPE" == "darwin"* ]]; then
-    echo "🍎 Detected: macOS"
+    echo "Detected: macOS"
 elif [[ "$OSTYPE" == "linux-gnu"* ]] || [[ "$OSTYPE" == "linux-musl"* ]]; then
-    echo "🐧 Detected: Linux or WSL environment"
+    echo "Detected: Linux or WSL environment"
 else
-    echo "❓ Unknown environment: $OSTYPE"
+    echo "Unknown environment: $OSTYPE"
     echo "   This start script supports Linux (glibc and musl), macOS, and Git Bash / Cygwin."
     exit 1
 fi
@@ -42,7 +42,7 @@ fi
 if docker volume inspect pgx_pgdata >/dev/null 2>&1 \
     && ! docker volume inspect zaropgx_pgdata >/dev/null 2>&1; then
     export COMPOSE_PROJECT_NAME=pgx
-    echo "ℹ️  Keeping this install's original compose project name (pgx)"
+    echo "Keeping this install's original compose project name (pgx)"
 fi
 
 # Rewrite KEY=value in .env in place (create the line if missing).
@@ -100,7 +100,7 @@ _migrate_release_tag() {
     ((older)) || return 0
 
     if ! tmp="$(mktemp)"; then
-        echo "❌ ERROR: could not create a temporary file to update .env" >&2
+        echo "ERROR: could not create a temporary file to update .env" >&2
         exit 1
     fi
     if ! awk -v v="$release_version" '
@@ -110,19 +110,19 @@ _migrate_release_tag() {
         END { if (!done) print "ZAROPGX_TAG=" v }
     ' .env >"$tmp"; then
         rm -f "$tmp"
-        echo "❌ ERROR: could not update ZAROPGX_TAG in .env" >&2
+        echo "ERROR: could not update ZAROPGX_TAG in .env" >&2
         exit 1
     fi
     if ! mv "$tmp" .env; then
         rm -f "$tmp"
-        echo "❌ ERROR: could not replace .env with its migrated copy" >&2
+        echo "ERROR: could not replace .env with its migrated copy" >&2
         exit 1
     fi
     if [[ "$(grep -E '^ZAROPGX_TAG=' .env | tail -n 1)" != "ZAROPGX_TAG=${release_version}" ]]; then
-        echo "❌ ERROR: ZAROPGX_TAG migration did not persist" >&2
+        echo "ERROR: ZAROPGX_TAG migration did not persist" >&2
         exit 1
     fi
-    echo "⬆️  Updated ZAROPGX_TAG from ${current} to ${release_version}, the release this checkout is"
+    echo "Updated ZAROPGX_TAG from ${current} to ${release_version}, the release this checkout is"
 }
 
 _is_secret_sentinel() {
@@ -146,7 +146,7 @@ _rand_hex() {
         hex="$(od -An -N"$nbytes" -tx1 /dev/urandom 2>/dev/null | tr -d ' \n' || true)"
     fi
     if [[ -z "$hex" ]]; then
-        echo "❌ ERROR: could not generate a secret (need openssl or od)." >&2
+        echo "ERROR: could not generate a secret (need openssl or od)." >&2
         exit 1
     fi
     printf '%s' "$hex"
@@ -161,7 +161,7 @@ _pgdata_volume_exists() {
 
 _ensure_install_secrets() {
     if [[ ! -f ".env" ]]; then
-        echo "❌ ERROR: .env is required. DB_PASSWORD has no compose default."
+        echo "ERROR: .env is required. DB_PASSWORD has no compose default."
         echo "   Re-run and pick a template, or: cp .env.local .env && ./start-docker.sh"
         exit 1
     fi
@@ -171,13 +171,13 @@ _ensure_install_secrets() {
     if _is_secret_sentinel "$secret_key"; then
         secret_key="$(_rand_hex 32)" || exit 1
         _set_env_var SECRET_KEY "$secret_key"
-        echo "🔐 Generated a per-install SECRET_KEY in .env"
+        echo "Generated a per-install SECRET_KEY in .env"
     fi
 
     db_password="$(_env_value DB_PASSWORD)"
     if _is_secret_sentinel "$db_password"; then
         if _pgdata_volume_exists; then
-            echo "⚠️  DB_PASSWORD in .env is empty or a known placeholder, but a Postgres"
+            echo "DB_PASSWORD in .env is empty or a known placeholder, but a Postgres"
             echo "   data volume already exists. Postgres only honours POSTGRES_PASSWORD on"
             echo "   first init, so this script will not rotate it (that would brick the stack)."
             echo "   Put the password that initialized the volume into .env, or rotate with:"
@@ -187,7 +187,7 @@ _ensure_install_secrets() {
         fi
         db_password="$(_rand_hex 24)" || exit 1
         _set_env_var DB_PASSWORD "$db_password"
-        echo "🔐 Generated a per-install DB_PASSWORD in .env (fresh volume)"
+        echo "Generated a per-install DB_PASSWORD in .env (fresh volume)"
     fi
 }
 
@@ -195,11 +195,11 @@ _ensure_install_secrets() {
 if [[ ! -f ".env" ]]; then
     if [[ "$AUTO_LOCAL" == "true" ]]; then
         # Auto-select .env.local for bootstrap one-command installation
-        echo "📝 Setting up local development environment..."
+        echo "Setting up local development environment..."
         env_source=".env.local"
     else
         # Interactive selection for manual installation
-        echo "📝 No .env file found. Choose a template:"
+        echo "No .env file found. Choose a template:"
         echo "   1) .env.local      (Recommended for personal/home use)"
         echo "   2) .env.production (For web-facing deployment)"
         echo "   3) .env.example    (Complete configuration with documentation)"
@@ -213,7 +213,7 @@ if [[ ! -f ".env" ]]; then
             2) env_source=".env.production" ;;
             3) env_source=".env.example" ;;
             4) 
-                echo "❌ Aborted. Copy a template to .env, then re-run."
+                echo "Aborted. Copy a template to .env, then re-run."
                 exit 1
                 ;;
             *) env_source=".env.local" ;;
@@ -222,14 +222,14 @@ if [[ ! -f ".env" ]]; then
     
     if [[ -n "$env_source" ]] && [[ -f "$env_source" ]]; then
         cp "$env_source" ".env"
-        echo "✅ Created .env from $env_source"
+        echo "Created .env from $env_source"
     elif [[ -n "$env_source" ]]; then
-        echo "❌ ERROR: $env_source not found"
+        echo "ERROR: $env_source not found"
         exit 1
     fi
     echo ""
 else
-    echo "✅ Environment configuration found (.env)"
+    echo "Environment configuration found (.env)"
 fi
 
 _migrate_release_tag "$RELEASE_VERSION"
@@ -240,21 +240,21 @@ echo ""
 # being copied once and then frozen forever. Put local customization in
 # compose.override.yml, which Compose merges automatically with no extra flags.
 if [[ ! -f "compose.yml" ]]; then
-    echo "❌ ERROR: compose.yml not found. Run this from the repository root."
+    echo "ERROR: compose.yml not found. Run this from the repository root."
     exit 1
 fi
 if [[ -f "docker-compose.yml" ]]; then
     # Compose prefers compose.yml over docker-compose.yml, so a leftover file from the
     # old copy-the-example flow is now silently ignored along with any edits in it.
-    echo "⚠️  A legacy docker-compose.yml is present and is NO LONGER USED."
+    echo "A legacy docker-compose.yml is present and is NO LONGER USED."
     echo "   compose.yml (tracked) takes precedence. If you customized the old file:"
     echo "     mv docker-compose.yml compose.override.yml"
     echo "   and trim it to only the settings you actually changed."
 fi
-echo "✅ Docker Compose configuration found"
+echo "Docker Compose configuration found"
 
 # Ensure data directories exist
-echo "📁 Creating data directories..."
+echo "Creating data directories..."
 mkdir -p data/uploads
 mkdir -p data/reports
 mkdir -p data/nextflow/work
@@ -262,7 +262,7 @@ mkdir -p data/nextflow/assets
 mkdir -p reference
 
 # Set proper permissions (important for WSL)
-echo "🔐 Setting permissions..."
+echo "Setting permissions..."
 chmod -R 755 data/
 chmod -R 755 reference/
 # zarohla and mtdna run as their own user (uid 999), not the host user, and write their
@@ -341,17 +341,17 @@ check_stack_idle() {
     activity="$(docker compose exec -T app python /app/scripts/stack_activity.py 2>/dev/null | tail -1)"
     read -r uploads jobs <<< "$activity"
     if [[ -z "$jobs" ]]; then
-        echo "⚠️  Could not ask ZaroPGx whether a job or upload is running."
+        echo "Could not ask ZaroPGx whether a job or upload is running."
         [[ "$FORCE" == true ]] && return 0
         echo "   Make sure none is, then run ./start-docker.sh --force."
         exit 1
     fi
     if [[ "$uploads" == "?" ]]; then
-        echo "⚠️  The running version cannot say whether an upload is arriving; make sure none is."
+        echo "The running version cannot say whether an upload is arriving; make sure none is."
         uploads=0
     fi
     if [[ "$jobs" != 0 || "$uploads" != 0 ]]; then
-        echo "⏸️  ZaroPGx is busy: ${jobs} job(s) running, ${uploads} upload(s) arriving."
+        echo "ZaroPGx is busy: ${jobs} job(s) running, ${uploads} upload(s) arriving."
         if [[ "$FORCE" == true ]]; then
             echo "   --force: restarting anyway; they will fail."
             return 0
@@ -363,24 +363,24 @@ check_stack_idle() {
 }
 
 # Start containers
-echo "🐳 Starting ZaroPGx Docker Compose containers..."
+echo "Starting ZaroPGx Docker Compose containers..."
 require_compose_v2
 require_published_image_arch
 check_stack_idle
 if ! docker compose down --remove-orphans; then
-    echo "❌ docker compose down failed."
+    echo "docker compose down failed."
     exit 1
 fi
 # Published images by default: pull pre-built images from Docker Hub.
 # Build-only services (no published image) are skipped here and built on `up`.
 # To build everything locally instead, run: docker compose build
 if ! docker compose pull; then
-    echo "❌ docker compose pull failed."
+    echo "docker compose pull failed."
     echo "   Check ZAROPGX_TAG in .env. It must be a tag that exists for every zaropgx image, including mtdna."
     exit 1
 fi
 if ! docker compose up -d; then
-    echo "❌ docker compose up failed."
+    echo "docker compose up failed."
     exit 1
 fi
 
@@ -396,7 +396,7 @@ ready=0
 while (( $(date +%s) - start_ts < timeout )); do
   if docker compose logs --no-color app | grep -q "ZaroPGx is ready and listening for requests!"; then
     echo ""
-    echo "✅ ZaroPGx is ready!"
+    echo "ZaroPGx is ready!"
     ready=1
     break
   fi
@@ -406,59 +406,59 @@ done
 echo ""
 
 if [[ "$ready" != "1" ]]; then
-  echo "⚠️  App did not report ready within timeout. Continuing anyway."
+  echo "App did not report ready within timeout. Continuing anyway."
 fi
 
 # Check container status
-echo "📊 Container Status:"
+echo "Container Status:"
 docker compose ps
 
 # Test the app health endpoint
-echo "🧪 Testing app health endpoint..."
+echo "Testing app health endpoint..."
 sleep 5
 
 # Test with curl if available
 if command -v curl &> /dev/null; then
     echo "Testing GET /health on http://localhost:8765..."
     curl -f http://localhost:8765/health \
-      --connect-timeout 5 --max-time 10 || echo "❌ Health check failed (this is expected if app is still starting)"
+      --connect-timeout 5 --max-time 10 || echo "Health check failed (this is expected if app is still starting)"
 else
-    echo "ℹ️  curl not available, skipping endpoint test"
+    echo "curl not available, skipping endpoint test"
 fi
 
 echo ""
 echo ""
 echo "════════════════════════════════════════════════════════════════"
-echo "  ✅ ZaroPGx setup is complete! Containers are starting..."
+echo "  ZaroPGx setup is complete! Containers are starting..."
 echo "════════════════════════════════════════════════════════════════"
 echo "Click the link below: -------\ "
-echo "🌐 Web interface: http://localhost:8765"
-echo "📊 Check status:     docker compose ps"
-echo "📝 View logs:        docker compose logs -f"
-echo "🔄 Restart:          docker compose restart"
-echo "🛑 Stop:             docker compose down"
+echo "Web interface: http://localhost:8765"
+echo "Check status:     docker compose ps"
+echo "View logs:        docker compose logs -f"
+echo "Restart:          docker compose restart"
+echo "Stop:             docker compose down"
 echo ""
 echo "════════════════════════════════════════════════════════════════"
-echo "  🔧 Troubleshooting"
+echo "  Troubleshooting"
 echo "════════════════════════════════════════════════════════════════"
 echo ""
 echo "If something's not working, try these steps IN ORDER:"
 echo ""
-echo "1️⃣  Quick restart (fixes most issues):"
+echo "1. Quick restart (fixes most issues):"
 echo "    docker compose restart"
 echo ""
-echo "2️⃣  Clean rebuild (if restart didn't work):"
+echo "2. Clean rebuild (if restart didn't work):"
 echo "    docker compose down"
 echo "    docker compose build --no-cache"
 echo "    docker compose up -d"
 echo ""
-echo "3️⃣  Full reset (removes volumes - YOUR DATA WILL BE DELETED):"
+echo "3. Full reset (removes volumes - YOUR DATA WILL BE DELETED):"
 echo "    docker compose down -v"
 echo "    docker compose build --no-cache"
 echo "    docker compose up -d"
 echo ""
-echo "4️⃣  Nuclear option (only if you have NO other Docker projects):"
-echo "    ⚠️  WARNING: This affects ALL Docker containers on your system!"
+echo "4. Nuclear option (only if you have NO other Docker projects):"
+echo "    WARNING: This affects ALL Docker containers on your system!"
 echo "    "
 echo "    # Stop everything"
 echo "    docker stop \$(docker ps -aq)"
