@@ -6,6 +6,20 @@ FROM python:3.12-slim-trixie AS htslib
 COPY docker/common/build-htslib-suite.sh /tmp/
 RUN sh /tmp/build-htslib-suite.sh htslib bcftools samtools
 
+# bwa, the FASTQ lane's default aligner (ALIGN_ENGINE). Built from the v0.7.19 tag's
+# source archive, which is all upstream publishes for this release (no release asset),
+# checked against its SHA-256; the tag is commit b92993c1, version 0.7.19-r1273.
+FROM python:3.12-slim-trixie AS bwa
+ARG BWA_VERSION=0.7.19
+ARG BWA_TAR_SHA256=cdff5db67652c5b805a3df08c4e813a822c65791913eccfb3cf7d528588f37bc
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends build-essential zlib1g-dev wget ca-certificates && \
+    wget -q -O /tmp/bwa.tar.gz https://github.com/lh3/bwa/archive/refs/tags/v${BWA_VERSION}.tar.gz && \
+    echo "${BWA_TAR_SHA256}  /tmp/bwa.tar.gz" | sha256sum -c - && \
+    tar -xzf /tmp/bwa.tar.gz -C /tmp && \
+    make -C /tmp/bwa-${BWA_VERSION} -j"$(nproc)" && \
+    install -m 755 /tmp/bwa-${BWA_VERSION}/bwa /opt/bwa
+
 # Debian release pinned explicitly, so the base does not float across releases.
 FROM python:3.12-slim-trixie
 
@@ -32,6 +46,8 @@ COPY --from=htslib /opt/htslib-suite/usr/local/ /usr/local/
 RUN apt-get update && apt-get install -y --no-install-recommends \
     zlib1g libbz2-1.0 liblzma5 libcurl4t64 libdeflate0 libncursesw6 \
     && apt-get clean && rm -rf /var/lib/apt/lists/* && ldconfig
+# bwa from its builder stage; it links only zlib, installed above.
+COPY --from=bwa /opt/bwa /usr/local/bin/bwa
 
 # uv from Astral's image, pinned by version and digest (tests/test_dockerfile_uv_pin.py).
 COPY --from=ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb /uv /uvx /usr/local/bin/

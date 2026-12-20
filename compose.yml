@@ -284,7 +284,7 @@ services:
     volumes:
       - ./data:/data
       - ./reference:/reference
-      # The FASTQ lane's reference + GATK bwa-mem index image (~8 GB). Host-side
+      # The FASTQ lane's reference + its aligner's index (~8 GB). Host-side
       # because PyPGx's no-ALT-except-GSTT1 rule disqualifies every prebuilt index,
       # so it is built once by scripts/build-align-index.sh rather than baked in.
       - ${ZAROPGX_ALIGN_REFERENCE:-./reference/pypgx}:/reference/pypgx:ro
@@ -305,7 +305,9 @@ services:
       - DATA_DIR=/data
       - ALIGN_REFERENCE=/reference/pypgx/pypgx_grch38.fasta
       - MAX_MEMORY=${MAX_MEMORY:-20g}
-      # FASTQ alignment's Spark steps (docs/user/configuration.md). Empty: the defaults.
+      # FASTQ alignment: the aligner (bwa unless set), and the Spark steps' threads and
+      # heap when it is spark (docs/user/configuration.md). Empty: the defaults.
+      - ALIGN_ENGINE=${ALIGN_ENGINE:-}
       - ALIGN_SPARK_THREADS=${ALIGN_SPARK_THREADS:-}
       - ALIGN_SPARK_HEAP=${ALIGN_SPARK_HEAP:-}
       # The same value the app plans FASTQ uploads against (20 GiB unless .env sets

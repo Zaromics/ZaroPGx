@@ -88,7 +88,7 @@ DNBSEQ = "DNBSEQ"
 #
 # Public because it is also the alignment lane's admission rule. Detecting ONT or
 # PacBio correctly is not the same as being able to use it: the lane aligns with
-# bwa-mem (a short-read aligner, run through GATK's BwaSpark with no long-read preset)
+# bwa mem (a short-read aligner, run with no long-read preset, as GATK's BwaSpark is)
 # and types HLA with OptiType (short-read only), so a long-read FASTQ it accepted would
 # come back as confident output from tools that were never meant to read it.
 SHORT_READ_PLATFORMS = frozenset({ILLUMINA, DNBSEQ})

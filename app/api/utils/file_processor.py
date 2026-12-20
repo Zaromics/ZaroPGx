@@ -745,9 +745,9 @@ def _plan_fastq(analysis: "FileAnalysis", workflow: Dict) -> None:
     * **Size.** The cap bounds scratch disk and run time: alignment keeps several
       BAM-sized intermediates at once on one machine (gatk-api's
       FASTQ_ALIGN_DISK_FACTOR has the list), and a whole genome takes hours. It was
-      once put down to memory; that was never measured, and whether
-      MarkDuplicatesSpark fits gatk-api's memory limit at whole-genome scale has not
-      been tested. Above the cap the honest answer is still no.
+      once put down to memory. Measured since (gatk-api's ALIGN_ENGINE): bwa mem
+      aligns a 1.3x genome in under 9 GB, and GATK's BwaSpark grows to whatever the
+      container allows. Above the cap the honest answer is still no.
     * **Platform.** GATK and PyPGx both read ``@RG PL:``, and a bare FASTQ does not
       state it. It is detected from the read names and corroborated against read
       lengths; when that fails -- an SRA round-trip strips instrument naming -- the
@@ -784,7 +784,7 @@ def _plan_fastq(analysis: "FileAnalysis", workflow: Dict) -> None:
         return
 
     # A platform we can NAME is not necessarily one we can USE. The lane aligns with
-    # bwa-mem (GATK's BwaSpark, which exposes no long-read preset) and types HLA with
+    # bwa mem (with no long-read preset, as GATK's BwaSpark has none) and types HLA with
     # OptiType, which is short-read only, so an ONT or PacBio FASTQ would come back as
     # confident output from tools that were never meant to read it.
     if call.platform not in SHORT_READ_PLATFORMS:
@@ -2725,8 +2725,8 @@ class FileProcessor:
                     workflow["needs_hla"] = False
                 if gatk_enabled is not None and not workflow["gatk_enabled"]:
                     # User disabled GATK, so disable GATK even if workflow needs it.
-                    # Alignment goes with it: FastqToSam, BwaSpark and
-                    # MarkDuplicatesSpark are all GATK tools, and leaving an alignment
+                    # Alignment goes with it: it is gatk-api's work (bwa mem, or GATK's
+                    # BwaSpark), and leaving an alignment
                     # planned under a disabled GATK would contradict skip_gatk. A FASTQ
                     # run then fails loudly in main.nf, as a CRAM/SAM one already does.
                     workflow["needs_gatk"] = False

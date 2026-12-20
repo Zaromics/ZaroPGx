@@ -86,7 +86,13 @@ def test_notice_states_the_terms_of_each_source_that_has_them(name):
     ids=lambda c: c.key,
 )
 def test_notice_names_every_tool_the_images_carry(credit):
-    names = {"htslib": "HTSlib", "bwa": "BWA-MEM", "haplogrep": "Haplogrep 3"}
+    names = {
+        "htslib": "HTSlib",
+        # bwa itself, built into gatk-api; and the copy inside GATK's jar.
+        "bwa": "https://github.com/lh3/bwa",
+        "bwa-gatk": "BWA-MEM via gatk-bwamem-jni",
+        "haplogrep": "Haplogrep 3",
+    }
     assert names.get(credit.key, credit.name) in NOTICE, credit.name
 
 

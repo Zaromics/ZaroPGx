@@ -327,6 +327,8 @@ def test_align_fastq_refuses_an_undetectable_platform(
     image.write_bytes(b"not-a-real-index")
     monkeypatch.setattr(gatk_api, "ALIGN_REFERENCE_FASTA", str(fasta))
     monkeypatch.setattr(gatk_api, "ALIGN_INDEX_IMAGE", str(image))
+    for suffix in gatk_api.ALIGN_BWA_INDEX_SUFFIXES:
+        Path(str(fasta) + suffix).write_bytes(b"not-a-real-index")
 
     resp = client.post(
         "/align-fastq",
@@ -2002,6 +2004,8 @@ def test_align_fastq_refuses_a_long_read_platform(
     image.write_bytes(b"not-a-real-index")
     monkeypatch.setattr(gatk_api, "ALIGN_REFERENCE_FASTA", str(fasta))
     monkeypatch.setattr(gatk_api, "ALIGN_INDEX_IMAGE", str(image))
+    for suffix in gatk_api.ALIGN_BWA_INDEX_SUFFIXES:
+        Path(str(fasta) + suffix).write_bytes(b"not-a-real-index")
 
     ont = b"".join(
         b"@0000%04d-aaaa-bbbb-cccc-dddddddddddd runid=abc read=%d ch=%d "
@@ -2035,13 +2039,17 @@ def _illumina_fastq(n=30, mate=1, name_offset=0):
 
 @pytest.fixture
 def fake_alignment(gatk_api, monkeypatch, tmp_path):
-    """GATK stubbed out: record each step's argv and produce its -O output."""
+    """GATK stubbed out on the Spark path (ALIGN_ENGINE=spark): record each step's
+    argv and produce its -O output."""
+    monkeypatch.setenv("ALIGN_ENGINE", "spark")
     fasta = tmp_path / "ref.fasta"
     fasta.write_text(">chr1\nACGT\n", encoding="utf-8")
     image = tmp_path / "ref.fasta.img"
     image.write_bytes(b"not-a-real-index")
     monkeypatch.setattr(gatk_api, "ALIGN_REFERENCE_FASTA", str(fasta))
     monkeypatch.setattr(gatk_api, "ALIGN_INDEX_IMAGE", str(image))
+    for suffix in gatk_api.ALIGN_BWA_INDEX_SUFFIXES:
+        Path(str(fasta) + suffix).write_bytes(b"not-a-real-index")
 
     steps = {}
 
@@ -2410,3 +2418,178 @@ def test_available_cpus_honours_the_cgroup_quota(gatk_api, monkeypatch):
     monkeypatch.setattr(gatk_api.os, "sched_getaffinity", lambda pid: set(range(20)))
     monkeypatch.setattr("builtins.open", fake_open)
     assert gatk_api.available_cpus() == 4
+
+
+# --- bwa mem, the default engine ------------------------------------------------
+
+
+@pytest.fixture
+def fake_bwa(gatk_api, monkeypatch, tmp_path):
+    """The bwa path (ALIGN_ENGINE unset), its pipe stubbed: record the stages and
+    write the BAM the last one names."""
+    monkeypatch.delenv("ALIGN_ENGINE", raising=False)
+    fasta = tmp_path / "ref.fasta"
+    fasta.write_text(">chr1\nACGT\n", encoding="utf-8")
+    for suffix in gatk_api.ALIGN_BWA_INDEX_SUFFIXES:
+        Path(str(fasta) + suffix).write_bytes(b"not-a-real-index")
+    monkeypatch.setattr(gatk_api, "ALIGN_REFERENCE_FASTA", str(fasta))
+    # No .img: the bwa path must not need GATK's index image.
+    monkeypatch.setattr(gatk_api, "ALIGN_INDEX_IMAGE", str(tmp_path / "absent.img"))
+
+    pipes = []
+
+    def fake_pipe(job_label, stages, label):
+        pipes.append([list(stage) for stage in stages])
+        Path(stages[-1][-1]).write_bytes(b"BAM\x01")
+
+    def no_gatk(*args, **kwargs):
+        raise AssertionError("the bwa path ran a GATK step")
+
+    monkeypatch.setattr(gatk_api, "_run_pipe", fake_pipe)
+    monkeypatch.setattr(gatk_api, "_run_align_step", no_gatk)
+    monkeypatch.setattr(gatk_api, "_warm_index_image", no_gatk)
+    monkeypatch.setattr(gatk_api, "bwa_version", lambda: "0.7.19-r1273")
+    monkeypatch.setattr(gatk_api, "index_output_bam", lambda label, bam: bam + ".bai")
+    monkeypatch.setattr(
+        gatk_api, "count_mapped_and_unmapped", lambda label, bam, idx: (100, 0)
+    )
+    return pipes
+
+
+def test_bwa_is_the_default_engine(gatk_api, monkeypatch):
+    monkeypatch.delenv("ALIGN_ENGINE", raising=False)
+    assert gatk_api.align_engine() == "bwa"
+    monkeypatch.setenv("ALIGN_ENGINE", " Spark ")
+    assert gatk_api.align_engine() == "spark"
+    monkeypatch.setenv("ALIGN_ENGINE", "bowtie")
+    assert gatk_api.align_engine() == "bwa"
+
+
+def test_align_fastq_with_bwa_single_end(client, fake_bwa):
+    resp = client.post(
+        "/align-fastq",
+        files={"file": ("r1.fastq", _illumina_fastq(), "text/plain")},
+        data={"reference_genome": "hg38"},
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["paired"] is False and body["duplicates_marked"] is True
+    assert body["aligner"] == "bwa mem 0.7.19-r1273"
+    # Two pipes: bwa and fixmate to a file, then sort and markdup once bwa is done.
+    (bwa, fixmate), (sort, markdup) = fake_bwa
+    assert bwa[:2] == ["bwa", "mem"]
+    assert "-p" not in bwa and "-C" not in bwa
+    # One FASTQ after the reference, read as uploaded.
+    reference = bwa.index(gatk_api_reference(bwa))
+    assert len(bwa[reference + 1 :]) == 1
+    read_group = bwa[bwa.index("-R") + 1]
+    assert read_group.startswith("@RG\\tID:") and "\\tPL:ILLUMINA" in read_group
+    assert fixmate[:3] == ["samtools", "fixmate", "-m"]
+    assert sort[:2] == ["samtools", "sort"] and "-T" in sort
+    assert sort[-1] == fixmate[-1], "sort reads what fixmate wrote"
+    assert markdup[:2] == ["samtools", "markdup"]
+    assert markdup[-1] == body["bam_path"]
+
+
+def gatk_api_reference(argv):
+    """The reference argument of a bwa mem argv: the one ending .fasta."""
+    return next(arg for arg in argv if str(arg).endswith(".fasta"))
+
+
+def test_align_fastq_with_bwa_paired_end(client, fake_bwa):
+    resp = client.post(
+        "/align-fastq",
+        files={
+            "file": ("reads_1.fastq", _illumina_fastq(mate=1), "text/plain"),
+            "file2": ("reads_2.fastq", _illumina_fastq(mate=2), "text/plain"),
+        },
+        data={"reference_genome": "hg38"},
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["paired"] is True
+    bwa = fake_bwa[0][0]
+    mates = bwa[bwa.index(gatk_api_reference(bwa)) + 1 :]
+    assert len(mates) == 2 and mates[0] != mates[1]
+
+
+def test_bwa_threads_are_capped(gatk_api, monkeypatch):
+    monkeypatch.setattr(gatk_api, "available_cpus", lambda: 20)
+    assert gatk_api.bwa_threads() == 8
+    monkeypatch.setattr(gatk_api, "available_cpus", lambda: 4)
+    assert gatk_api.bwa_threads() == 4
+    bwa = gatk_api.bwa_mem_pipeline(["r1.fq"], "/out.bam", "/work")[0][0]
+    assert bwa[bwa.index("-t") + 1] == "4"
+    # A fixed batch, so the output does not depend on the threads.
+    assert "-K" in bwa
+
+
+@pytest.mark.parametrize("align_with", ["bwa", "spark"])
+def test_each_engine_asks_for_its_own_index(
+    client, gatk_api, monkeypatch, tmp_path, align_with
+):
+    monkeypatch.setenv("ALIGN_ENGINE", align_with)
+    fasta = tmp_path / "ref.fasta"
+    fasta.write_text(">chr1\nACGT\n", encoding="utf-8")
+    monkeypatch.setattr(gatk_api, "ALIGN_REFERENCE_FASTA", str(fasta))
+    monkeypatch.setattr(gatk_api, "ALIGN_INDEX_IMAGE", str(tmp_path / "ref.fasta.img"))
+    # The other align_with's index is there; this one's is not.
+    if align_with == "bwa":
+        Path(str(fasta) + ".img").write_bytes(b"x")
+    else:
+        for suffix in gatk_api.ALIGN_BWA_INDEX_SUFFIXES:
+            Path(str(fasta) + suffix).write_bytes(b"x")
+    resp = client.post(
+        "/align-fastq",
+        files={"file": ("r1.fastq", _illumina_fastq(), "text/plain")},
+        data={"reference_genome": "hg38"},
+    )
+    assert resp.status_code == 503, resp.text
+    detail = resp.json()["detail"]
+    assert f"ALIGN_ENGINE={align_with}" in detail
+    if align_with == "bwa":
+        assert "ref.fasta.bwt" in detail and ".img" not in detail
+        assert "Build it with scripts/build-align-index.sh" in detail
+    else:
+        assert "ref.fasta.img" in detail
+        assert "ALIGN_ENGINE=spark scripts/build-align-index.sh" in detail
+
+
+def test_the_pipe_runs_its_stages_in_order(gatk_api, tmp_path):
+    out = tmp_path / "out.txt"
+    gatk_api._run_pipe(
+        "t",
+        [["printf", "a\\nb\\n"], ["sort", "-r"], ["sh", "-c", f"cat > {out}"]],
+        "pipe",
+    )
+    assert out.read_text() == "b\na\n"
+
+
+def test_a_failing_stage_is_named_not_the_one_it_starved(gatk_api, tmp_path):
+    with pytest.raises(gatk_api.HTTPException) as caught:
+        gatk_api._run_pipe(
+            "t",
+            [
+                ["printf", "reads"],
+                ["sh", "-c", "echo 'bad index' >&2; exit 3"],
+                ["sh", "-c", f"cat > {tmp_path / 'out'}"],
+            ],
+            "bwa mem",
+        )
+    detail = caught.value.detail
+    assert "failed in sh -c" in detail
+    assert "bad index" in detail
+
+
+def test_the_aligned_file_goes_once_it_is_sorted(gatk_api, tmp_path):
+    first, out = tmp_path / "aligned.bam", tmp_path / "out.bam"
+    gatk_api._run_pipes(
+        "t",
+        [
+            # As fixmate does, the file it writes is its last argument.
+            [["printf", "reads"], ["sh", "-c", 'cat > "$0"', str(first)]],
+            [["cat", str(first)], ["sh", "-c", f"cat > {out}"]],
+        ],
+        "pipe",
+    )
+    assert out.read_text() == "reads"
+    assert not first.exists()

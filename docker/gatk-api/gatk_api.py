@@ -254,6 +254,16 @@ try:
                         "samtools": _version_from(["samtools", "--version"], r"^samtools (\S+)"),
                         "bcftools": _version_from(["bcftools", "--version"], r"^bcftools (\S+)"),
                         "htslib": _version_from(["bcftools", "--version"], r"^Using htslib (\S+)"),
+                        # bwa prints its version on stderr, with no flag for it.
+                        "bwa": _version_from(["bwa"], r"^Version: (\S+)"),
+                        # Which aligner a FASTQ, and the re-aligned ALT loci, go
+                        # through on this install (ALIGN_ENGINE; the report credits
+                        # the one that ran).
+                        "align_engine": (
+                            "spark"
+                            if os.environ.get("ALIGN_ENGINE", "").strip().lower() == "spark"
+                            else "bwa"
+                        ),
                     },
                 }
             )
@@ -3205,13 +3215,62 @@ async def liftover_vcf(
 
 # FASTQ alignment reference. A bind mount rather than part of this image: PyPGx
 # forbids ALT contigs except chr22_KI270879v1_alt (GSTT1), so no published prebuilt
-# index qualifies and it is built on the host by scripts/build-align-index.sh. The
-# .img is GATK's own bwa-mem index image and is NOT interchangeable with the plain
-# .bwt/.sa/.pac set -- BwaMemIndexImageCreator builds it from the FASTA directly.
+# index qualifies and it is built on the host by scripts/build-align-index.sh.
 ALIGN_REFERENCE_FASTA = os.environ.get(
     "ALIGN_REFERENCE", os.path.join(REFERENCE_DIR, "pypgx", "pypgx_grch38.fasta")
 )
+# The two aligners read different indexes of that FASTA, built by the same script:
+# bwa its own .amb/.ann/.bwt/.pac/.sa beside it, GATK's BwaSpark the .img, GATK's
+# own format, which BwaMemIndexImageCreator writes and nothing else reads.
+ALIGN_BWA_INDEX_SUFFIXES = (".amb", ".ann", ".bwt", ".pac", ".sa")
 ALIGN_INDEX_IMAGE = os.environ.get("ALIGN_INDEX_IMAGE", f"{ALIGN_REFERENCE_FASTA}.img")
+
+# ALIGN_ENGINE: "bwa" (the default) or "spark". Both are BWA-MEM; they differ in what
+# they need. MEASURED 2026-12-15/19 on a 1.3x NA12878 pair (17.4 M pairs): bwa mem
+# 0.7.19 at 4 threads finished in 72 min at 8.3 GB peak; BwaSpark, same input, was
+# OOM-killed at 94% under 16 GB, and at local[8] under 28 GB it finished in 56 min
+# having grown to the whole 28 GB. The 16 GB minimum host can only run bwa.
+ALIGN_ENGINES = ("bwa", "spark")
+ALIGN_DEFAULT_ENGINE = "bwa"
+
+
+def align_engine():
+    raw = os.environ.get("ALIGN_ENGINE", "").strip().lower()
+    if not raw:
+        return ALIGN_DEFAULT_ENGINE
+    if raw in ALIGN_ENGINES:
+        return raw
+    logger.warning(
+        f"ALIGN_ENGINE={raw!r} is not one of {', '.join(ALIGN_ENGINES)}; "
+        f"using {ALIGN_DEFAULT_ENGINE}"
+    )
+    return ALIGN_DEFAULT_ENGINE
+
+
+def missing_align_index(engine):
+    """The index files `engine` needs that are not there, or [] when it can run."""
+    if engine == "spark":
+        needed = [ALIGN_INDEX_IMAGE]
+    else:
+        needed = [ALIGN_REFERENCE_FASTA + s for s in ALIGN_BWA_INDEX_SUFFIXES]
+    return [path for path in needed if not os.path.exists(path)]
+
+
+def _missing_index_refusal(engine, missing):
+    what = (
+        "GATK's bwa-mem index image (BwaSpark loads it and nothing else)"
+        if engine == "spark"
+        else "bwa's index"
+    )
+    return HTTPException(
+        status_code=503,
+        detail=(
+            f"ALIGN_ENGINE={engine} needs {what}, and it is not built "
+            f"({', '.join(missing)}). Build it with "
+            + ("ALIGN_ENGINE=spark " if engine == "spark" else "")
+            + "scripts/build-align-index.sh."
+        ),
+    )
 
 # 20 GB of reads unless set. Comfortably above a targeted panel and a modest exome,
 # below whole-genome sizes. What bounds it is disk and time, not a measured memory
@@ -3470,6 +3529,138 @@ def _run_align_step(job_label, argv, label):
         )
 
 
+# bwa mem's threads: the CPUs this container may use, at most 8, as for Spark. Its
+# memory hardly moves with them (the 5.4 GB index plus a batch of reads per thread).
+BWA_MAX_THREADS = 8
+# Bases bwa mem takes per batch, fixed so its output does not depend on the threads.
+# 10 M, not the 100 M GATK's pipelines pass: bwa holds a batch's alignments in memory,
+# and MEASURED 2026-12-19 on the 1.3x NA12878 pair, 4 threads under 16 GB, its process
+# memory peaked at 12.9 GB with 100 M and 5.9 GB with 10 M, in the same 63 minutes.
+BWA_BATCH_BASES = "10000000"
+# samtools sort's memory per thread before it spills to work_dir.
+SORT_MEMORY_PER_THREAD = "512M"
+
+
+def bwa_threads():
+    return min(BWA_MAX_THREADS, available_cpus())
+
+
+def bwa_version():
+    """bwa's own version line ("0.7.19-r1273"), or "" when it cannot be read."""
+    try:
+        result = subprocess.run(["bwa"], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    match = re.search(r"^Version:\s*(\S+)", result.stderr or "", re.MULTILINE)
+    return match.group(1) if match else ""
+
+
+def bwa_mem_pipeline(reads_argv, out_bam, work_dir, *, read_group=None, header=None,
+                     interleaved=False, comments=False):
+    """bwa mem with mate fixing, then coordinate sort and duplicate marking: two pipes,
+    run one after the other (_run_pipes).
+
+    ``reads_argv``: bwa's read arguments -- one FASTQ, two mates, or "-" when a stage
+    before feeds it. ``read_group``: bwa's -R line. ``header``: a file of header lines
+    for -H (the uploaded @RG lines). ``comments``: -C, copying each read's FASTQ
+    comment (its RG tag, from samtools fastq -T RG) into its record.
+
+    Duplicates are marked with samtools markdup, after fixmate -m adds the mate scores
+    it chooses between pairs with. Not cosmetic, for the reason /align-fastq gives.
+
+    Two pipes, not one, for memory. MEASURED 2026-12-19, 1.3x NA12878 pair, 4 threads
+    under 16 GB, at bwa's then 100 M batch: as one pipe, bwa and samtools sort,
+    filling its buffers beside it, held 15.2 GB of process memory at once. bwa's output goes
+    to work_dir first, at fast compression, and sort starts once bwa has exited, so
+    the peak is the larger of the two rather than their sum.
+    """
+    threads = str(bwa_threads())
+    bwa = [
+        "bwa", "mem", "-t", threads, "-K", BWA_BATCH_BASES,
+        # Supplementary alignments soft-clipped, not hard-clipped: every record of a
+        # read keeps its whole sequence.
+        "-Y",
+        *(["-p"] if interleaved else []),
+        *(["-C"] if comments else []),
+        *(["-R", read_group] if read_group else []),
+        *(["-H", header] if header else []),
+        ALIGN_REFERENCE_FASTA,
+        *reads_argv,
+    ]
+    aligned = os.path.join(work_dir, "aligned.fixmate.bam")
+    return [
+        [bwa, ["samtools", "fixmate", "-m", "-O", "bam,level=1", "-", aligned]],
+        [
+            [
+                "samtools", "sort", "-u", "-@", threads, "-m", SORT_MEMORY_PER_THREAD,
+                "-T", os.path.join(work_dir, "sort"), aligned,
+            ],
+            ["samtools", "markdup", "-@", threads, "-", out_bam],
+        ],
+    ]
+
+
+def _run_pipes(job_label, pipes, label):
+    """Each of ``pipes`` in turn (_run_pipe); a file one writes for the next is
+    removed once the next has read it."""
+    for i, stages in enumerate(pipes):
+        _run_pipe(job_label, stages, label)
+        if i:
+            previous = pipes[i - 1][-1][-1]
+            if os.path.isfile(previous):
+                os.remove(previous)
+
+
+def _run_pipe(job_label, stages, label):
+    """Run ``stages`` as one shell-free pipe, failing loudly if any stage fails.
+
+    Every stage's stderr goes to its own file, so a failure names the stage that
+    failed and says what it said, rather than the last stage's "truncated file".
+    """
+    logger.info(
+        f"Job {job_label}: {label}: "
+        + " | ".join(" ".join(str(a) for a in argv) for argv in stages)
+    )
+    errors = [tempfile.TemporaryFile(mode="w+") for _ in stages]
+    procs = []
+    try:
+        previous = None
+        for i, argv in enumerate(stages):
+            last = i == len(stages) - 1
+            proc = subprocess.Popen(
+                argv,
+                stdin=previous.stdout if previous else subprocess.DEVNULL,
+                stdout=None if last else subprocess.PIPE,
+                stderr=errors[i],
+            )
+            if previous:
+                # Only the next stage holds the pipe, so a stage that dies is seen as
+                # a broken pipe upstream rather than hanging it.
+                previous.stdout.close()
+            procs.append(proc)
+            previous = proc
+        codes = [proc.wait() for proc in procs]
+        failed = [i for i, code in enumerate(codes) if code != 0]
+        if failed:
+            # The first stage to fail is the cause; the ones after it starved.
+            i = failed[0]
+            errors[i].seek(0)
+            output = errors[i].read()
+            name = " ".join(stages[i][:2])
+            logger.error(f"Job {job_label}: {label} failed in {name}:\n{output[-8000:]}")
+            raise HTTPException(
+                status_code=500,
+                detail=f"{label} failed in {name}: {_gatk_error_summary(output)}",
+            )
+    finally:
+        for proc in procs:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+        for handle in errors:
+            handle.close()
+
+
 @app.post("/align-fastq")
 async def align_fastq(
     file: Optional[UploadFile] = File(None),
@@ -3495,26 +3686,29 @@ async def align_fastq(
     not the tool, and "no aligner ships" sent people away to do something this stack
     could already do.
 
-    Two GATK steps, no third-party binary:
+    ALIGN_ENGINE picks how; both are BWA-MEM, and both mark duplicates.
 
-      FastqToSam          FASTQ -> unaligned BAM carrying the read group. Needed
-                          because the Bwa*Spark tools take BAM/SAM/CRAM, never raw FASTQ.
-      BwaSpark            aligns against the index image.
-      MarkDuplicatesSpark marks duplicates. Not cosmetic: bcftools mpileup, which
-                          PyPGx's create-input-vcf runs, skips duplicate-flagged reads,
-                          so unmarked PCR duplicates would count as independent evidence
-                          and can tip a genotype. (PyPGx gets --variants only here, so
-                          no copy number is called from this BAM.)
+      bwa (default)  bwa mem | samtools fixmate -m | samtools sort | samtools markdup,
+                     two pipes (bwa_mem_pipeline), against bwa's own index. Fits the
+                     16 GB minimum host (see ALIGN_ENGINE's comment for the measurements).
+      spark          GATK's FastqToSam (FASTQ -> unaligned BAM with the read group;
+                     the Bwa*Spark tools take no FASTQ), BwaSpark against GATK's index
+                     image, MarkDuplicatesSpark. Its memory grows to the container's.
 
-    The single combined tool that does the last two, BwaAndMarkDuplicatesPipelineSpark,
-    is deliberately NOT used: it ignores --single-end-alignment and dies with "We're
+    Duplicate marking is not cosmetic: bcftools mpileup, which PyPGx's create-input-vcf
+    runs, skips duplicate-flagged reads, so unmarked PCR duplicates would count as
+    independent evidence and can tip a genotype. (PyPGx gets --variants only here, so
+    no copy number is called from this BAM.)
+
+    On the Spark path, the single combined tool that aligns and marks,
+    BwaAndMarkDuplicatesPipelineSpark, is deliberately NOT used: it ignores --single-end-alignment and dies with "We're
     supposed to be aligning paired reads, but there are an odd number of them". Run as
     two steps, both work.
 
     The reference is a bind mount, not part of this image. PyPGx requires alignment to
     main contigs only, with the single exception of chr22_KI270879v1_alt (GSTT1), and
     no published prebuilt index satisfies both halves -- so it is built on the host by
-    scripts/build-align-index.sh, which also writes the .img this route loads.
+    scripts/build-align-index.sh, which also writes the index the engine reads.
 
     PL: is detected from the reads rather than assumed or asked (fastq_platform.py). A
     FASTQ whose platform cannot be established is refused: PL: reaches GATK and PyPGx,
@@ -3526,8 +3720,8 @@ async def align_fastq(
 
     Single-end or paired-end. A second mate arrives as `file2`; the two draw down ONE
     shared byte budget (a 12 GB + 12 GB pair is 24 GB of reads however it is split),
-    must come from the same platform, and are handed to FastqToSam as -F1/-F2, which
-    itself checks that the read names pair up. BwaSpark then runs in paired mode.
+    must come from the same platform, and are handed to bwa mem as two files (FastqToSam
+    as -F1/-F2 on the Spark path); either checks that the read names pair up.
     """
     job_client = None
     work_dir = None
@@ -3570,16 +3764,10 @@ async def align_fastq(
                     "must be built before this lane can run: scripts/build-align-index.sh."
                 ),
             )
-        if not os.path.exists(ALIGN_INDEX_IMAGE):
-            raise HTTPException(
-                status_code=503,
-                detail=(
-                    f"The bwa-mem index image is not present at {ALIGN_INDEX_IMAGE}. "
-                    "GATK's aligner loads this image rather than the plain .bwt/.sa "
-                    "index, so the two are not interchangeable; build it with "
-                    "scripts/build-align-index.sh."
-                ),
-            )
+        engine = align_engine()
+        missing = missing_align_index(engine)
+        if missing:
+            raise _missing_index_refusal(engine, missing)
 
         local_job_id = str(uuid.uuid4())
         work_dir = tempfile.mkdtemp(dir=TEMP_DIR)
@@ -3670,87 +3858,118 @@ async def align_fastq(
         )
         if refusal is not None:
             raise refusal
-        unaligned = os.path.join(work_dir, "unaligned.bam")
         output_bam = os.path.join(output_dir, f"aligned_{local_job_id}.bam")
 
-        if job_client:
-            await job_client.log_progress(
-                f"Preparing reads ({call.platform})", {"platform": call.platform}
-            )
+        if engine == "bwa":
+            if job_client:
+                await job_client.log_progress(
+                    f"Aligning with bwa mem ({call.platform})",
+                    {"platform": call.platform},
+                )
+            # bwa mem reads the FASTQs as they are, gzipped or not; the read group
+            # FastqToSam writes on the Spark path goes in as -R, with the same fields.
+            # Every value in it is generated here or detected, never the caller's.
+            read_group = "\\t".join([
+                "@RG",
+                f"ID:{local_job_id}",
+                f"SM:{job_id or local_job_id}",
+                f"PL:{call.platform}",
+                f"LB:{report_id or local_job_id}",
+                f"PU:{local_job_id}",
+            ])
+            async with _to_thread_semaphore:
+                await asyncio.to_thread(
+                    _run_pipes,
+                    local_job_id,
+                    bwa_mem_pipeline(
+                        [p for p in (input_path, mate_path) if p],
+                        output_bam,
+                        work_dir,
+                        read_group=read_group,
+                    ),
+                    "bwa mem",
+                )
+        else:
+            unaligned = os.path.join(work_dir, "unaligned.bam")
 
-        # to_thread under the semaphore, the same shape the liftover and CRAM/SAM
-        # conversions use: these are multi-minute Java processes, and a blocking call
-        # here would take /health (and the container healthcheck) down with it.
-        async with _to_thread_semaphore:
-            await asyncio.to_thread(
-                _run_align_step,
-                local_job_id,
-                [
-                    "gatk", "FastqToSam",
-                    "-F1", input_path,
-                    *(["-F2", mate_path] if mate_path else []),
-                    "-O", unaligned,
-                    "-SM", job_id or local_job_id,
-                    "-RG", local_job_id,
-                    "-PL", call.platform,
-                    "-LB", report_id or local_job_id,
-                    "-PU", local_job_id,
-                    "--TMP_DIR", work_dir,
-                ],
-                "FastqToSam",
-            )
+            if job_client:
+                await job_client.log_progress(
+                    f"Preparing reads ({call.platform})", {"platform": call.platform}
+                )
 
-        if job_client:
-            await job_client.log_progress("Loading the alignment index")
+            # to_thread under the semaphore, the same shape the liftover and CRAM/SAM
+            # conversions use: these are multi-minute Java processes, and a blocking call
+            # here would take /health (and the container healthcheck) down with it.
+            async with _to_thread_semaphore:
+                await asyncio.to_thread(
+                    _run_align_step,
+                    local_job_id,
+                    [
+                        "gatk", "FastqToSam",
+                        "-F1", input_path,
+                        *(["-F2", mate_path] if mate_path else []),
+                        "-O", unaligned,
+                        "-SM", job_id or local_job_id,
+                        "-RG", local_job_id,
+                        "-PL", call.platform,
+                        "-LB", report_id or local_job_id,
+                        "-PU", local_job_id,
+                        "--TMP_DIR", work_dir,
+                    ],
+                    "FastqToSam",
+                )
 
-        # Before BwaSpark maps the index, not after -- see _warm_index_image. Under the
-        # semaphore because it is a multi-GB read, the same reason the GATK steps are.
-        async with _to_thread_semaphore:
-            await asyncio.to_thread(_warm_index_image, local_job_id, ALIGN_INDEX_IMAGE)
+            if job_client:
+                await job_client.log_progress("Loading the alignment index")
 
-        if job_client:
-            await job_client.log_progress("Aligning with bwa-mem")
+            # Before BwaSpark maps the index, not after -- see _warm_index_image. Under the
+            # semaphore because it is a multi-GB read, the same reason the GATK steps are.
+            async with _to_thread_semaphore:
+                await asyncio.to_thread(_warm_index_image, local_job_id, ALIGN_INDEX_IMAGE)
 
-        # BwaSpark then MarkDuplicatesSpark, NOT BwaAndMarkDuplicatesPipelineSpark.
-        # The combined tool would be the obvious choice and it does not work here: it
-        # ignores --single-end-alignment and dies with "We're supposed to be aligning
-        # paired reads, but there are an odd number of them" on a single-end input,
-        # measured against a real 96,781-read FASTQ. It is a BETA tool and this is the
-        # kind of gap that earns the label. Run separately, both halves are fine --
-        # BwaSpark honours the flag, and MarkDuplicatesSpark marks single-end
-        # duplicates by 5' position as it should (1,185 of 97,023 on the same data).
-        aligned = os.path.join(work_dir, "aligned.bam")
-        async with _to_thread_semaphore:
-            await asyncio.to_thread(
-                _run_align_step,
-                local_job_id,
-                spark_argv("BwaSpark", [
-                    "-I", unaligned,
-                    "-O", aligned,
-                    "-R", ALIGN_REFERENCE_FASTA,
-                    "--bwa-mem-index-image", ALIGN_INDEX_IMAGE,
-                    "--single-end-alignment", "false" if mate_path else "true",
-                    "--tmp-dir", work_dir,
-                ]),
-                "BwaSpark",
-            )
+            if job_client:
+                await job_client.log_progress("Aligning with bwa-mem")
 
-        if job_client:
-            await job_client.log_progress("Marking duplicates")
+            # BwaSpark then MarkDuplicatesSpark, NOT BwaAndMarkDuplicatesPipelineSpark.
+            # The combined tool would be the obvious choice and it does not work here: it
+            # ignores --single-end-alignment and dies with "We're supposed to be aligning
+            # paired reads, but there are an odd number of them" on a single-end input,
+            # measured against a real 96,781-read FASTQ. It is a BETA tool and this is the
+            # kind of gap that earns the label. Run separately, both halves are fine --
+            # BwaSpark honours the flag, and MarkDuplicatesSpark marks single-end
+            # duplicates by 5' position as it should (1,185 of 97,023 on the same data).
+            aligned = os.path.join(work_dir, "aligned.bam")
+            async with _to_thread_semaphore:
+                await asyncio.to_thread(
+                    _run_align_step,
+                    local_job_id,
+                    spark_argv("BwaSpark", [
+                        "-I", unaligned,
+                        "-O", aligned,
+                        "-R", ALIGN_REFERENCE_FASTA,
+                        "--bwa-mem-index-image", ALIGN_INDEX_IMAGE,
+                        "--single-end-alignment", "false" if mate_path else "true",
+                        "--tmp-dir", work_dir,
+                    ]),
+                    "BwaSpark",
+                )
 
-        # Not cosmetic: bcftools mpileup skips duplicate-flagged reads, so without
-        # this PCR duplicates would count as independent evidence for a genotype.
-        async with _to_thread_semaphore:
-            await asyncio.to_thread(
-                _run_align_step,
-                local_job_id,
-                spark_argv("MarkDuplicatesSpark", [
-                    "-I", aligned,
-                    "-O", output_bam,
-                    "--tmp-dir", work_dir,
-                ]),
-                "MarkDuplicatesSpark",
-            )
+            if job_client:
+                await job_client.log_progress("Marking duplicates")
+
+            # Not cosmetic: bcftools mpileup skips duplicate-flagged reads, so without
+            # this PCR duplicates would count as independent evidence for a genotype.
+            async with _to_thread_semaphore:
+                await asyncio.to_thread(
+                    _run_align_step,
+                    local_job_id,
+                    spark_argv("MarkDuplicatesSpark", [
+                        "-I", aligned,
+                        "-O", output_bam,
+                        "--tmp-dir", work_dir,
+                    ]),
+                    "MarkDuplicatesSpark",
+                )
 
         index_path = index_output_bam(local_job_id, output_bam)
         # Mapped reads, not records. Every read of a FASTQ comes out of BwaSpark as a
@@ -3775,8 +3994,19 @@ async def align_fastq(
                 ),
             )
 
+        aligner = f"bwa mem {bwa_version()}".strip() if engine == "bwa" else "GATK BwaSpark"
         if job_client:
-            await job_client.complete_step("Alignment complete")
+            # The step's record: the report credits the aligner that ran from it.
+            await job_client.complete_step(
+                "Alignment complete",
+                {
+                    "aligner": aligner,
+                    "platform": call.platform,
+                    "paired": bool(mate_path),
+                    "records": total,
+                    "mapped_reads": mapped,
+                },
+            )
 
         return {
             "success": True,
@@ -3790,6 +4020,7 @@ async def align_fastq(
             "platform": call.platform,
             "platform_evidence": call.evidence,
             "duplicates_marked": True,
+            "aligner": aligner,
             "paired": bool(mate_path),
             "message": (
                 f"Aligned {filename} to GRCh38 ({mapped} of {total} reads mapped, "
@@ -3819,6 +4050,51 @@ REALIGN_MAX_UPLOAD_BYTES = int(
 )
 
 
+def _realign_bwa_stages(job_label, unaligned, paired, out_bam, work_dir):
+    """The pipe that aligns an unaligned BAM with bwa mem, keeping its read groups.
+
+    bwa reads FASTQ, so the reads go through samtools fastq with each one's RG tag in
+    its comment, and bwa -C copies it back; the @RG lines go in with -H. A read the
+    upload flags as failing QC (0x200) loses that flag on the way through FASTQ, and
+    bcftools mpileup would then count it, so those reads are left out -- with their
+    mates, which bwa -p would otherwise pair with the next read.
+    """
+    header = subprocess.run(
+        ["samtools", "view", "-H", unaligned], capture_output=True, text=True
+    )
+    if header.returncode != 0:
+        raise HTTPException(status_code=400, detail="The upload is not a readable BAM.")
+    groups = [line for line in header.stdout.splitlines() if line.startswith("@RG\t")]
+    header_file = None
+    if groups:
+        header_file = os.path.join(work_dir, "read_groups.txt")
+        with open(header_file, "w", encoding="utf-8") as handle:
+            handle.write("\n".join(groups) + "\n")
+    failed = subprocess.run(
+        ["samtools", "view", "-f", "0x200", unaligned], capture_output=True, text=True
+    )
+    names = sorted({line.split("\t", 1)[0] for line in failed.stdout.splitlines() if line})
+    select = ["samtools", "view", "-u"]
+    if names:
+        names_file = os.path.join(work_dir, "qc_failed.txt")
+        with open(names_file, "w", encoding="utf-8") as handle:
+            handle.write("\n".join(names) + "\n")
+        select += ["-N", "^" + names_file]
+        logger.info(f"Job {job_label}: leaving out {len(names)} QC-failed read name(s)")
+    align, mark = bwa_mem_pipeline(
+        ["-"],
+        out_bam,
+        work_dir,
+        header=header_file,
+        interleaved=paired,
+        comments=True,
+    )
+    return [
+        [select + [unaligned], ["samtools", "fastq", "-T", "RG", "-"], *align],
+        mark,
+    ]
+
+
 @app.post("/realign-reads")
 async def realign_reads(
     file: UploadFile = File(...),
@@ -3835,19 +4111,16 @@ async def realign_reads(
     they come back where PyPGx looks. See docker/pypgx's realign_alt_loci.
 
     The upload must carry @RG lines and each read an RG tag: MarkDuplicatesSpark
-    refuses reads without one. BwaSpark keeps each read's tags. Duplicates are marked
-    for the reason /align-fastq gives. The BAM comes back in the response body, in
-    BwaSpark's order (not coordinate-sorted); the caller sorts it with the rest.
+    refuses reads without one. Each read keeps its RG tag through either aligner
+    (_realign_bwa_stages says how, for bwa). Duplicates are marked for the reason
+    /align-fastq gives. The BAM comes back in the response body; the caller sorts it
+    with the rest.
     """
-    if not os.path.exists(ALIGN_REFERENCE_FASTA) or not os.path.exists(ALIGN_INDEX_IMAGE):
-        raise HTTPException(
-            status_code=503,
-            detail=(
-                "The alignment reference or its bwa-mem index image is not built "
-                f"({ALIGN_REFERENCE_FASTA}, {ALIGN_INDEX_IMAGE}): "
-                "scripts/build-align-index.sh."
-            ),
-        )
+    engine = align_engine()
+    missing = [p for p in [ALIGN_REFERENCE_FASTA] if not os.path.exists(p)]
+    missing += missing_align_index(engine)
+    if missing:
+        raise _missing_index_refusal(engine, missing)
     local_job_id = str(uuid.uuid4())
     work_dir = tempfile.mkdtemp(dir=TEMP_DIR)
     try:
@@ -3870,32 +4143,39 @@ async def realign_reads(
         if not _looks_like_bam(unaligned):
             raise HTTPException(status_code=400, detail="The upload is not a BAM.")
 
-        aligned = os.path.join(work_dir, "aligned.bam")
         marked = os.path.join(work_dir, "marked.bam")
-        async with _to_thread_semaphore:
-            await asyncio.to_thread(_warm_index_image, local_job_id, ALIGN_INDEX_IMAGE)
-            await asyncio.to_thread(
-                _run_align_step,
-                local_job_id,
-                spark_argv("BwaSpark", [
-                    "-I", unaligned,
-                    "-O", aligned,
-                    "-R", ALIGN_REFERENCE_FASTA,
-                    "--bwa-mem-index-image", ALIGN_INDEX_IMAGE,
-                    "--single-end-alignment", "false" if paired else "true",
-                    "--tmp-dir", work_dir,
-                ]),
-                "BwaSpark",
+        if engine == "bwa":
+            stages = await asyncio.to_thread(
+                _realign_bwa_stages, local_job_id, unaligned, paired, marked, work_dir
             )
-            await asyncio.to_thread(
-                _run_align_step,
-                local_job_id,
-                spark_argv(
+            async with _to_thread_semaphore:
+                await asyncio.to_thread(_run_pipes, local_job_id, stages, "bwa mem")
+        else:
+            aligned = os.path.join(work_dir, "aligned.bam")
+            async with _to_thread_semaphore:
+                await asyncio.to_thread(_warm_index_image, local_job_id, ALIGN_INDEX_IMAGE)
+                await asyncio.to_thread(
+                    _run_align_step,
+                    local_job_id,
+                    spark_argv("BwaSpark", [
+                        "-I", unaligned,
+                        "-O", aligned,
+                        "-R", ALIGN_REFERENCE_FASTA,
+                        "--bwa-mem-index-image", ALIGN_INDEX_IMAGE,
+                        "--single-end-alignment", "false" if paired else "true",
+                        "--tmp-dir", work_dir,
+                    ]),
+                    "BwaSpark",
+                )
+                await asyncio.to_thread(
+                    _run_align_step,
+                    local_job_id,
+                    spark_argv(
+                        "MarkDuplicatesSpark",
+                        ["-I", aligned, "-O", marked, "--tmp-dir", work_dir],
+                    ),
                     "MarkDuplicatesSpark",
-                    ["-I", aligned, "-O", marked, "--tmp-dir", work_dir],
-                ),
-                "MarkDuplicatesSpark",
-            )
+                )
         logger.info(
             f"Job {local_job_id}: re-aligned {written / 1024 ** 2:.1f} MB of "
             f"{'paired' if paired else 'single-end'} reads"

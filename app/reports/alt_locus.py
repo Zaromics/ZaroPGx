@@ -248,7 +248,7 @@ def _realignment_entry(
         + ", counting reads whose primary alignment was there), where PyPGx does not "
         "read. ZaroPGx aligned the reads of these loci"
         + (f", {' and '.join(counted)}," if counted else "")
-        + " again to GRCh38's main chromosomes with BWA-MEM (GATK BwaSpark), as PyPGx "
+        + " again to GRCh38's main chromosomes with BWA-MEM, as PyPGx "
         "requires, "
         + (
             "leaving duplicates unmarked, as the upload left them. "

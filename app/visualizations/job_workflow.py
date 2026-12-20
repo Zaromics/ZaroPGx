@@ -54,7 +54,8 @@ STEP_LABELS = {
     ),
     "liftover": ("Lift over GRCh37 to GRCh38", "GATK {v} Picard LiftoverVcf", "GATK"),
     "gatk_cram_sam_to_bam": ("Convert to BAM", "samtools", ""),
-    "gatk_alignment": ("Align to GRCh38, mark duplicates", "GATK {v} BwaSpark", "GATK"),
+    # BWA-MEM either way (ALIGN_ENGINE): bwa itself, or GATK's BwaSpark.
+    "gatk_alignment": ("Align to GRCh38, mark duplicates", "BWA-MEM", ""),
     "hla_typing": ("HLA class I typing", "OptiType {v}", "OptiType"),
     "pypgx_bam2vcf": (
         "Call variants from the reads: PyPGx's genes, PharmCAT's positions",

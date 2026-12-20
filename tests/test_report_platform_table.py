@@ -99,7 +99,8 @@ def test_mtdna_server_2_prints_its_release_without_the_v():
 def test_a_tool_without_a_recorded_version_says_so():
     rows = report_credits(CreditRun(), {}, {}, None)["software"]
     for row in rows:
-        if row["name"] not in ("Chart.js", "D3", "BWA-MEM"):
+        # GATK's BWA-MEM is "in GATK" whether or not GATK recorded a version.
+        if row["name"] not in ("Chart.js", "D3", "BWA-MEM (GATK's BwaSpark)"):
             assert row["version"] == "not recorded", row
 
 

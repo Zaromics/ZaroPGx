@@ -160,7 +160,8 @@ def _nextflow_max_wait_seconds() -> float:
 # main.nf's fastq branch POSTs to gatk-api's /align-fastq, which used to answer 501 on
 # the grounds that "the image ships no aligner". GATK has bundled bwa-mem as a JNI native
 # since GATK 4 (libbwa.Linux.so, inside the fat jar); the endpoint was missing, not the
-# tool. /align-fastq now aligns with FastqToSam -> BwaSpark -> MarkDuplicatesSpark.
+# tool. /align-fastq now aligns with bwa mem, or with GATK's BwaSpark when
+# ALIGN_ENGINE=spark.
 # FileProcessor still refuses the FASTQs the
 # lane genuinely cannot finish -- over the size cap, an undetectable or long-read
 # platform, two files that are not mates -- so what reaches this set is only what the
@@ -1925,7 +1926,7 @@ async def process_file_nextflow_background(
             # Determine skip flags based on workflow needs (after user overrides)
             skip_hla = "true" if not workflow.get("needs_hla", False) else "false"
             skip_pypgx = "true" if not workflow.get("needs_pypgx", False) else "false"
-            # Alignment is gatk-api work too (FastqToSam, BwaSpark, MarkDuplicatesSpark),
+            # Alignment is gatk-api work too (bwa mem or BwaSpark, and duplicate marking),
             # so it keeps GATK on. Keying this on needs_gatk alone told every FASTQ run
             # to skip the only container that could align it, and main.nf rejected it
             # 15 s in -- found by the first end-to-end FASTQ upload. needs_gatk itself
@@ -2079,7 +2080,7 @@ async def upload_genomic_data(
     - BAM/CRAM/SAM: BAM is processed by ZaroHLA then PyPGx, then PharmCAT. CRAM/SAM processed through GATK first for conversion to BAM.
     - FASTQ: short-read, single-end or an R1/R2 pair uploaded together, up to the size
       cap (FASTQ_MAX_UPLOAD_BYTES, 20 GB unless set), is
-      aligned to GRCh38 (gatk-api's /align-fastq: FastqToSam, BwaSpark, MarkDuplicatesSpark)
+      aligned to GRCh38 (gatk-api's /align-fastq: bwa mem, or BwaSpark with ALIGN_ENGINE=spark)
       and then processed as a BAM. Rejected with 400: over the cap, long reads (ONT, PacBio),
       a platform that cannot be read from the read names, or two files that are not mates.
     - FASTA/BED/unrecognised formats: rejected with 400. The pipeline has no working

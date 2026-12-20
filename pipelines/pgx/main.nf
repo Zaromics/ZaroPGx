@@ -109,10 +109,8 @@ params.skip_mtdna     = params.skip_mtdna != null ? params.skip_mtdna : true
 // FASTQ alignment. Short-read FASTQ under the size cap (FASTQ_MAX_UPLOAD_BYTES, 20 GB
 // unless set), single-end or an R1/R2 pair, whose platform is detectable from its read
 // names, is accepted at ingest and sets needs_alignment, which mints the gatk_alignment
-// StepTemplate in app/services/workflow_registry.py. GATK has bundled bwa-mem as a JNI
-// native since GATK 4, so no extra aligner is installed anywhere -- the endpoint runs
-// FastqToSam, BwaSpark and MarkDuplicatesSpark (the combined
-// BwaAndMarkDuplicatesPipelineSpark cannot do single-end). A mate arrives as `fastq2`;
+// StepTemplate in app/services/workflow_registry.py. gatk-api's /align-fastq aligns
+// with bwa mem, or with GATK's BwaSpark when ALIGN_ENGINE=spark. A mate arrives as `fastq2`;
 // with none it is the 0-byte placeholder, and the `[ -s ]` test below tells the two apart.
 process FastqToBAM {
     tag "align_${patient_id}"
@@ -147,10 +145,7 @@ process FastqToBAM {
     if [ -n "${JOB_ID:-}" ]; then
       CURL_ARGS+=( -F job_id=${JOB_ID} -F step_name=gatk_alignment )
     fi
-    # gatk-api, which has carried an aligner all along: GATK bundles bwa-mem as a JNI
-    # native (libbwa.Linux.so inside the fat jar), so /align-fastq now runs FastqToSam,
-    # BwaSpark and MarkDuplicatesSpark instead of answering 501. The endpoint was what
-    # was missing, not the tool.
+    # gatk-api aligns: bwa mem, or GATK's BwaSpark when ALIGN_ENGINE=spark.
     if ! HTTP_CODE=$(curl -sS --fail-with-body -o align_response.json -w '%{http_code}' "${CURL_ARGS[@]}" http://gatk-api:5000/align-fastq); then
       echo "gatk-api /align-fastq returned an error (HTTP $HTTP_CODE):" >&2
       if [ -s align_response.json ]; then cat align_response.json >&2; fi  # no body when nothing answered

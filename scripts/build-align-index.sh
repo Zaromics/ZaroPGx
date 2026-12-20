@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build the FASTQ lane's alignment reference and GATK's bwa-mem index image.
+# Build the FASTQ lane's alignment reference and the index its aligner reads.
 #
 # A host-side prerequisite, run once, not part of any image build. Two reasons it
 # cannot be an off-the-shelf download:
@@ -14,16 +14,18 @@
 #   2. The result is ~3.15 GB of FASTA plus a multi-GB index image. That does not
 #      belong in a published Docker image.
 #
-# No aligner is installed to do this. GATK has bundled bwa-mem as a JNI native since
-# GATK 4 (libbwa.Linux.so, inside the fat jar), so BwaMemIndexImageCreator runs bwa's
-# own index construction. The `.img` it writes is GATK's format and is NOT
-# interchangeable with a plain bwa `.bwt/.sa/.pac` index -- the Bwa*Spark tools load
-# the image and nothing else.
+# Which index follows gatk-api's ALIGN_ENGINE, read from this script's environment:
+#   bwa (default)  bwa's own .amb/.ann/.bwt/.pac/.sa beside the FASTA (`bwa index`,
+#                  with the bwa the gatk-api image ships). Measured 2026-12-15: 57 min
+#                  on one CPU, under 8 GB of memory, 5.4 GB on disk.
+#   spark          GATK's index image, `.img` (BwaMemIndexImageCreator). GATK's
+#                  format: BwaSpark loads it and nothing else, and bwa cannot read it.
+# Both can sit beside the FASTA; run once with each to switch engines either way.
 #
-# Expect the image build to take roughly an hour and several GB of RAM.
+# Expect either to take roughly an hour and several GB of RAM.
 #
 # Usage:
-#   scripts/build-align-index.sh [OUT_DIR] [SOURCE_FASTA]
+#   [ALIGN_ENGINE=spark] scripts/build-align-index.sh [OUT_DIR] [SOURCE_FASTA]
 #
 # OUT_DIR defaults to $ZAROPGX_ALIGN_REFERENCE, then ./reference/pypgx.
 
@@ -34,6 +36,12 @@ SOURCE_FASTA="${2:-./reference/hg38/Homo_sapiens_assembly38.fasta}"
 TARGET="${OUT_DIR}/pypgx_grch38.fasta"
 IMAGE="${ZAROPGX_ALIGN_IMAGE:-zaromicsresearch/zaropgx-gatk-api:0.4.7}"
 DOCKER="${DOCKER:-docker}"
+ENGINE="$(echo "${ALIGN_ENGINE:-bwa}" | tr '[:upper:]' '[:lower:]')"
+case "$ENGINE" in
+  bwa) INDEX_FILE="${TARGET}.bwt" ;;
+  spark) INDEX_FILE="${TARGET}.img" ;;
+  *) echo "ALIGN_ENGINE=$ENGINE is not bwa or spark." >&2; exit 1 ;;
+esac
 
 if [ ! -f "$SOURCE_FASTA" ]; then
   echo "Source FASTA not found: $SOURCE_FASTA" >&2
@@ -54,8 +62,8 @@ fi
 mkdir -p "$OUT_DIR"
 ABS_OUT="$(cd "$OUT_DIR" && pwd)"
 
-if [ -f "${TARGET}.img" ]; then
-  echo "Index image already present at ${TARGET}.img -- nothing to do."
+if [ -f "$INDEX_FILE" ]; then
+  echo "The $ENGINE index is already present ($INDEX_FILE) -- nothing to do."
   echo "Delete it to force a rebuild."
   exit 0
 fi
@@ -83,13 +91,21 @@ else
   echo "    reference already built, reusing $TARGET"
 fi
 
-echo "==> Creating the sequence dictionary and bwa-mem index image (expect ~1 hour)"
-$DOCKER run --rm -v "$ABS_OUT":/ref --memory=16g "$IMAGE" sh -lc '
+echo "==> Creating the sequence dictionary and the $ENGINE index (expect ~1 hour)"
+# bwa index writes its five files under a prefix of its own; they are moved into
+# place only once all five exist, so an interrupted run leaves no .bwt that the
+# check above would take for a finished index.
+$DOCKER run --rm -v "$ABS_OUT":/ref --memory=16g -e ENGINE="$ENGINE" "$IMAGE" sh -lc '
 set -e
 R=/ref/'"$(basename "$TARGET")"'
 [ -f "$R.fai" ] || samtools faidx "$R"
 [ -f "${R%.fasta}.dict" ] || gatk CreateSequenceDictionary -R "$R"
-gatk --java-options "-Xmx12g" BwaMemIndexImageCreator -I "$R" -O "${R}.img"
+if [ "$ENGINE" = spark ]; then
+  gatk --java-options "-Xmx12g" BwaMemIndexImageCreator -I "$R" -O "${R}.img"
+else
+  bwa index -p "${R}.partial" "$R"
+  for s in amb ann pac sa bwt; do mv "${R}.partial.$s" "${R}.$s"; done
+fi
 '
 
 echo "==> Done. Reference files:"
