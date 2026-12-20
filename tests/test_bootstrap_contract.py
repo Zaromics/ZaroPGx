@@ -691,7 +691,9 @@ def test_start_scripts_carry_the_pharmcat_compose_pins():
 def _run_pharmcat_migration(tmp_path: Path, env: str, newline: str = "\n") -> tuple:
     """Run start-docker.sh's _migrate_pharmcat_version on a .env holding `env`.
 
-    Returns the .env's values and what the function printed.
+    The release is 9.1.0 and the other one 9.0.0: versions no release bump rewrites,
+    which a real one (0.4.7 here first) would be. Returns the .env's values and what
+    the function printed.
     """
     functions = "\n".join(
         _bash_function("start-docker.sh", name)
@@ -705,7 +707,7 @@ def _run_pharmcat_migration(tmp_path: Path, env: str, newline: str = "\n") -> tu
 set -euo pipefail
 {functions}
 cd {shlex.quote(str(tmp_path))}
-_migrate_pharmcat_version 0.4.8 3.5.1
+_migrate_pharmcat_version 9.1.0 3.5.1
 """
     result = subprocess.run(
         ["bash", "-c", command], check=True, text=True, capture_output=True
@@ -715,7 +717,7 @@ _migrate_pharmcat_version 0.4.8 3.5.1
     return values, result.stdout
 
 
-@pytest.mark.parametrize("tag", ["ZAROPGX_TAG=0.4.8", "ZAROPGX_TAG="])
+@pytest.mark.parametrize("tag", ["ZAROPGX_TAG=9.1.0", "ZAROPGX_TAG="])
 def test_bash_migration_moves_a_stale_pharmcat_version(tmp_path: Path, tag: str):
     """On this release's images (named, or compose's default) PHARMCAT_VERSION is the
     PharmCAT they carry. A 3.4.0 left in .env keeps 3.4.0's position list, which
@@ -735,7 +737,7 @@ def test_bash_pharmcat_migration_without_a_tag_line(tmp_path: Path):
 
 def test_bash_pharmcat_migration_reads_a_crlf_env(tmp_path: Path):
     values, _ = _run_pharmcat_migration(
-        tmp_path, "ZAROPGX_TAG=0.4.8\nPHARMCAT_VERSION=3.4.0", newline="\r\n"
+        tmp_path, "ZAROPGX_TAG=9.1.0\nPHARMCAT_VERSION=3.4.0", newline="\r\n"
     )
     assert values["PHARMCAT_VERSION"] == "3.5.1"
 
@@ -743,10 +745,10 @@ def test_bash_pharmcat_migration_reads_a_crlf_env(tmp_path: Path):
 @pytest.mark.parametrize(
     "env",
     [
-        "ZAROPGX_TAG=0.4.8\nPHARMCAT_VERSION=3.5.1",  # already right
-        "ZAROPGX_TAG=0.4.8",  # no line: compose's default applies
+        "ZAROPGX_TAG=9.1.0\nPHARMCAT_VERSION=3.5.1",  # already right
+        "ZAROPGX_TAG=9.1.0",  # no line: compose's default applies
         "ZAROPGX_TAG=local-build\nPHARMCAT_VERSION=3.4.0",  # an operator's build
-        "ZAROPGX_TAG=0.4.7\nPHARMCAT_VERSION=3.4.0",  # another release's images
+        "ZAROPGX_TAG=9.0.0\nPHARMCAT_VERSION=3.4.0",  # another release's images
     ],
 )
 def test_bash_pharmcat_migration_leaves_the_rest_alone(tmp_path: Path, env: str):
