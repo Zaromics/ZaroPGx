@@ -15,7 +15,6 @@ from app.pharmcat.pharmcat_parser import PharmCATParser, get_pharmcat_summary
 from app.pharmcat.report_json import PharmCATSchemaError
 from app.services.pharmcat_data_service import PharmCATDataService
 
-# Configure logging
 logger = logging.getLogger(__name__)
 
 # Create router
