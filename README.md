@@ -50,7 +50,6 @@ curl -fsSL https://raw.githubusercontent.com/Zaromics/ZaroPGx/main/bootstrap.sh 
 This single command will:
 - Check for required dependencies (Git, Docker, Docker Compose)
 - Offer to automatically install missing dependencies (with your permission)
-- Download the ZaroPGx bootstrap script
 - Clone the repository
 - Create necessary directories
 - Start the Docker compose containers
@@ -81,9 +80,10 @@ curl -fsSL https://raw.githubusercontent.com/Zaromics/ZaroPGx/main/bootstrap.sh 
 *Input formats*
 - [X] Priority 0 (*Supported*): **VCF, GRCh38**/hg38, NGS-derived.
 - [X] Priority 1 (*Supported*): **VCF, GRCh37**/hg19, NGS-derived. *Lifted over to GRCh38.*
-- [...] Priority 2 (*Testing*): **BAM, CRAM, SAM, BCF, gVCF**, NGS-derived, GRCh38.
+- [...] Priority 2 (*Testing*): **BAM, CRAM, SAM**, NGS-derived, GRCh38.
+- [...] Priority 2 (*Testing*): **BCF, gVCF**, NGS-derived, GRCh38 or GRCh37/hg19. *GRCh37 lifted over to GRCh38.*
 - [...] Priority 2 (*Testing*): **FASTQ**, short reads *Aligned to GRCh38.*
-- [...] Priority 2 (*Testing*): **23andMe, AncestryDNA, MyHeritage, FamilyTreeDNA, Living DNA, PLINK**, genotyping arrays. *Read by rs identifier.*
+- [...] Priority 2 (*Testing*): **23andMe, AncestryDNA, MyHeritage, FamilyTreeDNA, Living DNA, PLINK**, genotyping arrays, and TXT genotype tables. *Read by rs identifier.*
 - [...] Priority 3 (*Research*): Other sequencing and genotyping formats.
 - [...] Priority 4 (*Research*): Other BED and TXT formats. *Detected and refused for now.*
 - [...] Priority 5 (*Early research*): T2T-CHM13, and emerging formats. *Detected and refused for now.*
@@ -104,7 +104,7 @@ curl -fsSL https://raw.githubusercontent.com/Zaromics/ZaroPGx/main/bootstrap.sh 
 
 **Linux**
 - *Docker*; *Docker Compose* (>= 2.24); *Git* -- at minimum
-- Auto-install via: apt, yum, dnf, pacman
+- Auto-install via: apt, yum, dnf, zypper, pacman, apk
 
 **Windows 10 and 11** requires *WSL2* installed and configured
 - *WSL2*; *Docker*; *Docker Compose*; *Git*
