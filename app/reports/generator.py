@@ -76,6 +76,7 @@ from app.reports import (
     pharmcat_variants,
     rarity,
     read_phase,
+    single_caller,
     unlisted,
 )
 from app.reports.alt_locus import (
@@ -4702,6 +4703,29 @@ def generate_report(
     _disagreement_alert = caller_agreement.alert(_disagreements)
     if _disagreement_alert:
         workflow_warnings = list(workflow_warnings) + [_disagreement_alert]
+        template_data["workflow_warnings"] = workflow_warnings
+
+    # CYP2D6 and CYP2A6, the genes only PyPGx calls (app/reports/single_caller.py):
+    # a flag beside the call and the limitation once, as information. After the
+    # copy-number notes, which decide whether it adds the structural-variant
+    # sentence.
+    try:
+        _single_caller = single_caller.alert(
+            single_caller.annotate_genes(data.get("genes", []))
+        )
+    except Exception as e:  # a note must not cost the report
+        logger.warning("Single-caller notes not added: %s", e, exc_info=True)
+        # A row flagged before it failed sends the reader to the alert, which has
+        # to be there.
+        _single_caller = single_caller.alert(
+            {
+                str(_row.get("gene") or "").upper(): False
+                for _row in (data.get("genes") or [])
+                if isinstance(_row, dict) and _row.get("single_caller")
+            }
+        )
+    if _single_caller:
+        workflow_warnings = list(workflow_warnings) + [_single_caller]
         template_data["workflow_warnings"] = workflow_warnings
 
     # Variants no allele definition lists (app/reports/unlisted.py, from the run's

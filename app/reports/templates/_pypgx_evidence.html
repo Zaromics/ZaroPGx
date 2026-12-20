@@ -54,6 +54,11 @@
 {%- if d.caller_disagreement and d.diplotype is a_call %}
 <div class="call-note disagreement-note">{{ CAUTION }} {{ d.caller_disagreement.call_note }}</div>
 {%- endif %}
+{#- CYP2D6 and CYP2A6, which only PyPGx calls (app/reports/single_caller.py): a
+    limitation, not a finding, so no mark. #}
+{%- if d.single_caller and d.diplotype is a_call %}
+<div class="call-note single-caller-note">{{ d.single_caller.call_note }}</div>
+{%- endif %}
 {#- PyPGx's copy-number call in words; its code is in the evidence panel. The
     deletion check's (CYP2C19, SLCO1B1, DPYD) is in the note above, in full. #}
 {%- if d.pypgx and d.pypgx.copy_number and d.pypgx.copy_number != 'Normal' and d.pypgx.copy_number_by != 'deletion_check' %}
