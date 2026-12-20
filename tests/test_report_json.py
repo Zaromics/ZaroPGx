@@ -26,8 +26,9 @@ JOB_ID = "0357a4a0-5cfe-4a7b-b764-2b2c009152db"
 def _make_report_dir(tmp_path: Path, job_id: str = JOB_ID) -> Path:
     """Reproduce a real report directory, verified against ``data/reports/``.
 
-    Filenames come from the production writers (docker/pharmcat/pharmcat.py:877,
-    :913, :930 and upload_router.py:252-256); the JSON payload is the real
+    Filenames come from the production writers (docker/pharmcat/pharmcat.py as of
+    0.4.7, which also wrote _raw_report.json and _pgx_report.json, and
+    upload_router.py); the JSON payload is the real
     checked-in PharmCAT 3.4.0 fixture, not a hand-rolled dict.
     """
     report_dir = tmp_path / "reports" / "patient-1" / job_id
@@ -268,11 +269,13 @@ def test_probe_suffixes_are_filenames_production_actually_writes():
         encoding="utf-8"
     )
 
-    # Every suffix the probe looks for is emitted by a real writer.
+    # Every suffix the probe looks for is emitted by a real writer: pharmcat.py
+    # now, or pharmcat.py through 0.4.7, whose report directories remain.
+    written_through_0_4_7 = {"_raw_report.json", "_pgx_report.json"}
     assert _MATCHER_METADATA_FILE_SUFFIXES, "probe has no filename patterns"
     for suffix in _MATCHER_METADATA_FILE_SUFFIXES:
         assert (
-            suffix in service_src
+            suffix in service_src or suffix in written_through_0_4_7
         ), f"probe looks for {suffix!r}, which no writer in pharmcat.py emits"
 
     # The canonical artifact is the one upload_router reconciles.
