@@ -109,6 +109,37 @@ def split_server_url(url: str) -> Tuple[str, Optional[Tuple[str, str]]]:
     return plain, (unquote(parts.username or ""), unquote(parts.password or ""))
 
 
+class _Bearer(httpx.Auth):
+    """``Authorization: Bearer <token>`` on every request to the server."""
+
+    def __init__(self, token: str) -> None:
+        self._token = token
+
+    def auth_flow(self, request):
+        request.headers["Authorization"] = f"Bearer {self._token}"
+        yield request
+
+    def __repr__(self) -> str:  # never the token, in a log or a traceback
+        return "_Bearer(<token>)"
+
+
+def server_auth(url_auth: Optional[Tuple[str, str]]):
+    """How requests to the FHIR server authenticate: HTTP Basic from the URL's
+    user:password@, or the bearer token in FHIR_SERVER_TOKEN (an outside EHR's
+    or PHR's FHIR API), or nothing (the bundled HAPI server). Both at once is a
+    configuration error, refused rather than guessed between."""
+    token = os.getenv("FHIR_SERVER_TOKEN", "").strip()
+    if token and url_auth:
+        raise FHIRPushError(
+            "FHIR_SERVER_URL carries a user:password@ and FHIR_SERVER_TOKEN is set; "
+            "set one of them.",
+            reachable=False,
+        )
+    if token:
+        return _Bearer(token)
+    return url_auth
+
+
 _USERINFO = re.compile(r"(//)[^/@\s]+@")
 
 
@@ -435,9 +466,10 @@ def push_bundle(
     With a job_id, the resources are tagged with the job and the transaction
     also deletes the job's resources on the server that the bundle no longer
     has (see the module docstring)."""
-    base, auth = split_server_url((server_url or fhir_server_url()).rstrip("/"))
+    base, url_auth = split_server_url((server_url or fhir_server_url()).rstrip("/"))
     if not base:
         raise FHIRPushError("FHIR_SERVER_URL is empty.", reachable=False)
+    auth = server_auth(url_auth)
     transaction = to_transaction(bundle, job_id)
     own_client = client is None
     http = client or httpx.Client(timeout=PUSH_TIMEOUT)

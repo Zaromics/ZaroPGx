@@ -80,6 +80,8 @@ Where a template ships a different value from the code's default, both are given
 | `ZAROPGX_OPERATOR` | empty | Who runs this install, named on the `Platform:` line at the bottom of the web page's documentation card. Empty, that line names no operator -- a self-hosted deployment is not run by the people who wrote the software. The line always carries the version, whether the install is containerised (`docker`), and whether the person reading it is on the machine serving it (`local`) or not (`remote`). The version carries the running commit (`0.4.4+a1b2c3d`) when a container is serving code its image was not built from, which is what a mounted checkout does |
 | `FHIR_EXPORT_ENABLED` | `true` | The `/fhir` endpoints and the FHIR bundles written with each report. A job's bundle is sent to `FHIR_SERVER_URL` only when asked (`POST /fhir/push/workflow/{job_id}`) or, with `FHIR_AUTO_PUSH`, when the job completes |
 | `FHIR_AUTO_PUSH` | `false` | `true` sends each job's bundle to `FHIR_SERVER_URL` when the job completes, as the **Push to FHIR server** button does. Off unless set: it sends results to another system. Needs `FHIR_EXPORT_ENABLED` and `HAPI_FHIR_ENABLED` on; if either is off, the job's log says so. A push that fails is a warning in the job's log, the job still completes, and the button can send it again |
+| `FHIR_SERVER_URL` | `http://fhir-server:8080/fhir` | Where bundles are sent: the bundled HAPI server, or another FHIR server's base URL (an EHR's or PHR's FHIR API). A `user:password@` in it is sent as HTTP Basic authentication and never shown or logged |
+| `FHIR_SERVER_TOKEN` | *(unset)* | A bearer token sent with every request to `FHIR_SERVER_URL`, for a server that takes one; never shown or logged. Set this or a `user:password@` in the URL, not both. The token is used as given: ZaroPGx does not obtain or refresh it |
 | `HAPI_FHIR_ENABLED` | `true` | Whether this installation has a FHIR server to send bundles to. With `FHIR_EXPORT_ENABLED` on too, a finished job's results on the web page have a **Push to FHIR server** button ({doc}`reports`). The bundled HAPI server runs either way |
 | `KEEP_UPLOADS` | `false` | Keep an upload after its job ends. By default it is deleted when the job completes, fails or is cancelled |
 
@@ -106,7 +108,7 @@ Where a template ships a different value from the code's default, both are given
 ## Set by Compose
 
 `compose.yml` sets the services' URLs (`PHARMCAT_API_URL`, `GATK_API_URL`, `PYPGX_API_URL`,
-`FHIR_SERVER_URL`, `KROKI_URL`, `NEXTFLOW_RUNNER_URL`, `JOB_API_BASE`), `DATABASE_URL`, and
+`KROKI_URL`, `NEXTFLOW_RUNNER_URL`, `JOB_API_BASE`), `DATABASE_URL`, and
 the services' paths. Values for these in `.env` are ignored; they matter only to code run
 outside Compose. `ZAROHLA_API_URL` (`http://zarohla:5000`) comes from `.env`: it is where
 the app checks ZaroHLA's health; the pipeline calls ZaroHLA at `http://zarohla:5000`
