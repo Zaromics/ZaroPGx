@@ -435,7 +435,6 @@ class GeneConfig:
 gene_config = GeneConfig()
 
 # Memory and parallel processing configuration
-PYPGX_MEMORY_LIMIT = os.getenv('PYPGX_MEMORY_LIMIT', '7G')
 PYPGX_MAX_PARALLEL_GENES = int(os.getenv('PYPGX_MAX_PARALLEL_GENES', '8'))
 PYPGX_BATCH_SIZE = int(os.getenv('PYPGX_BATCH_SIZE', '4'))
 
@@ -824,7 +823,6 @@ def health_check():
         'parallel_config': {
             'max_parallel_genes': PYPGX_MAX_PARALLEL_GENES,
             'batch_size': PYPGX_BATCH_SIZE,
-            'memory_limit': PYPGX_MEMORY_LIMIT
         },
         'preference_config': {
             'pypgx_pharmcat_preference': PYPGX_PHARMCAT_PREFERENCE,
