@@ -1,4 +1,4 @@
-# The alleles PharmCAT 3.4.0 defines (org/pharmgkb/pharmcat/definition/alleles/*_translation.json
+# The alleles PharmCAT 3.5.1 defines (org/pharmgkb/pharmcat/definition/alleles/*_translation.json
 # in its jar). score.py reads it to tell an allele GeT-RM called that PharmCAT cannot name.
 # legacy: for NAT2, the pre-PharmVar group the allele falls in, named by the one slow
 # variant it carries (341T>C *5, 590G>A *6, 857G>A *7, 191G>A *14; *4 for *1 and *4,
@@ -197,6 +197,16 @@ CYP2C19	*35
 CYP2C19	*39	
 CYP2C19	*40	
 CYP2C19	*41	
+CYP2C19	*43	
+CYP2C19	*44	
+CYP2C19	*45	
+CYP2C19	*46	
+CYP2C19	*47	
+CYP2C19	*48	
+CYP2C19	*49	
+CYP2C19	*50	
+CYP2C19	*51	
+CYP2C19	*52	
 CYP2C9	*1	
 CYP2C9	*2	
 CYP2C9	*3	
@@ -877,6 +887,7 @@ NAT2	*72	*5
 NAT2	*73	*5
 NAT2	*74	
 NAT2	*75	*5
+NAT2	*76	
 NUDT15	*1	
 NUDT15	*3	
 NUDT15	*4	
@@ -1351,3 +1362,6 @@ UGT1A1	*80+*28
 UGT1A1	*80+*37	
 VKORC1	rs9923231 reference (C)	
 VKORC1	rs9923231 variant (T)	
+APOE	E3	
+APOE	E2	
+APOE	E4	

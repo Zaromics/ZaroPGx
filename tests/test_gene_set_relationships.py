@@ -22,8 +22,8 @@ a one-line edit to ``config/genes.json`` that nothing else would notice:
   neither of them (``mark_not_tested_and_failed`` says so: "HLA-C, which PharmCAT has
   no row for, after an OptiType run that typed none").
 
-The counts as they stand: all 91, pypgx 87, pharmcat_all 25, pharmcat_can_call 21,
-pypgx_minus_pharmcat 66.
+The counts as they stand: all 91, pypgx 87, pharmcat_all 26, pharmcat_can_call 22,
+pypgx_minus_pharmcat 65 (PharmCAT 3.5 calls APOE).
 """
 
 from __future__ import annotations

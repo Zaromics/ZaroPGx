@@ -878,8 +878,11 @@ NO_PHENOTYPE_STANDARD = "N/A"
 # unphased source call there, whose lookup call has a phenotype. (2.x also left
 # NAT2 blank; 3.x gives it one.) F2 and F5 too: PharmCAT calls them under
 # unannotatedGeneCalls, phenotype "n/a", each allele's function saying what the
-# call means ("Factor V Leiden negative").
-PHARMCAT_GENES_WITHOUT_PHENOTYPE = frozenset({"CYP4F2", "F2", "F5", "IFNL3", "VKORC1"})
+# call means ("Factor V Leiden negative"). APOE from 3.5, the same way: E2/E3/E4,
+# phenotype "n/a", no guideline annotation.
+PHARMCAT_GENES_WITHOUT_PHENOTYPE = frozenset(
+    {"APOE", "CYP4F2", "F2", "F5", "IFNL3", "VKORC1"}
+)
 
 
 def defines_no_phenotype(row: Dict[str, Any]) -> bool:
@@ -3066,7 +3069,8 @@ _OUTSIDE_CALL_RESULT_FILES = (
 # directory (docker/pharmcat/pharmcat.py; _MATCHER_METADATA_FILE_SUFFIXES), or under
 # its native name. Present, PharmCAT ran its matcher on every gene genes.json lists in
 # "pharmcat_can_call". It lists the 19 it annotates whether it calls them or not, but
-# F2 and F5 (unannotated genes since PharmCAT 3.2.0) only when it calls them, under
+# F2, F5 (unannotated genes since PharmCAT 3.2.0) and APOE (since 3.5.0) only when it
+# calls them, under
 # unannotatedGeneCalls: the NA12878 demo's has both, the example VCF run's neither.
 _PHARMCAT_JSON_GLOBS = ("*_pgx_pharmcat.json", "*_raw_report.json", "*.report.json")
 

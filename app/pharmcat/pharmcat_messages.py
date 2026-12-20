@@ -1,16 +1,17 @@
 """PharmCAT's own messages about a call or a drug, as the report shows them.
 
-PharmCAT 3.4 attaches messages to each gene (``genes.<GENE>.messages``) and to
+PharmCAT 3.4 and 3.5 attach messages to each gene (``genes.<GENE>.messages``) and to
 each drug (``drugs.<source>.<drug>.messages``, and each annotation's), and its own
 HTML report shows them: a gene's in its Section III gene table, a drug's under the
 drug in Section II (org/pharmgkb/pharmcat/reporter/report.hbs). This report showed
-none of them. Its kinds (``exception_type``), from the rules in the 3.4.0 jar's
+none of them. Its kinds (``exception_type``), from the rules in the 3.5.1 jar's
 reporter/messages.json and the ones PharmCAT adds as it runs:
 
-- ambiguity (38 rules): "The assigned genotype is *1/*15; however, *5/*37 cannot
-  be ruled out without phased data." -- the one kind that qualifies the printed call
-  rather than the gene, so the report shows it beside the call and not in the list
-  below it (AMBIGUITY, is_ambiguity; app/reports/pharmcat_phase.place_warnings);
+- ambiguity (46 rules, 38 in 3.4.0): "The assigned genotype is *1/*15; however,
+  *5/*37 cannot be ruled out without phased data." -- the one kind that qualifies
+  the printed call rather than the gene, so the report shows it beside the call and
+  not in the list below it (AMBIGUITY, is_ambiguity;
+  app/reports/pharmcat_phase.place_warnings);
 - note (14): G6PD hemizygous samples, UGT1A1*80 without *28 or *37, the phenytoin
   HLA-B warning, the warfarin flowchart and VKORC1 notes, SLCO1B1 drug text, ...;
 - footnote (6): the reverse-strand footnotes (CYP3A5, DPYD, IFNL3, TPMT, VKORC1)

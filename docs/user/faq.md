@@ -49,7 +49,7 @@ A VCF, minutes. A 30x whole-genome BAM took about 20 minutes on the test machine
 about 40; FASTQ adds alignment.
 
 **Which tool versions does it use?**
-PharmCAT 3.4.0, PyPGx 0.28.0 (with Beagle 5.4), GATK 4.7.0.0, OptiType 1.5.0, mtDNA-Server 2
+PharmCAT 3.5.1, PyPGx 0.28.0 (with Beagle 5.4), GATK 4.7.0.0, OptiType 1.5.0, mtDNA-Server 2
 v2.1.16, bcftools, samtools and HTSlib 1.25, Nextflow 25.10.9. Each report's Platform and
 Citations section lists what its run used, at the versions that ran; {doc}`credits` lists
 everything, with licenses and the papers to cite.
