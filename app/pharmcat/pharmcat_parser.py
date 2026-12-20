@@ -39,8 +39,6 @@ from app.pharmcat.report_json import (
     validate_report,
 )
 
-# Configure logging
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 # Create base class for declarative models
