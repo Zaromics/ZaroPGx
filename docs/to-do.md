@@ -49,8 +49,24 @@ curated: true
   the FASTQ, checked before alignment starts), long reads (ONT, PacBio), or a platform that
   cannot be read from the read names. The cap is about scratch disk and run time. On 2% of
   NA12878's 30x reads (1.08 GB, 7.6 M pairs) alignment took 11 minutes and peaked at 6.1x
-  the FASTQ's size in disk (Oct 2026), so a whole genome would take hours. Open: measure
-  disk and MarkDuplicatesSpark's memory on one whole-genome FASTQ.
+  the FASTQ's size in disk (Oct 2026), so a whole genome would take hours.
+  **Alignment does not fit the minimum host (Dec 2026).** NA12878 NextSeq (ENA
+  SRR6061292: 17.4 M pairs, 3.4 GB, about 1.3x), BwaSpark with the shipped arguments
+  under 4 CPUs and 16 GB without swap: killed out of memory at task 102 of 109, after 56
+  minutes. Memory holds at 6-7 GB for most of the run and climbs to the cap in the last
+  third; with 20 CPUs and 8 MB partitions it also ran out, at 91%, so neither fewer
+  threads nor smaller partitions bound it. On 2 M pairs it peaked at 13 GB (8.3 GB with
+  8 MB partitions). **Plain `bwa mem` fits:** on the same input and cap, `bwa mem -t 4`
+  completed in 72 minutes and peaked at 8.3 GB, flat at 5.6-6.3 GB for most of the run.
+  It needs its own index (5.4 GB; 57 minutes to build on one CPU, under 8 GB).
+  **Decided 2026-12-19: bwa mem is the default, BwaSpark a setting (`ALIGN_ENGINE`),
+  #367.** End to end on the same input under 4 CPUs and 16 GB: 62 minutes, 6.0 GB peak
+  process memory, about 12 GB of scratch disk at the peak, report complete. Getting
+  there took two changes to the first cut: sort runs after bwa rather than beside it
+  (15.2 GB as one pipe), and bwa's batch is 10 M bases, not GATK's 100 M (12.9 GB
+  against 5.9 GB, same time, same calls). On the NA12878 30x pharmacogene panel
+  (898,855 pairs) its calls are identical to BwaSpark's, PharmCAT's 22 genes and PyPGx's
+  87.
 - **Consumer genotyping arrays (SHIPPED in 0.4.3)**: 23andMe and AncestryDNA raw-data
   exports, read onto PharmCAT's own GRCh38 positions **by rs identifier** rather than by
   coordinate — a coordinate-keyed conversion silently drops `rs6025` (Factor V Leiden),
@@ -385,18 +401,19 @@ curated: true
     (`FASTQ_MAX_UPLOAD_BYTES`), which is a panel or an exome. It would matter only for
     whole-genome FASTQs with the cap raised. Decide after two measurements on the 30x
     NA12878 reverted to FASTQ:
-    - what share of the lane's wall time BwaSpark actually takes, beside
-      MarkDuplicatesSpark, sorting and indexing;
-    - whether the calls match the BwaSpark run, not only plain `bwa mem`.
+    - what share of the lane's wall time alignment actually takes, beside sorting,
+      duplicate marking and indexing;
+    - whether the calls match the default bwa mem run (#367).
 
     If it is adopted, it needs:
     - an explicit setting, not a guess from the host's RAM;
-    - its index built by an opt-in script (21.9 GB RAM, 1 h 17 m, 23 GB beside the
-      5 GB `.img`, which the ALT re-alignment still needs);
+    - its index built by an opt-in script (21.9 GB RAM, 1 h 17 m, 23 GB beside bwa's
+      5.4 GB index, which the ALT re-alignment still needs);
     - gatk-api's memory limit raised;
-    - read groups set with `-R`, and sorting done outside GATK;
+    - a third `ALIGN_ENGINE` value, through the same pipes as bwa mem (#367 already sets
+      read groups with `-R` and sorts outside GATK);
     - a credit in the report;
-    - a fallback to BwaSpark on any non-zero exit, since upstream has no release and open
+    - a fallback to bwa mem on any non-zero exit, since upstream has no release and open
       segfault reports.
 
 ## Reporting
