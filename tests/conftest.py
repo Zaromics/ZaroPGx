@@ -5,7 +5,6 @@ import sys
 
 # Environment has to be set before any `app.*` module is imported: app.main and
 # app.api.db read configuration at import time.
-os.environ.setdefault("ZAROPGX_DEV_MODE", "true")
 os.environ.setdefault("FHIR_EXPORT_ENABLED", "true")
 os.environ.setdefault("SECRET_KEY", "pytest-secret-key-not-for-production")
 os.environ.setdefault(
