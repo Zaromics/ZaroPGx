@@ -91,15 +91,6 @@ def translate_haplotype(
     return t, False
 
 
-def pypgx_to_pharmcat(
-    gene: str, pypgx_token: str, mapping: Dict[str, Dict[str, str]] | None = None
-) -> str:
-    if mapping is None:
-        mapping = load_map()
-    out, _found = translate_haplotype(gene, pypgx_token, mapping)
-    return out
-
-
 def translate_diplotype(
     gene: str, diplotype: str, mapping: Dict[str, Dict[str, str]]
 ) -> Tuple[str, List[str]]:
