@@ -2111,12 +2111,10 @@ async def upload_genomic_data(
       reading a byte. Reference blocks written <*> rather than <NON_REF>, as
       DeepVariant writes, are accepted: GenotypeGVCFs reads GATK's
       spelling only, so that allele is renamed while the file is staged, and nothing
-      else about the blocks changes. Two shapes are still rejected with 400: records
-      carrying neither symbolic allele (renaming cannot add one, and GenotypeGVCFs
-      stops on such a record after writing output), and a GRCh37/hg19 gVCF (PharmCAT's
-      position list is GRCh38-only, so the pass that makes the lane worthwhile has
-      nothing to run against — genotype it yourself and upload the GRCh37 VCF, which
-      IS lifted).
+      else about the blocks changes. A GRCh37/hg19 gVCF is genotyped at PharmCAT's
+      positions expressed in GRCh37, then lifted to GRCh38 like a GRCh37 VCF. One shape
+      is still rejected with 400: records carrying neither symbolic allele (renaming
+      cannot add one, and GenotypeGVCFs stops on such a record after writing output).
     - BCF: converted, then processed exactly like a VCF. The pipeline's `bcf` branch
       POSTs the file to gatk-api's /bcf-to-vcf (`bcftools view -O z`, then a tabix
       index) and only continues once that endpoint has vouched for a non-empty BGZF
