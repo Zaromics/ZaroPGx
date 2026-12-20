@@ -676,3 +676,117 @@ def test_bash_update_refusal_says_stash_not_commit():
     assert "stash), re-run with --update" in script
     assert "stash pop --index" in script
     assert 'git -C \\"${TARGET_DIR}\\"' in script
+
+
+def _compose_pharmcat_pin() -> str:
+    return re.search(r"PHARMCAT_VERSION:-([0-9.]+)\}", _text("compose.yml")).group(1)
+
+
+def test_start_scripts_carry_the_pharmcat_compose_pins():
+    pin = _compose_pharmcat_pin()
+    assert f'PHARMCAT_RELEASE="{pin}"' in _text("start-docker.sh")
+    assert f'$PharmcatRelease = "{pin}"' in _text("start-docker.ps1")
+
+
+def _run_pharmcat_migration(tmp_path: Path, env: str, newline: str = "\n") -> tuple:
+    """Run start-docker.sh's _migrate_pharmcat_version on a .env holding `env`.
+
+    The release is 9.1.0 and the other one 9.0.0: versions no release bump rewrites,
+    which a real one (0.4.7 here first) would be. Returns the .env's values and what
+    the function printed.
+    """
+    functions = "\n".join(
+        _bash_function("start-docker.sh", name)
+        for name in ("_set_env_var", "_env_value", "_migrate_pharmcat_version")
+    )
+    env_file = tmp_path / ".env"
+    env_file.write_bytes(
+        newline.join(["LOG_LEVEL=INFO", *env.split("\n"), "KEEP=1", ""]).encode()
+    )
+    command = f"""
+set -euo pipefail
+{functions}
+cd {shlex.quote(str(tmp_path))}
+_migrate_pharmcat_version 9.1.0 3.5.1
+"""
+    result = subprocess.run(
+        ["bash", "-c", command], check=True, text=True, capture_output=True
+    )
+    values = _env_values_from_path(env_file)
+    assert values["LOG_LEVEL"] == "INFO" and values["KEEP"] == "1", "other keys kept"
+    return values, result.stdout
+
+
+@pytest.mark.parametrize("tag", ["ZAROPGX_TAG=9.1.0", "ZAROPGX_TAG="])
+def test_bash_migration_moves_a_stale_pharmcat_version(tmp_path: Path, tag: str):
+    """On this release's images (named, or compose's default) PHARMCAT_VERSION is the
+    PharmCAT they carry. A 3.4.0 left in .env keeps 3.4.0's position list, which
+    passes 3.4.0's pin, so the startup check never replaces it."""
+    values, printed = _run_pharmcat_migration(
+        tmp_path, f"{tag}\nPHARMCAT_VERSION=3.4.0"
+    )
+    assert values["PHARMCAT_VERSION"] == "3.5.1"
+    assert "3.4.0" in printed and "3.5.1" in printed
+
+
+def test_bash_pharmcat_migration_without_a_tag_line(tmp_path: Path):
+    """An install with no ZAROPGX_TAG line runs compose's default: this release."""
+    values, _ = _run_pharmcat_migration(tmp_path, "PHARMCAT_VERSION=3.4.0")
+    assert values["PHARMCAT_VERSION"] == "3.5.1"
+
+
+def test_bash_pharmcat_migration_reads_a_crlf_env(tmp_path: Path):
+    values, _ = _run_pharmcat_migration(
+        tmp_path, "ZAROPGX_TAG=9.1.0\nPHARMCAT_VERSION=3.4.0", newline="\r\n"
+    )
+    assert values["PHARMCAT_VERSION"] == "3.5.1"
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        "ZAROPGX_TAG=9.1.0\nPHARMCAT_VERSION=3.5.1",  # already right
+        "ZAROPGX_TAG=9.1.0",  # no line: compose's default applies
+        "ZAROPGX_TAG=local-build\nPHARMCAT_VERSION=3.4.0",  # an operator's build
+        "ZAROPGX_TAG=9.0.0\nPHARMCAT_VERSION=3.4.0",  # another release's images
+    ],
+)
+def test_bash_pharmcat_migration_leaves_the_rest_alone(tmp_path: Path, env: str):
+    before = _env_values_from_path_text(env)
+    values, printed = _run_pharmcat_migration(tmp_path, env)
+    assert values.get("PHARMCAT_VERSION") == before.get("PHARMCAT_VERSION")
+    assert printed == ""
+
+
+def _env_values_from_path_text(text: str) -> dict[str, str]:
+    return dict(line.split("=", 1) for line in text.split("\n"))
+
+
+def test_powershell_pharmcat_migration_has_the_same_rules():
+    powershell = _text("start-docker.ps1")
+    start = powershell.index("function Update-PharmcatVersion")
+    body = powershell[start : powershell.index("\nfunction ", start + 1)]
+    assert 'if ($tag -ne "" -and $tag -ne $ReleaseVersion) { return }' in body
+    assert 'if ($current -eq "" -or $current -eq $PharmcatRelease) { return }' in body
+    assert body.index("Set-EnvVarInFile") < body.index(
+        '(Get-EnvVarFromFile -Key "PHARMCAT_VERSION") -ne $PharmcatRelease'
+    )
+
+
+def test_start_scripts_migrate_pharmcat_after_the_tag():
+    """The rule reads the tag, so the tag moves first."""
+    bash = _text("start-docker.sh")
+    assert (
+        bash.index('_migrate_release_tag "$RELEASE_VERSION"')
+        < bash.index('_migrate_pharmcat_version "$RELEASE_VERSION" "$PHARMCAT_RELEASE"')
+        < bash.index("docker compose down --remove-orphans")
+    )
+    powershell = _text("start-docker.ps1")
+    assert (
+        powershell.index("Update-KnownReleaseTag -ReleaseVersion $ReleaseVersion")
+        < powershell.index(
+            "Update-PharmcatVersion -ReleaseVersion $ReleaseVersion "
+            "-PharmcatRelease $PharmcatRelease"
+        )
+        < powershell.index('Invoke-Docker "docker compose down --remove-orphans"')
+    )

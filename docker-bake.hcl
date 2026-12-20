@@ -14,7 +14,7 @@ variable "ZAROPGX_TAG" {
 }
 
 variable "PHARMCAT_VERSION" {
-  default = "3.4.0"
+  default = "3.5.1"
 }
 
 # The commit the images are built from, stamped into the app image so a running

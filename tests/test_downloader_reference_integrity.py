@@ -35,8 +35,8 @@ PINNED = {
     "hg38": "c1dd87068c254eb53d944f71e51d1311964fce8de24d6fc0effc9c61c01527d4",
     "grch37": "8b6c538abf0dd92d3f3020f36cc1dd67ce004ffa421c2781205f1eb690bdb442",
     "pharmcat_grch38": "7aeb9c9b7ddb262aab32fe97a48317a4a54d97680dea27b81af4561cf502f839",
-    "pharmcat_positions": "63f49b9004b6a5ca921deebe8ec59f8e45f6990543e07b7890c0d6201f5e69fc",
-    "pharmcat_regions": "9755c524125481c6140e9996e9569b8fb01544322ee704e854f2f7c6eaf4e14a",
+    "pharmcat_positions": "4f2d3a65986dc34cf1cd420ae534e9ec48f88979dbb713e7ed2bb96e47ff0fd3",
+    "pharmcat_regions": "eaabd6b3c77b2896206071483be9365941a50b03509e1b53a31cc55c5e36b09f",
     "hg19_to_hg38_chain": "5c0598e500ceb5a78c73086929e8ef993aec309bcafb595139b53d440b125a1d",
     # The reverse chain, GRCh38 -> GRCh37, which expresses PharmCAT's GRCh38-only
     # position list in a GRCh37 gVCF's coordinates. Never applied to sample data.
@@ -95,7 +95,7 @@ def test_every_fixed_download_is_pinned(downloader):
 def test_pharmcat_files_come_from_the_release_tag_not_development(downloader):
     urls = {g["name"]: g["url"] for g in downloader.GENOMES}
     assert urls["pharmcat_regions"] == (
-        "https://github.com/PharmGKB/PharmCAT/raw/v3.4.0/pharmcat_regions.bed"
+        "https://github.com/PharmGKB/PharmCAT/raw/v3.5.1/pharmcat_regions.bed"
     )
     assert all("/development/" not in url for url in urls.values())
 
@@ -273,6 +273,18 @@ def test_ci_checks_the_zenodo_tarball_too():
     assert ci.index("sha256sum -c -") < ci.index(
         'tar -xf "$RUNNER_TEMP/GRCh38_reference_fasta.tar"'
     )
+
+
+def test_the_e2e_stack_builds_the_pharmcat_compose_pins():
+    """scripts/e2e-up.sh bakes the images CI's E2E runs, with its own PharmCAT default.
+    The 3.5.1 bump left it at 3.4.0 while the Dockerfile's SHA-256 moved on, so CI
+    downloaded 3.4.0's pipeline and failed its 3.5.1 checksum (2026-12-19)."""
+    root = SOURCE.parent.parent.parent
+    version = re.search(
+        r"PHARMCAT_VERSION:-([0-9.]+)", (root / "compose.yml").read_text()
+    ).group(1)
+    e2e = (root / "scripts" / "e2e-up.sh").read_text(encoding="utf-8")
+    assert f'PHARMCAT_VERSION="${{PHARMCAT_VERSION:-{version}}}"' in e2e
 
 
 def test_ci_stages_the_position_list_the_downloader_pins():

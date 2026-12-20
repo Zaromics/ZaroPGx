@@ -68,7 +68,7 @@ from typing import Dict, Iterable, List, Optional, Tuple
 
 # Bump when the genes, a source or a file below changes: the downloader rebuilds a
 # bundle whose manifest names another version.
-BUNDLE_VERSION = "3"
+BUNDLE_VERSION = "4"
 
 # The genes checked: every gene PharmCAT 3.4 has allele definitions for, and the
 # drug-metabolising enzymes and transporters PyPGx types. PharmCAT's include genes
@@ -118,7 +118,7 @@ GNOMAD_CHROMS = frozenset(f"chr{c}" for c in (*(str(n) for n in range(1, 23)), "
 # silently. PyPGx's table is read at the version docker/pypgx/Dockerfile.pypgx
 # installs, from the repository tag of that release rather than the wheel, and the
 # two are byte-identical (checked 2026-11-04).
-PHARMCAT_VERSION = "3.4.0"
+PHARMCAT_VERSION = "3.5.1"
 PYPGX_VERSION = "0.28.0"
 
 ENSEMBL = "https://ftp.ensembl.org/pub/release-116/gff3/homo_sapiens"
@@ -180,7 +180,7 @@ SOURCES = {
     "pharmcat_positions": (
         f"https://github.com/PharmGKB/PharmCAT/releases/download/"
         f"v{PHARMCAT_VERSION}/pharmcat_positions_{PHARMCAT_VERSION}.vcf",
-        "63f49b9004b6a5ca921deebe8ec59f8e45f6990543e07b7890c0d6201f5e69fc",
+        "4f2d3a65986dc34cf1cd420ae534e9ec48f88979dbb713e7ed2bb96e47ff0fd3",
         f"PharmCAT {PHARMCAT_VERSION}",
         "MPL-2.0",
     ),

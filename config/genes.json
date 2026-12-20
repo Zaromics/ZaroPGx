@@ -3,7 +3,7 @@
     "version": "0.4.7",
     "description": "ZaroPGx supported pharmacogenes",
     "last_updated": "2025-11-25",
-    "source": "PyPGx v0.28.0, PharmCAT v3.4.0, OptiType v1.5.0, mtDNA-server-2 v2.1.16",
+    "source": "PyPGx v0.28.0, PharmCAT v3.5.1, OptiType v1.5.0, mtDNA-server-2 v2.1.16",
     "total_genes": 91
   },
   "categories": {
@@ -101,11 +101,11 @@
     },
     "pharmcat_can_call": {
       "name": "PharmCAT Can Call",
-      "description": "Genes that PharmCAT can call by itself using Named Allele Matcher (21 genes)",
-      "count": 21,
+      "description": "Genes that PharmCAT can call by itself using Named Allele Matcher (22 genes)",
+      "count": 22,
       "genes": [
-        "ABCG2", "CACNA1S", "CFTR", "CYP2B6", "CYP2C19", "CYP2C9", "CYP3A4", "CYP3A5", "CYP4F2",
-        "DPYD", "F2", "F5", "G6PD", "IFNL3", "NAT2", "NUDT15", "RYR1", "SLCO1B1", "TPMT", "UGT1A1",
+        "ABCG2", "APOE", "CACNA1S", "CFTR", "CYP2B6", "CYP2C19", "CYP2C9", "CYP3A4", "CYP3A5",
+        "CYP4F2", "DPYD", "F2", "F5", "G6PD", "IFNL3", "NAT2", "NUDT15", "RYR1", "SLCO1B1", "TPMT", "UGT1A1",
         "VKORC1"
       ]
     },
@@ -119,20 +119,20 @@
     },
     "pharmcat_all": {
       "name": "PharmCAT All Reports",
-      "description": "All genes PharmCAT calls or takes as outside calls (25 genes total)",
-      "count": 25,
+      "description": "All genes PharmCAT calls or takes as outside calls (26 genes total)",
+      "count": 26,
       "genes": [
-        "ABCG2", "CACNA1S", "CFTR", "CYP2B6", "CYP2C19", "CYP2C9", "CYP3A4", "CYP3A5", "CYP4F2",
-        "CYP2D6", "DPYD", "F2", "F5", "G6PD", "HLA-A", "HLA-B", "IFNL3", "MT-RNR1", "NAT2", "NUDT15", "RYR1",
+        "ABCG2", "APOE", "CACNA1S", "CFTR", "CYP2B6", "CYP2C19", "CYP2C9", "CYP3A4", "CYP3A5",
+        "CYP4F2", "CYP2D6", "DPYD", "F2", "F5", "G6PD", "HLA-A", "HLA-B", "IFNL3", "MT-RNR1", "NAT2", "NUDT15", "RYR1",
         "SLCO1B1", "TPMT", "UGT1A1", "VKORC1"
       ]
     },
     "pypgx_minus_pharmcat": {
       "name": "PyPGx Only",
-      "description": "Genes supported by PyPGx but not by PharmCAT (66 genes)",
-      "count": 66,
+      "description": "Genes supported by PyPGx but not by PharmCAT (65 genes)",
+      "count": 65,
       "genes": [
-        "ABCB1", "ACYP2", "ADRA2A", "ADRB2", "ANKK1", "APOE", "ATM", "BCHE", "BDNF", "COMT",
+        "ABCB1", "ACYP2", "ADRA2A", "ADRB2", "ANKK1", "ATM", "BCHE", "BDNF", "COMT",
         "CYP1A1", "CYP1A2", "CYP1B1", "CYP2A6", "CYP2A13", "CYP2C8", "CYP2D6", "CYP2E1", "CYP2F1", "CYP2J2",
         "CYP2R1", "CYP2S1", "CYP2W1", "CYP3A7", "CYP3A43", "CYP4A11", "CYP4A22", "CYP4B1", "CYP17A1",
         "CYP19A1", "CYP26A1", "DBH", "DRD2", "GRIK1", "GRIK4", "GRIN2B", "GSTM1", "GSTP1",
@@ -284,8 +284,8 @@
       "VKORC1", "XPC"
     ],
     "pharmcat_can_call": [
-      "ABCG2", "CACNA1S", "CFTR", "CYP2B6", "CYP2C19", "CYP2C9", "CYP3A4", "CYP3A5", "CYP4F2",
-      "DPYD", "F2", "F5", "G6PD", "IFNL3", "NAT2", "NUDT15", "RYR1", "SLCO1B1", "TPMT", "UGT1A1",
+      "ABCG2", "APOE", "CACNA1S", "CFTR", "CYP2B6", "CYP2C19", "CYP2C9", "CYP3A4", "CYP3A5",
+      "CYP4F2", "DPYD", "F2", "F5", "G6PD", "IFNL3", "NAT2", "NUDT15", "RYR1", "SLCO1B1", "TPMT", "UGT1A1",
       "VKORC1"
     ],
     "pharmcat_outside_callers": [
@@ -295,12 +295,12 @@
       "NUDT15"
     ],
     "pharmcat_all": [
-      "ABCG2", "CACNA1S", "CFTR", "CYP2B6", "CYP2C19", "CYP2C9", "CYP3A4", "CYP3A5", "CYP4F2",
-      "CYP2D6", "DPYD", "F2", "F5", "G6PD", "HLA-A", "HLA-B", "IFNL3", "MT-RNR1", "NAT2", "NUDT15", "RYR1",
+      "ABCG2", "APOE", "CACNA1S", "CFTR", "CYP2B6", "CYP2C19", "CYP2C9", "CYP3A4", "CYP3A5",
+      "CYP4F2", "CYP2D6", "DPYD", "F2", "F5", "G6PD", "HLA-A", "HLA-B", "IFNL3", "MT-RNR1", "NAT2", "NUDT15", "RYR1",
       "SLCO1B1", "TPMT", "UGT1A1", "VKORC1"
     ],
     "pypgx_minus_pharmcat": [
-      "ABCB1", "ACYP2", "ADRA2A", "ADRB2", "ANKK1", "APOE", "ATM", "BCHE", "BDNF", "COMT",
+      "ABCB1", "ACYP2", "ADRA2A", "ADRB2", "ANKK1", "ATM", "BCHE", "BDNF", "COMT",
       "CYP1A1", "CYP1A2", "CYP1B1", "CYP2A6", "CYP2A13", "CYP2C8", "CYP2D6", "CYP2E1", "CYP2F1", "CYP2J2",
       "CYP2R1", "CYP2S1", "CYP2W1", "CYP3A7", "CYP3A43", "CYP4A11", "CYP4A22", "CYP4B1", "CYP17A1",
       "CYP19A1", "CYP26A1", "DBH", "DRD2", "GRIK1", "GRIK4", "GRIN2B", "GSTM1", "GSTP1",

@@ -33,6 +33,8 @@ from app.pharmcat.report_json import extract_matcher_metadata
 TEST_DATA = Path(__file__).resolve().parent.parent / "test_data"
 NESTED_V2 = TEST_DATA / "pharmcat.example.nested.v2.report.json"
 FLAT_V340 = TEST_DATA / "pharmcat.example.v340.report.json"
+# PharmCAT 3.5.1 on the same VCF (test_data/pharmcat.example.vcf), untrimmed.
+FLAT_V351 = TEST_DATA / "pharmcat.example.v351.report.json"
 EXAMPLE_VCF = TEST_DATA / "pharmcat.example.vcf"
 
 
@@ -254,3 +256,32 @@ def test_extract_drug_recommendations_from_phenotype_nested_phenotypes():
     recs = extract_drug_recommendations_from_phenotype(phenotype)
     assert {r["drug"] for r in recs} == {"voriconazole"}
     assert recs[0]["gene"] == "CYP2C19"
+
+
+def test_v351_fixture_is_flat_and_version_3_5_1():
+    report = _load(FLAT_V351)
+    assert report["pharmcatVersion"] == "3.5.1"
+    assert "CPIC" not in report["genes"]
+    assert extract_matcher_metadata(report)["data_version"] == "2026-12-16-15-25"
+
+
+def test_v351_calls_the_example_vcf_as_v340_did():
+    """The upgrade changed no call on PharmCAT's own example: every gene 3.4.0's
+    fixture carries normalizes to the same diplotype, phenotype and source."""
+    old = {
+        g["gene"]: g
+        for g in normalize_pharmcat_results(_load(FLAT_V340))["data"]["genes"]
+    }
+    new = {
+        g["gene"]: g
+        for g in normalize_pharmcat_results(_load(FLAT_V351))["data"]["genes"]
+    }
+    for gene, call in old.items():
+        for field in ("diplotype", "phenotype", "activity_score", "call_source"):
+            assert new[gene][field] == call[field], (gene, field)
+
+
+def test_v351_report_passes_the_schema_checks_without_a_version_warning():
+    from app.pharmcat.report_json import validate_report
+
+    assert [str(i) for i in validate_report(_load(FLAT_V351)).issues] == []
