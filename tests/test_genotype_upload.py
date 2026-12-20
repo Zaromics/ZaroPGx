@@ -206,19 +206,16 @@ def test_a_zip_bomb_stops_at_the_cap(monkeypatch, tmp_path):
 # --------------------------------------------------------------------------
 
 
-def test_myheritage_is_an_array_and_is_quoted_no_23andme_figure(upload):
+def test_myheritage_is_an_array_and_is_told_nothing_about_23andme(upload):
     response, _ = upload(("MyHeritage_raw_dna_data.csv", MYHERITAGE.encode()))
 
     assert response.status_code == 200, response.text
     assert response.json()["file_type"] == "array"
     text = _plan_text(response)
     assert "MyHeritage genotyping files are read" in text
-    assert "it is counted against the 1,226 positions" in text
-    assert (
-        "a 23andMe v5 file carries 229 of them and an AncestryDNA v2 file 380." in text
-    )
-    # The 23andMe-specific manifest claims are not made about it.
-    assert "absent from every version" not in text
+    assert "the report says how many of the positions PharmCAT calls on" in text
+    # The 23andMe-specific claims are not made about it.
+    assert "23andMe" not in text
 
 
 def test_living_dna_is_no_longer_taken_for_23andme(upload):

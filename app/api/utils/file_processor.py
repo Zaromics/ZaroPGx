@@ -458,7 +458,8 @@ def _is_gvcf(file_path: Path) -> bool:
 # --- Consumer genotyping arrays (23andMe / AncestryDNA) ----------------------
 #
 # Both are analyzed (see _plan_consumer_array), and telling them apart matters: the
-# plan quotes each vendor's own coverage. An AncestryDNA export used to fall through
+# plan names the vendor's chip and what is known to be missing from it. An AncestryDNA
+# export used to fall through
 # every sniff below and be refused as
 # "Unrecognized file format: unknown", which told the user we could not recognize
 # a file we can name exactly, and left them nothing to act on.
@@ -505,8 +506,8 @@ def _array_vendor(file_path: Path) -> Optional[str]:
 def _detect_consumer_array(file_path: Path) -> Optional[FileType]:
     """Which genotype export this is, or None if it is not one.
 
-    23andMe and AncestryDNA keep their own types, because the plan quotes each one's
-    measured chip coverage. Every other export a vendor banner or a header row
+    23andMe and AncestryDNA keep their own types, because the plan names each one's
+    chip and the variants known to be absent from it. Every other export a vendor banner or a header row
     identifies -- MyHeritage, FamilyTreeDNA, Living DNA, an Illumina report, a table
     this app normalized -- is FileType.GENOTYPE_ARRAY, read the same way.
     """
@@ -666,66 +667,34 @@ class FileAnalysis:
     array_vendor: Optional[str] = None
 
 
-# PharmCAT 3.4.0's position list: 1,226 records across 22 genes in
-# pharmcat_positions.vcf, 157 of them CYP2D6. The denominator for the chip coverage
-# figures quoted to the user below, which were counted against it (2026-08-31).
-# PharmCAT 3.5.1's list adds 10 (8 for CYP2C19 *43-*52, 2 for APOE, which it does not
-# report yet; CYP2D6 unchanged). The figures stay on the list they were counted
-# against until the manifests are counted again; until then this is not 1,236.
-PHARMCAT_POSITIONS = 1226
-PHARMCAT_CYP2D6_POSITIONS = 157
-
-
 @dataclass(frozen=True)
-class ConsumerArrayCoverage:
-    """How much of PharmCAT's position list one vendor's best chip carries.
+class ConsumerArray:
+    """What is known about one vendor's chip, beyond what the file itself shows.
 
-    Counted on 2026-08-31 against each vendor's published manifest. Those
-    manifests are the union of every revision of a chip, so each figure is an
-    UPPER BOUND on any one customer's file, and each is the vendor's BEST
-    version rather than a typical one -- quoting the best case is what makes the
-    refusal argument hold for every case.
+    Neither 23andMe nor AncestryDNA publishes the content of its chip, so no count of
+    PharmCAT's positions on either is quoted: a file's own coverage is counted when it
+    is read, and the report states it. What is kept is what has been observed:
+    ``missing_core`` names variants absent from that chip in published raw-data files
+    (AndreySoloviev/dna-chip-coverage, coverage.csv, CC-BY-4.0) and from every revision
+    of Illumina's Global Screening Array that 23andMe v5 is built on (GSA-24v1-0_C2 and
+    GSA-24v2-0_A2 manifests, checked 2026-12-19). None where no such observation exists.
     """
 
     vendor: str
-    # Written out rather than derived from the first letter: "23andMe" takes "a"
-    # and "AncestryDNA" takes "an", so no rule over the spelling gets both right.
-    article: str
-    best_chip: str
-    positions: int
-    positions_pct: str
-    cyp2d6_positions: int
-    # Star-allele-defining variants absent from that chip, named. None where no
-    # per-variant audit of that vendor exists -- the counts above are measured,
-    # and naming variants we have not checked for would not be.
+    chip: str
     missing_core: Optional[str] = None
 
 
-CONSUMER_ARRAY_COVERAGE: Dict[FileType, ConsumerArrayCoverage] = {
-    FileType.TWENTYTHREE_AND_ME: ConsumerArrayCoverage(
+CONSUMER_ARRAYS: Dict[FileType, ConsumerArray] = {
+    FileType.TWENTYTHREE_AND_ME: ConsumerArray(
         vendor="23andMe",
-        article="A",
-        best_chip="v5",
-        # 229 records match, but only 222 of them are SNVs (the I/D-coded
-        # insertion and deletion rows are not representable), so 18.7% is
-        # itself generous by a further ~0.6 points.
-        positions=229,
-        positions_pct="18.7%",
-        cyp2d6_positions=25,
+        chip="v5",
         missing_core=(
-            "rs3892097 (*4, around 20% allele frequency in Europeans), "
-            "rs1065852 (*10, the most common East Asian allele), and rs16947 "
-            "and rs1135840, both core to *2"
+            "rs3892097 (*4, around 20% allele frequency in Europeans) and rs1065852 "
+            "(*10, the most common East Asian allele)"
         ),
     ),
-    FileType.ANCESTRY_DNA: ConsumerArrayCoverage(
-        vendor="AncestryDNA",
-        article="An",
-        best_chip="v2",
-        positions=380,
-        positions_pct="31.0%",
-        cyp2d6_positions=14,
-    ),
+    FileType.ANCESTRY_DNA: ConsumerArray(vendor="AncestryDNA", chip="v2"),
 }
 
 
@@ -1528,14 +1497,15 @@ class FileProcessor:
     def _plan_consumer_array(
         self,
         workflow: Dict,
-        coverage: Optional[ConsumerArrayCoverage],
+        chip: Optional[ConsumerArray],
         vendor: Optional[str] = None,
     ) -> None:
         """Plan a genotype-export upload, in place, and say what it cannot give.
 
-        ``coverage`` is the vendor's audited chip manifest, which exists for 23andMe and
-        AncestryDNA only; every other export (``vendor`` names it) is told that its own
-        coverage is counted when it is read, with the two audited figures for scale.
+        ``chip`` is what is known about 23andMe's or AncestryDNA's chip; every other export
+        is named by ``vendor``. For each, the file's own coverage is counted when it is
+        read and stated in the report; no figure is quoted in advance, because no vendor
+        publishes its chip's content.
 
         ACCEPTED as of 2026-11-12, and what changed is not the chip -- it is that the
         two things which made a chip dangerous are now fixed:
@@ -1561,11 +1531,7 @@ class FileProcessor:
 
         ``is_provisional`` is set. The input IS analyzed, and that flag is what this
         codebase means by "analyzed anyway, provisionally" -- the honest description of a
-        result built from under a fifth of PharmCAT's positions.
-
-        The coverage numbers stay, now as what to expect rather than as a refusal: they
-        come from the vendor's published manifest and are an upper bound on any one
-        file, so the reader is told the ceiling before the job runs.
+        result built from a fraction of PharmCAT's positions.
         """
         workflow["needs_conversion"] = True
         workflow["needs_array_conversion"] = True
@@ -1581,8 +1547,8 @@ class FileProcessor:
         workflow["unsupported"] = False
         workflow["is_provisional"] = True
         name = (
-            coverage.vendor
-            if coverage
+            chip.vendor
+            if chip
             else consumer_array.VENDOR_NAMES.get(vendor or "", "genotype table")
         )
         subject = (
@@ -1607,30 +1573,11 @@ class FileProcessor:
             "were missed — rather than as a normal result built out of positions the "
             "chip does not carry.</p>"
         )
-        if coverage:
-            workflow["warnings"].append(
-                f"<p>{CAUTION_SVG} {coverage.article} {coverage.vendor} "
-                f"{coverage.best_chip} file carries {coverage.positions} of the "
-                f"{PHARMCAT_POSITIONS:,} positions PharmCAT calls on "
-                f"({coverage.positions_pct}), and {coverage.cyp2d6_positions} of the "
-                f"{PHARMCAT_CYP2D6_POSITIONS} that define CYP2D6. Expect a short "
-                "report: most genes will not be callable from a chip.</p>"
-            )
-        else:
-            # "a 23andMe v5 file carries 229 of them and an AncestryDNA v2 file 380"
-            first, *rest = [
-                f"{c.article.lower()} {c.vendor} {c.best_chip} file"
-                + (" carries {} of them" if not i else " {}").format(c.positions)
-                for i, c in enumerate(CONSUMER_ARRAY_COVERAGE.values())
-            ]
-            measured = " and ".join([first, *rest])
-            workflow["warnings"].append(
-                f"<p>{CAUTION_SVG} When this file is read, it is counted against the "
-                f"{PHARMCAT_POSITIONS:,} positions PharmCAT calls on, and the report "
-                f"says how many it carries. For scale, {measured}. From a consumer "
-                "genotyping chip, expect a short report: most genes will not be "
-                "callable.</p>"
-            )
+        workflow["warnings"].append(
+            f"<p>{CAUTION_SVG} When this file is read, the report says how many of the "
+            "positions PharmCAT calls on it carries. From a consumer genotyping chip, "
+            "expect a short report: most genes will not be callable.</p>"
+        )
         if vendor in ("plink", "illumina", "table"):
             workflow["warnings"].append(
                 f"<p>{CAUTION_SVG} {subject} may report alleles on either strand. "
@@ -1640,25 +1587,17 @@ class FileProcessor:
                 "only when the file has shown it is on the reference's plus strand, "
                 "and otherwise left out; the report counts both.</p>"
             )
-        if coverage and coverage.missing_core:
+        if chip and chip.missing_core:
             workflow["warnings"].append(
-                f"<p>{CAUTION_SVG} The variants that define the common CYP2D6 star "
-                f"alleles are absent from {coverage.vendor} {coverage.best_chip} by "
-                f"name: {coverage.missing_core}. CYP2D6 will not be called.</p>"
+                f"<p>{CAUTION_SVG} Variants that define common CYP2D6 star alleles are "
+                f"absent from {chip.vendor} {chip.chip}: {chip.missing_core}. CYP2D6 "
+                "will not be called.</p>"
             )
-        if coverage:
-            workflow["warnings"].append(
-                f"<p>{CAUTION_SVG} rs35742686 (CYP2D6*3) and rs3064744 (the UGT1A1*28 "
-                "TA repeat) are absent from every version of every 23andMe and "
-                "AncestryDNA chip. The TA repeat is also not a sequence a chip can "
-                "report, so it could not be converted even if it were there.</p>"
-            )
-        else:
-            workflow["warnings"].append(
-                f"<p>{CAUTION_SVG} rs3064744, the UGT1A1*28 TA repeat, is not a "
-                "sequence a genotyping chip reports, so it cannot be converted even "
-                "where the file carries it.</p>"
-            )
+        workflow["warnings"].append(
+            f"<p>{CAUTION_SVG} rs3064744, the UGT1A1*28 TA repeat, is not a sequence a "
+            "genotyping chip reports, so it cannot be converted even where the file "
+            "carries it.</p>"
+        )
         workflow["warnings"].append(
             f"<p>{CAUTION_SVG} Genotyping chips cannot detect gene duplications or "
             "deletions at all, by any method — and those decide the phenotype for "
@@ -1666,12 +1605,6 @@ class FileProcessor:
             "number from read depth, is not run on this input: a chip has no reads."
             "</p>"
         )
-        if coverage:
-            workflow["warnings"].append(
-                f"<p>{CAUTION_SVG} The coverage above is counted from the vendor's "
-                "published manifest, which is the union of every revision of the chip, "
-                "so it is an upper bound on your own file rather than a typical one.</p>"
-            )
         workflow["recommendations"].append(
             "<p>PharmCAT's own maintainers say of consumer-array data that it has "
             "“limited overlap with most of the gene definitions used by PharmCAT, "
@@ -2030,10 +1963,8 @@ class FileProcessor:
         # so an AncestryDNA export fell through to the unknown-format branch and was
         # refused as "Unrecognized file format: unknown" -- a file we can name
         # exactly, and measure, reported as unrecognisable.
-        elif analysis.file_type in CONSUMER_ARRAY_COVERAGE:
-            self._plan_consumer_array(
-                workflow, CONSUMER_ARRAY_COVERAGE[analysis.file_type]
-            )
+        elif analysis.file_type in CONSUMER_ARRAYS:
+            self._plan_consumer_array(workflow, CONSUMER_ARRAYS[analysis.file_type])
         # Every other genotype export, read the same way. No vendor manifest has been
         # audited for these, so the plan quotes none.
         elif analysis.file_type == FileType.GENOTYPE_ARRAY:

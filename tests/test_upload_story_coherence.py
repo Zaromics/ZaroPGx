@@ -474,7 +474,7 @@ def _array_workflow(file_type):
 @pytest.mark.parametrize("vendor", ["TWENTYTHREE_AND_ME", "ANCESTRY_DNA"])
 def test_array_workflow_is_flagged_provisional(vendor):
     """``is_provisional`` means "analyzed anyway, provisionally", and that is now the
-    honest description: the input IS analyzed, on under a fifth of PharmCAT's positions.
+    honest description: the input IS analyzed, on a fraction of PharmCAT's positions.
     It was False while nothing was analyzed at all."""
     from app.api.models import FileType
 
