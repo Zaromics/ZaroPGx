@@ -30,7 +30,7 @@
     "phase2": {
       "name": "Phase II Enzymes",
       "description": "Drug conjugation and detoxification enzymes",
-      "count": 8,
+      "count": 12,
       "genes": [
         "GSTM1", "GSTP1", "GSTT1", "NAT1", "NAT2", "SULT1A1",
         "UGT1A1", "UGT1A4", "UGT1A6", "UGT2B7", "UGT2B15", "UGT2B17"
@@ -57,7 +57,7 @@
     "receptors": {
       "name": "Receptors & Signaling",
       "description": "Drug targets and signaling molecules",
-      "count": 11,
+      "count": 16,
       "genes": [
         "ADRA2A", "ADRB2", "BDNF", "CACNA1S", "COMT", "DBH",
         "DRD2", "GRIK1", "GRIK4", "GRIN2B", "HTR1A", "HTR2A",
@@ -75,7 +75,7 @@
     "other": {
       "name": "Other Genes",
       "description": "Additional pharmacogenes with clinical significance",
-      "count": 15,
+      "count": 16,
       "genes": [
         "ANKK1", "APOE", "ATM", "CACNA1S", "CFTR", "COMT",
         "DBH", "GRIK1", "GRIK4", "GRIN2B", "HTR1A", "HTR2A",

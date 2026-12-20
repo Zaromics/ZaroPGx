@@ -134,7 +134,7 @@ require_compose_v2() {
     echo "Docker Compose ${version} is too old; ZaroPGx requires 2.24.0 or newer." >&2
     return 1
   fi
-  echo "  ✓ Docker Compose ${version} found"
+  echo "  Docker Compose ${version} found"
 }
 
 # Function to install dependencies
@@ -359,20 +359,20 @@ if [[ "$SKIP_DEPENDENCY_CHECK" != "true" ]]; then
   if ! command -v git >/dev/null 2>&1; then
     missing_deps+=("Git")
   else
-    echo "  ✓ Git found"
+    echo "  Git found"
   fi
   
   # Check Docker
   if ! command -v docker >/dev/null 2>&1; then
     missing_deps+=("Docker")
   else
-    echo "  ✓ Docker found"
+    echo "  Docker found"
     
     # Check if Docker is running
     if docker ps >/dev/null 2>&1; then
-      echo "  ✓ Docker is running"
+      echo "  Docker is running"
     else
-      echo "  ⚠ Docker is installed but not running."
+      echo "  Docker is installed but not running."
       if is_wsl; then
         echo "    WSL detected: Please start Docker Desktop on Windows and enable WSL integration."
         echo ""
