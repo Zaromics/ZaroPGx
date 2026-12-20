@@ -89,17 +89,15 @@ for _stream in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-# Configure more detailed logging
+# LOG_LEVEL decides what every logger prints. force=True: a module imported above
+# that configured logging at import would otherwise have made this a no-op.
 log_level = os.getenv("LOG_LEVEL", "DEBUG").upper()
 logging.basicConfig(
-    level=getattr(logging, log_level),
+    level=getattr(logging, log_level, logging.DEBUG),
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     handlers=[logging.StreamHandler()],
+    force=True,
 )
-
-# Set specific loggers to DEBUG level
-for logger_name in ["app", "uvicorn", "fastapi", "aiohttp.client"]:
-    logging.getLogger(logger_name).setLevel(logging.DEBUG)
 
 logger = logging.getLogger("app")
 logger.info(f"Starting app with log level: {log_level}")

@@ -665,8 +665,6 @@ def platform_from_credits(credits: Dict[str, Any]) -> List[Dict[str, str]]:
 # Report display configuration
 # Controls which reports are included in the response and shown to users
 #
-# Configure logging first
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 # PDF Generation Configuration via environment variables:
@@ -820,14 +818,6 @@ REPORT_CONFIG = {
     # import time, so storing the flag here would re-freeze exactly what
     # fhir_export_enabled() exists to avoid. generate_report calls the resolver.
 }
-
-# Configure WeasyPrint logging for debugging text rendering issues
-weasyprint_logger = logging.getLogger("weasyprint")
-weasyprint_logger.setLevel(logging.DEBUG)
-if not weasyprint_logger.handlers:
-    handler = logging.StreamHandler()
-    handler.setFormatter(logging.Formatter("[WEASYPRINT] %(levelname)s: %(message)s"))
-    weasyprint_logger.addHandler(handler)
 
 # Constants
 TEMPLATE_DIR = os.path.join(os.path.dirname(__file__), "templates")
