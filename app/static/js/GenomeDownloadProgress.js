@@ -372,11 +372,13 @@ class GenomeDownloadProgress {
         this.uploadComplete = true;
         this.uploadInProgress = false;
         
-        // Get file size info from the file input
+        // Every file sent: an alignment and its index come in one pick, either order.
         const fileInput = document.getElementById('genomicFile');
         let totalSize = 0;
-        if (fileInput && fileInput.files && fileInput.files[0]) {
-            totalSize = fileInput.files[0].size;
+        if (fileInput && fileInput.files) {
+            for (let i = 0; i < fileInput.files.length; i++) {
+                totalSize += fileInput.files[i].size;
+            }
         }
         
         this.updateProgress(100, totalSize, totalSize);
