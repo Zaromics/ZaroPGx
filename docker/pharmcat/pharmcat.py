@@ -432,7 +432,6 @@ def health_check():
         "pharmcat_working": pharmcat_working,
         "pharmcat_version": versions.get("pharmcat", "Unknown"),
         "data_dir_exists": os.path.exists(DATA_DIR),
-        "data_dir_contents": os.listdir(DATA_DIR)
     }
 
 @app.post("/genotype")
@@ -967,6 +966,9 @@ async def process_genotype(
                     else (str(patient_id) if patient_id else base_name)
                 )
 
+                # Where each copy went, for the response's URLs (None: not written).
+                dest_html_path = dest_tsv_path = dest_json_path = None
+
                 # Copy PharmCAT HTML report to patient directory if available
                 if report_html_file:
                     # Save with pharmcat-specific filename to avoid colliding with our own HTML report
@@ -1065,31 +1067,6 @@ async def process_genotype(
                 
                 logger.info(f"Loaded report data successfully. Keys: {list(report_data.keys())}")
                 
-                # A copy of the raw report.json in the patient directory, named like the rest.
-                raw_name_base = name_base
-                raw_report_path = patient_dir / f"{raw_name_base}_raw_report.json"
-                try:
-                    with open(raw_report_path, 'w') as f:
-                        json.dump(report_data, f, indent=2)
-                    logger.info(f"Raw report.json saved to {raw_report_path}")
-                    
-                    if os.path.exists(raw_report_path):
-                        logger.info(f"Verified raw report.json file exists at {raw_report_path} with size {os.path.getsize(raw_report_path)}")
-                    else:
-                        logger.error(f"Failed to create raw report.json at {raw_report_path}")
-                except Exception as e:
-                    logger.error(f"Error saving raw report.json: {str(e)}")
-                
-                # Create a standard JSON report in the patient directory
-                try:
-                    standard_name_base = name_base
-                    standard_json_path = patient_dir / f"{standard_name_base}_pgx_report.json"
-                    with open(standard_json_path, 'w') as f:
-                        json.dump(report_data, f, indent=2)
-                    logger.info(f"Standard JSON report saved to {standard_json_path}")
-                except Exception as e:
-                    logger.error(f"Error saving standard JSON report: {str(e)}")
-                
                 processing_status.update({
                     "status": "completed",
                     "progress": 100,
@@ -1110,6 +1087,15 @@ async def process_genotype(
                         "patient_dir": str(patient_dir)
                     })
                 
+                def served_url(path):
+                    """The /reports URL of a file this run wrote; None if it is not there."""
+                    if path is None or not path.exists():
+                        return None
+                    return f"/reports/{path.relative_to(reports_dir).as_posix()}"
+
+                json_url = served_url(dest_json_path)
+                tsv_url = served_url(dest_tsv_path)
+
                 # Return success response with report URLs
                 return {
                     "success": True,
@@ -1118,17 +1104,15 @@ async def process_genotype(
                         "job_id": base_name,
                         "sample_identifier": sample_identifier,  # User-entered identifier for display
                         "vcf_sample_id": vcf_sample_id,  # Actual sample ID from VCF file
-                        "html_report_url": f"/reports/{base_name}/interactive_report_{base_name}.html" if report_html_file else None,
-                        "json_report_url": f"/reports/{base_name}/{base_name}_pgx_report.json" if report_json_file else None,
-                        "tsv_report_url": f"/reports/{base_name}/{base_name}_pgx_pharmcat.tsv" if report_tsv_file else None,
-                        "raw_report_url": f"/reports/{base_name}/{base_name}_raw_report.json",
-                        # Add standard URLs for our custom reports
-                        "pdf_report_url": f"/reports/{base_name}/pharmacogenomic_report_{base_name}.pdf",
-                        "interactive_html_report_url": f"/reports/{base_name}/interactive_report_{base_name}.html",
-                        # Add normalized URLs for PharmCAT original reports
-                        "pharmcat_html_report_url": f"/reports/{base_name}/{base_name}_pgx_pharmcat.html" if report_html_file else None,
-                        "pharmcat_json_report_url": f"/reports/{base_name}/{base_name}_pgx_pharmcat.json" if report_json_file else None,
-                        "pharmcat_tsv_report_url": f"/reports/{base_name}/{base_name}_pgx_pharmcat.tsv" if report_tsv_file else None,
+                        # PharmCAT's own files as copied above. json_report_url,
+                        # raw_report_url and tsv_report_url are older names for the
+                        # same files that pharmcat_client.py still reads.
+                        "pharmcat_html_report_url": served_url(dest_html_path),
+                        "pharmcat_json_report_url": json_url,
+                        "pharmcat_tsv_report_url": tsv_url,
+                        "json_report_url": json_url,
+                        "raw_report_url": json_url,
+                        "tsv_report_url": tsv_url,
                         # Include the actual report content for the client to process
                         "report_json": report_data,
                         "report_tsv": tsv_content,  # Will be populated if TSV exists
@@ -1218,7 +1202,6 @@ def get_status():
             "process_stats": process_stats,
             "container_stats": container_stats,
             "pharmcat_jar_exists": os.path.exists(PHARMCAT_JAR),
-            "data_dir_contents": os.listdir(DATA_DIR)
         }
     except Exception as e:
         logger.error(f"Error getting status: {str(e)}")
