@@ -5,23 +5,9 @@
 PYPGX_VERSION=$(pip show pypgx | grep -oP 'Version: \K.*')
 echo "Using PyPGx version: $PYPGX_VERSION"
 
-# Check if bundle exists and is the correct version
-if [ -d "/root/pypgx-bundle" ]; then
-    BUNDLE_VERSION=$(cd /root/pypgx-bundle && git describe --tags || echo "unknown")
-    echo "Found PyPGx bundle version: $BUNDLE_VERSION"
-    
-    # Update if version doesn't match
-    if [ "$BUNDLE_VERSION" != "$PYPGX_VERSION" ]; then
-        echo "Updating PyPGx bundle to version $PYPGX_VERSION..."
-        cd /root && rm -rf pypgx-bundle
-        git clone --branch $PYPGX_VERSION --depth 1 https://github.com/sbslee/pypgx-bundle || \
-        git clone --branch 0.28.0 --depth 1 https://github.com/sbslee/pypgx-bundle
-    fi
-else
-    echo "PyPGx bundle not found, cloning version $PYPGX_VERSION..."
-    cd /root && git clone --branch $PYPGX_VERSION --depth 1 https://github.com/sbslee/pypgx-bundle || \
-    git clone --branch 0.28.0 --depth 1 https://github.com/sbslee/pypgx-bundle
-fi
+# The bundle must be the commit the image was built with (pypgx_bundle.sh).
+bash /app/pypgx_bundle.sh /root/pypgx-bundle "$PYPGX_VERSION" "${PYPGX_BUNDLE_COMMIT:-}" \
+    https://github.com/sbslee/pypgx-bundle || exit 1
 
 # Create required directories
 mkdir -p /data/temp
