@@ -1847,9 +1847,6 @@ class FileProcessor:
                 "<p>Note: CRAM files are smaller but require original reference FASTA for conversion</p>"
             )
             workflow["recommendations"].append(
-                "<p>Alternative: Use nf-core/bamtofastq pipeline for CRAM to FASTQ conversion</p>"
-            )
-            workflow["recommendations"].append(
                 "<p>Once converted, the BAM gets the full BAM pipeline: OptiType/HLA "
                 "typing, PyPGx create-input-vcf, PyPGx star allele calling, then "
                 "PharmCAT with those outside calls.</p>"
@@ -1874,13 +1871,12 @@ class FileProcessor:
             # Same as CRAM above: the sidecar sees the converted BAM, not the raw SAM.
             workflow["needs_mtdna"] = True
             workflow["recommendations"].append(
-                "<p>SAM file will be converted to BAM using GATK or samtools:</p>"
+                "<p>SAM files will be converted to BAM using samtools:</p>"
             )
             workflow["recommendations"].append(
-                "<p>GATK: Picard SortSam and BuildBamIndex for quality control</p>"
-            )
-            workflow["recommendations"].append(
-                "<p>Alternative: samtools view -b -o output.bam input.sam</p>"
+                "<p>Command: samtools view -b -o <output_file.bam> <input_file.sam>, "
+                "then samtools sort unless its header says it is coordinate-sorted, "
+                "then samtools index</p>"
             )
             workflow["recommendations"].append(
                 "<p>Once converted, the BAM gets the full BAM pipeline: OptiType/HLA "
@@ -1906,13 +1902,14 @@ class FileProcessor:
                 "<p>BAM files will be processed with the complete pipeline:</p>"
             )
             workflow["recommendations"].append(
-                "<p>Step 1: OptiType/HLA typing - extracts HLA alleles from BAM (~100GB intermediate FASTQ)</p>"
+                "<p>Step 1: OptiType/HLA typing - types HLA-A, -B and -C from the BAM's "
+                "MHC-region reads</p>"
             )
             workflow["recommendations"].append(
                 "<p>Step 2: PyPGx create-input-vcf - calls SNVs/indels for all target genes</p>"
             )
             workflow["recommendations"].append(
-                "<p>Step 3: PyPGx star allele calling for enhanced pharmacogene analysis</p>"
+                "<p>Step 3: PyPGx star allele calling</p>"
             )
             workflow["recommendations"].append(
                 "<p>Step 4: PharmCAT with outside calls including HLA data</p>"
