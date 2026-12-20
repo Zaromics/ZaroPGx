@@ -6890,6 +6890,7 @@ async def gvcf_to_vcf(
                 ),
             )
         reference_path = REFERENCE_PATHS[target_key]
+        reference_build = 'GRCh38'
         # A GRCh37 gVCF is GENOTYPED against GRCh37 -- GenotypeGVCFs reads the
         # reference the file's own records are expressed against, and handing it GRCh38
         # would be exactly the wrong-loci failure this lane exists to avoid.
@@ -6899,6 +6900,7 @@ async def gvcf_to_vcf(
         # main.nf's existing LiftoverVCF step lifts the merged VCF.
         if _is_grch37(source_build):
             reference_path = REFERENCE_PATHS['hg19']
+            reference_build = 'GRCh37'
             # No job label yet -- this runs before local_job_id is minted below, and
             # referencing it here was a NameError on every GRCh37 gVCF until flake8's
             # undefined-name gate caught it. The file's name is what identifies the
@@ -6911,7 +6913,7 @@ async def gvcf_to_vcf(
             raise HTTPException(
                 status_code=400,
                 detail=(
-                    f"gVCF genotyping requires the GRCh38 reference FASTA, which is not "
+                    f"gVCF genotyping requires the {reference_build} reference FASTA, which is not "
                     f"present at {reference_path}. Fetch the reference before genotyping."
                 ),
             )
