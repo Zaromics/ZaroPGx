@@ -349,7 +349,6 @@ services:
       - REF_PATH=/reference/ref_cache/%2s/%2s/%s
       - DATA_DIR=/data
       - REFERENCE_DIR=/reference
-      - PYPGX_MEMORY_LIMIT=${PYPGX_MEMORY_LIMIT:-7G}
       - PYPGX_MAX_PARALLEL_GENES=${PYPGX_MAX_PARALLEL_GENES:-8}
       - PYPGX_BATCH_SIZE=${PYPGX_BATCH_SIZE:-4}
       # auto: on reads (BAM, CRAM, SAM, FASTQ) PyPGx also runs PharmCAT's genes, for copy number; PharmCAT keeps its calls.
