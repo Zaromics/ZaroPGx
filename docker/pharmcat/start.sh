@@ -32,7 +32,7 @@ _seed_ref_from_cache() {
     for f in reference.fna.bgz reference.fna.bgz.gzi reference.fna.bgz.fai; do
         if [ -e "$REF_CACHE/$f" ] && [ ! -e "/pharmcat/$f" ]; then
             ln -sfn "$REF_CACHE/$f" "/pharmcat/$f"
-            echo "✓ Linked $f from $REF_CACHE"
+            echo "Linked $f from $REF_CACHE"
         fi
     done
 }
@@ -44,7 +44,7 @@ _persist_ref_to_cache() {
             if [ ! -f "$REF_CACHE/$f" ]; then
                 mv "/pharmcat/$f" "$REF_CACHE/$f"
                 ln -sfn "$REF_CACHE/$f" "/pharmcat/$f"
-                echo "✓ Persisted $f into $REF_CACHE"
+                echo "Persisted $f into $REF_CACHE"
             fi
         fi
     done
@@ -55,15 +55,15 @@ _seed_ref_from_cache
 
 # Check if reference genome files are available in /pharmcat/ where PharmCAT expects them
 if [ -f "/pharmcat/reference.fna.bgz" ]; then
-    echo "✓ Reference genome found in /pharmcat/"
+    echo "Reference genome found in /pharmcat/"
 else
-    echo "⚠ Warning: reference.fna.bgz not found in /pharmcat/"
+    echo "Warning: reference.fna.bgz not found in /pharmcat/"
 fi
 
 if [ -f "/pharmcat/reference.fna.bgz.gzi" ]; then
-    echo "✓ Reference genome index found in /pharmcat/"
+    echo "Reference genome index found in /pharmcat/"
 else
-    echo "⚠ Warning: reference.fna.bgz.gzi not found in /pharmcat/"
+    echo "Warning: reference.fna.bgz.gzi not found in /pharmcat/"
 fi
 
 # Verify the files are in place
@@ -77,10 +77,10 @@ ls -la /pharmcat/reference.fna.bgz* 2>/dev/null || echo "No reference files foun
 PHARMCAT_REFERENCE_TAR_SHA256="7aeb9c9b7ddb262aab32fe97a48317a4a54d97680dea27b81af4561cf502f839"
 _verify_reference_tar() {
     if echo "$PHARMCAT_REFERENCE_TAR_SHA256  GRCh38_reference_fasta.tar" | sha256sum -c - >/dev/null 2>&1; then
-        echo "✓ GRCh38_reference_fasta.tar matches its pinned SHA-256"
+        echo "GRCh38_reference_fasta.tar matches its pinned SHA-256"
         return 0
     fi
-    echo "✗ GRCh38_reference_fasta.tar does not match its pinned SHA-256; discarded. Restart the container to retry; if it repeats, something between this host and zenodo.org is altering downloads."
+    echo "GRCh38_reference_fasta.tar does not match its pinned SHA-256; discarded. Restart the container to retry; if it repeats, something between this host and zenodo.org is altering downloads."
     rm -f GRCh38_reference_fasta.tar
     return 1
 }
@@ -98,19 +98,19 @@ if [ ! -f "/pharmcat/reference.fna.bgz" ] || [ ! -f "/pharmcat/reference.fna.bgz
             rm GRCh38_reference_fasta.tar
             # Validate the extracted files
             if [ -f "reference.fna.bgz" ] && [ -f "reference.fna.bgz.gzi" ]; then
-                echo "✓ Reference files downloaded and extracted successfully"
+                echo "Reference files downloaded and extracted successfully"
                 # Test gzip integrity
                 if gzip -t reference.fna.bgz 2>/dev/null; then
-                    echo "✓ Reference file integrity verified"
+                    echo "Reference file integrity verified"
                 else
-                    echo "⚠ Warning: Reference file appears corrupted, removing..."
+                    echo "Warning: Reference file appears corrupted, removing..."
                     rm -f reference.fna.bgz reference.fna.bgz.gzi reference.fna.bgz.fai
                 fi
             else
-                echo "⚠ Warning: Reference files not found after extraction"
+                echo "Warning: Reference files not found after extraction"
             fi
         else
-            echo "⚠ Warning: Failed to download reference files"
+            echo "Warning: Failed to download reference files"
         fi
     elif command -v curl >/dev/null 2>&1; then
         echo "Downloading reference files using curl..."
@@ -121,22 +121,22 @@ if [ ! -f "/pharmcat/reference.fna.bgz" ] || [ ! -f "/pharmcat/reference.fna.bgz
             rm GRCh38_reference_fasta.tar
             # Validate the extracted files
             if [ -f "reference.fna.bgz" ] && [ -f "reference.fna.bgz.gzi" ]; then
-                echo "✓ Reference files downloaded and extracted successfully"
+                echo "Reference files downloaded and extracted successfully"
                 # Test gzip integrity
                 if gzip -t reference.fna.bgz 2>/dev/null; then
-                    echo "✓ Reference file integrity verified"
+                    echo "Reference file integrity verified"
                 else
-                    echo "⚠ Warning: Reference file appears corrupted, removing..."
+                    echo "Warning: Reference file appears corrupted, removing..."
                     rm -f reference.fna.bgz reference.fna.bgz.gzi reference.fna.bgz.fai
                 fi
             else
-                echo "⚠ Warning: Reference files not found after extraction"
+                echo "Warning: Reference files not found after extraction"
             fi
         else
-            echo "⚠ Warning: Failed to download reference files"
+            echo "Warning: Failed to download reference files"
         fi
     else
-        echo "⚠ Warning: Neither wget nor curl available for downloading reference files"
+        echo "Warning: Neither wget nor curl available for downloading reference files"
     fi
     cd /pharmcat
     _seed_ref_from_cache
@@ -147,10 +147,10 @@ _persist_ref_to_cache
 # Final verification that reference files are in place
 echo "Final verification of reference files..."
 if [ -f "/pharmcat/reference.fna.bgz" ] && [ -f "/pharmcat/reference.fna.bgz.gzi" ]; then
-    echo "✓ Reference files are ready in /pharmcat/"
+    echo "Reference files are ready in /pharmcat/"
     ls -la /pharmcat/reference.fna.bgz*
 else
-    echo "⚠ Warning: Reference files are still missing after all attempts"
+    echo "Warning: Reference files are still missing after all attempts"
 fi
 
 # Execute the command to verify it works
@@ -178,7 +178,7 @@ echo "{\"name\":\"PharmCAT\",\"version\":\"${PC_VER:-unknown}\",\"components\":{
 # without it the report says nothing about arrangements, as every release before it did.
 echo "Publishing PharmCAT's allele definitions..."
 PHARMCAT_VERSION="${PC_VER}" python3 /app/definitions.py \
-    || echo "⚠ Warning: allele definitions were not published; reports will not name arrangement alternatives"
+    || echo "Warning: allele definitions were not published; reports will not name arrangement alternatives"
 
 echo "Starting FastAPI app..."
 python3 /app/pharmcat.py

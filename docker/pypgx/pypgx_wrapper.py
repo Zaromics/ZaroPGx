@@ -33,10 +33,9 @@ from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-# Import shared workflow client for integration
 import sys
 sys.path.append('/job-client')
-from job_client import JobClient, create_job_client  # pyright: ignore[reportMissingImports]
+from job_client import JobClient  # pyright: ignore[reportMissingImports]
 # Beside this file in the image (/app), and wherever the tests load it from.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import read_phase  # noqa: E402  # pyright: ignore[reportMissingImports]
@@ -311,7 +310,7 @@ class GeneConfig:
             return self._config
 
     def get_supported_genes(self) -> List[str]:
-        """Get list of all supported genes (maintains backward compatibility)"""
+        """Every gene the configuration lists: its "all" set, else its "genes" entries."""
         if self._supported_genes is not None:
             return self._supported_genes
 
@@ -433,7 +432,6 @@ class GeneConfig:
             "TBXAS1", "TPMT", "UGT1A1", "UGT1A4", "UGT1A6", "UGT2B7", "UGT2B15", "UGT2B17", "VKORC1", "XPC"
         ]
 
-# Initialize gene configuration
 gene_config = GeneConfig()
 
 # Memory and parallel processing configuration
@@ -539,10 +537,10 @@ def pypgx_preferred_genes() -> set:
       Before adding any gene here, check that PyPGx's allele names for it are a
       subset of PharmCAT's, or that the ones that are not can be translated as above.
 
-    Read straight from the config rather than through get_gene_set, which answers a
-    name it does not know with *every* gene -- here that would hand PharmCAT every
-    PyPGx call, silently turning `auto` into `pypgx`. Anything unreadable means nothing
-    is preferred, which is how the pipeline behaved before this existed.
+    Read straight from the config rather than through get_gene_set, which raises on a
+    name the configuration does not define: an install whose genes.json has no such
+    set prefers nothing, which is how the pipeline behaved before this existed, and
+    so does anything unreadable.
     """
     try:
         sets = gene_config.load_config().get('sets') or {}
@@ -617,7 +615,6 @@ async def process_gene_batch_parallel(
     results = {}
     logger.info(f"Processing {len(genes)} genes in parallel with {max_workers} workers")
     
-    # Check for cancellation before starting batch processing
     if job_client:
         try:
             if await job_client.is_job_cancelled():
@@ -631,12 +628,10 @@ async def process_gene_batch_parallel(
     # like every blocking step below: see the wait on the genes.
     vcf_gz = await asyncio.to_thread(prepare_vcf_for_pypgx, vcf_path)
 
-    # Log memory usage before processing
     memory_before = get_memory_usage()
     logger.info(f"Memory before batch processing: {memory_before['used_gb']:.2f}GB used, {memory_before['available_gb']:.2f}GB available")
     
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        # Submit all gene processing tasks
         future_to_gene = {
             executor.submit(run_pypgx, vcf_gz, job_dir, gene, reference_genome, job_id, sv_inputs): gene 
             for gene in genes
@@ -649,12 +644,10 @@ async def process_gene_batch_parallel(
         # Same order, same futures: as_completed itself, stepped from a thread.
         completed = as_completed(future_to_gene)
         while (future := await asyncio.to_thread(next, completed, None)) is not None:
-            # Check for cancellation before processing each result
             if job_client:
                 try:
                     if await job_client.is_job_cancelled():
                         logger.info(f"Workflow {job_id} is cancelled, stopping batch processing")
-                        # Cancel remaining futures
                         for f in future_to_gene:
                             if not f.done():
                                 f.cancel()
@@ -671,7 +664,6 @@ async def process_gene_batch_parallel(
                 logger.exception(f"Error processing gene {gene}")
                 results[gene] = {"success": False, "error": str(e)}
     
-    # Log memory usage after processing
     memory_after = get_memory_usage()
     logger.info(f"Memory after batch processing: {memory_after['used_gb']:.2f}GB used, {memory_after['available_gb']:.2f}GB available")
     
@@ -748,7 +740,6 @@ logging.basicConfig(
 logger = logging.getLogger("pypgx_wrapper")
 _warn_about_unopened_logs(logger)
 
-# Directory setup
 DATA_DIR = Path(os.getenv('DATA_DIR', '/data'))
 TEMP_DIR = DATA_DIR / 'temp'
 
@@ -769,7 +760,6 @@ def job_work_dir(job_id: Optional[str], local_job_id: str) -> Path:
 REFERENCE_DIR = Path(os.getenv('REFERENCE_DIR', '/reference'))
 REPORT_DIR = Path(os.getenv('REPORT_DIR', '/data/reports'))
 
-# Create necessary directories
 os.makedirs(TEMP_DIR, exist_ok=True)
 
 # Uploads are streamed to disk in chunks of this size rather than read into memory --
@@ -779,7 +769,6 @@ os.makedirs(TEMP_DIR, exist_ok=True)
 # upload before the first byte is written.
 UPLOAD_CHUNK_BYTES = 8 * 1024 * 1024
 
-# Load supported genes from configuration (replaces hardcoded SUPPORTED_GENES list)
 SUPPORTED_GENES = gene_config.get_supported_genes()
 
 # Store running processes by workflow_id for cancellation
@@ -935,7 +924,6 @@ async def create_input_vcf(
         raise HTTPException(status_code=400, detail="Send the alignment as file, or its shared path as shared_input -- one of them.")
     filename = file.filename if file is not None else os.path.basename(shared_input)
 
-    # Initialize workflow client if job_id is provided
     job_client = None
     if job_id:
         try:
@@ -987,7 +975,6 @@ async def create_input_vcf(
                 await job_client.fail_step(f"BAM to VCF conversion failed: {res.get('error', 'Unknown error')}", {"error": res.get("error")})
             raise HTTPException(status_code=500, detail=res.get("error", "PyPGx create-input-vcf failed"))
 
-        # Update workflow with success
         if job_client:
             await job_client.log_progress(f"BAM to VCF conversion completed successfully", {
                 "vcf_path": str(output_vcf_gz),
@@ -1169,7 +1156,6 @@ ZAROPGX_HEADER_PREFIX = "##ZaroPGx_"
 # run's own input type, params.input_type). Without upload_type (a Nextflow from before
 # it), input_type, which names the alignment lanes as they are but sends a gVCF as
 # "vcf": its lines are then not believed, and its genes are read as an upload's.
-ALIGNMENT_INPUT_TYPES = frozenset({"bam", "cram", "sam", "fastq"})
 COVERAGE_LANE_INPUT_TYPES = ALIGNMENT_INPUT_TYPES | {"gvcf"}
 
 
@@ -3515,19 +3501,16 @@ async def genotype(
     else:
         pypgx_assembly = "GRCh38"
     
-    # Create a unique job directory
     local_job_id = str(uuid.uuid4())
     job_dir = job_work_dir(job_id, local_job_id)
     os.makedirs(job_dir, exist_ok=True)
     
     
-    # Initialize workflow client if job_id is provided
     job_client = None
     if job_id:
         try:
             job_client = JobClient(job_id=job_id, step_name=step_name)
             
-            # Check if workflow has been cancelled before starting
             if await job_client.is_job_cancelled():
                 logger.info(f"Workflow {job_id} is cancelled, aborting PyPGx processing")
                 return {"success": False, "error": "Workflow has been cancelled"}
@@ -3703,11 +3686,9 @@ async def genotype(
             if g not in not_sequenced and g not in no_genotype
         ]
 
-        # Calculate optimal batch size based on file size and available memory
         optimal_batch_size = calculate_optimal_batch_size(file_size_gb, memory_info['available_gb'])
         logger.info(f"Using batch size: {optimal_batch_size} genes per batch")
         
-        # Split genes into batches for parallel processing
         gene_batches = chunk_list(genes_to_call, optimal_batch_size)
         
         aggregated: Dict[str, Any] = {
@@ -3723,16 +3704,13 @@ async def genotype(
             # main.nf writes PharmCAT's outside calls for these genes alone.
             aggregated["outside_call_genes"] = outside_call_genes
 
-        # Process each batch in parallel
         for batch_idx, gene_batch in enumerate(gene_batches):
             logger.info(f"Processing batch {batch_idx + 1}/{len(gene_batches)} with {len(gene_batch)} genes: {gene_batch}")
             
-            # Log batch start for progress tracking
             batch_start_time = time.time()
             total_genes = len(genes_to_call)
             logger.info(f"BATCH_START: batch={batch_idx + 1}, total_batches={len(gene_batches)}, genes_in_batch={len(gene_batch)}, total_genes={total_genes}")
             
-            # Log batch start for progress tracking
             if job_client:
                 await job_client.log_progress(f"Processing batch {batch_idx + 1}/{len(gene_batches)}: {', '.join(gene_batch)}", {
                     "batch_index": batch_idx + 1,
@@ -3741,7 +3719,6 @@ async def genotype(
                 })
             
             try:
-                # Process the batch in parallel
                 batch_results = await process_gene_batch_parallel(
                     gene_batch, 
                     vcf_for_pypgx,
@@ -3753,13 +3730,11 @@ async def genotype(
                     sv_inputs=sv_inputs,
                 )
                 
-                # Check if batch processing was cancelled
                 if batch_results.get("cancelled"):
                     logger.info(f"Batch processing cancelled for workflow {job_id}")
                     aggregated["success"] = False
                     aggregated["cancelled"] = True
                     aggregated["message"] = batch_results.get("message", "Workflow cancelled")
-                    # Include any partial results
                     if "partial_results" in batch_results:
                         aggregated["results"].update(batch_results["partial_results"])
                     break
@@ -3778,7 +3753,6 @@ async def genotype(
                 
                 logger.info(f"BATCH_COMPLETE: batch={batch_idx + 1}, duration={batch_duration:.2f}s, genes_completed={genes_completed}/{total_genes}, progress={progress_percent}%")
                 
-                # Update workflow with batch completion
                 if job_client:
                     await job_client.log_progress(f"Completed batch {batch_idx + 1}/{len(gene_batches)} in {batch_duration:.2f}s", {
                         "batch_index": batch_idx + 1,
@@ -3788,7 +3762,6 @@ async def genotype(
                         "progress_percent": progress_percent
                     })
                     
-                    # Update the step with progress information for proper mapping
                     await job_client.update_step_status(
                         "running",
                         f"Completed batch {batch_idx + 1}/{len(gene_batches)} in {batch_duration:.2f}s",
@@ -3797,12 +3770,10 @@ async def genotype(
                 
             except Exception as e:
                 logger.exception(f"Error processing batch {batch_idx + 1}")
-                # Mark all genes in this batch as failed
                 for gene in gene_batch:
                     aggregated["results"][gene] = {"success": False, "error": f"Batch processing error: {str(e)}"}
                     aggregated["success"] = False
                 
-                # Log error to workflow
                 if job_client:
                     await job_client.log_error(f"Error processing batch {batch_idx + 1}: {str(e)}", {
                         "batch_index": batch_idx + 1,
@@ -3855,7 +3826,6 @@ async def genotype(
                     "any PyPGx gene (check the file and its reference assembly)"
                 )
 
-        # Complete workflow step
         if job_client:
             if aggregated["success"]:
                 counts = step_gene_counts(
@@ -3882,7 +3852,6 @@ async def genotype(
     except Exception as e:
         logger.exception("Error processing VCF with PyPGx")
         
-        # Log error to workflow
         if job_client:
             await job_client.fail_step(f"PyPGx analysis failed: {str(e)}", {
                 "error": str(e),
@@ -3946,8 +3915,6 @@ def run_pypgx(vcf_path: str, output_dir: str, gene: str, reference_genome: str =
             "GRCh37" if str(reference_genome) in ("hg19", "GRCh37") else "GRCh38"
         )
 
-        # Use the appropriate command for NGS pipeline
-        # Use the compressed/indexed VCF for PyPGx
         # argv form, no shell - see the note above on why that is only one of
         # the three things `gene` needed protecting against.
         pypgx_cmd = [
@@ -3964,7 +3931,6 @@ def run_pypgx(vcf_path: str, output_dir: str, gene: str, reference_genome: str =
 
         logger.info(f"Running PyPGx command: {shlex.join(pypgx_cmd)}")
 
-        # Execute PyPGx with process tracking for cancellation
         process = subprocess.Popen(
             pypgx_cmd,
             text=True,
@@ -3972,9 +3938,7 @@ def run_pypgx(vcf_path: str, output_dir: str, gene: str, reference_genome: str =
             stderr=subprocess.PIPE
         )
         
-        # Register process for cancellation if job_id is provided
         if job_id:
-            # Create a unique process key for this gene
             process_key = f"{job_id}_{gene}"
             register_process(process_key, process.pid, {
                 "gene": gene,
@@ -3983,8 +3947,6 @@ def run_pypgx(vcf_path: str, output_dir: str, gene: str, reference_genome: str =
                 "cleanup_paths": [str(pipeline_dir), vcf_gz]
             })
         
-        # Wait for completion and capture output
-        # Use a timeout to make the process more responsive to cancellation
         try:
             stdout, stderr = process.communicate(timeout=300)  # 5 minute timeout
             return_code = process.returncode
@@ -3996,12 +3958,10 @@ def run_pypgx(vcf_path: str, output_dir: str, gene: str, reference_genome: str =
             stdout, stderr = process.communicate()
             return_code = process.returncode
         
-        # Unregister process when done
         if job_id:
             process_key = f"{job_id}_{gene}"
             unregister_process(process_key)
         
-        # Check if the command was successful
         if return_code != 0:
             stderr_str = stderr or ""
             # Handle case where gene doesn't have SNV/indel star allele definitions
@@ -4040,7 +4000,6 @@ def run_pypgx(vcf_path: str, output_dir: str, gene: str, reference_genome: str =
                 'error': f"PyPGx failed: {stderr_str}"
             }
         
-        # Extract genotype information from the results
         diplotype, details = parse_pypgx_results(pipeline_dir, gene)
         
         return {
@@ -4360,14 +4319,8 @@ async def read_phase_endpoint(
 @app.post("/cancel")
 async def cancel_workflow_job(request: CancelRequest):
     """
-    Cancel a running workflow job.
-    
-    This is the standardized cancel endpoint that all containers should implement.
-    It should:
-    1. Find running processes for the given workflow_id/patient_id
-    2. Terminate those processes gracefully
-    3. Clean up any temporary files
-    4. Return success/failure status
+    Cancel a running workflow job: terminate each PyPGx process registered under its
+    job id (SIGKILL after 5 s) and delete the paths registered with it.
     """
     try:
         job_id = request.job_id
@@ -4377,10 +4330,8 @@ async def cancel_workflow_job(request: CancelRequest):
         logger.info(f"Current running processes: {len(running_processes)}")
         logger.info(f"Process keys: {list(running_processes.keys())}")
         
-        # Find and terminate processes
         terminated_count = 0
         
-        # Check our stored process registry for all processes with this workflow_id
         processes_to_terminate = []
         # A snapshot: run_pypgx threads register and unregister while this runs.
         for process_key, process_info in list(running_processes.items()):
@@ -4398,11 +4349,9 @@ async def cancel_workflow_job(request: CancelRequest):
                     try:
                         process = psutil.Process(pid)
                         
-                        # First try graceful termination
                         process.terminate()
                         logger.info(f"Sent terminate signal to process {pid} for {process_key}")
                         
-                        # Wait a short time for graceful shutdown
                         try:
                             process.wait(timeout=5)
                             logger.info(f"Process {pid} terminated gracefully")
@@ -4421,7 +4370,6 @@ async def cancel_workflow_job(request: CancelRequest):
                 else:
                     logger.info(f"Process {pid} for {process_key} no longer exists")
                 
-                # Clean up specific tracked file paths
                 cleanup_paths = process_info.get("cleanup_paths", [])
                 logger.info(f"Cleaning up {len(cleanup_paths)} paths for {process_key}")
                 for path in cleanup_paths:

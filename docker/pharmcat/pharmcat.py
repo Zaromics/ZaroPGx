@@ -25,7 +25,6 @@ import json
 import logging
 from logging.handlers import RotatingFileHandler
 import subprocess
-import gzip
 import shutil
 from pathlib import Path
 import psutil
@@ -33,7 +32,6 @@ import signal
 import threading
 import time
 from datetime import datetime
-import re
 import tempfile
 import uuid
 import traceback
@@ -50,12 +48,10 @@ try:
     PYSAM_AVAILABLE = True
 except ImportError:
     PYSAM_AVAILABLE = False
-    # Note: logger will be defined later in the file
 
-# Import shared workflow client for integration
 import sys
 sys.path.append('/job-client')
-from job_client import JobClient, create_job_client  # pyright: ignore[reportMissingImports]
+from job_client import JobClient  # pyright: ignore[reportMissingImports]
 
 # --------------------------------------------------------------------------
 # Bounded logging (BACKLOG 252). Same block, same values, same failure
@@ -157,7 +153,6 @@ def _translate_uploaded_outside_tsv(outside_path: str) -> None:
 if not PYSAM_AVAILABLE:
     logger.warning("pysam not available - VCF sample extraction will use bcftools fallback")
 
-# Initialize FastAPI app
 app = FastAPI(
     title="PharmCAT Wrapper API",
     description="REST API wrapper around PharmCAT for the ZaroPGx pipeline",
@@ -178,22 +173,10 @@ DATA_DIR = os.environ.get("DATA_DIR", "/data")
 TEMP_DIR = os.environ.get("TEMP_DIR", "/tmp/pharmcat")
 # Path to the PharmCAT JAR file (for backward compatibility)
 PHARMCAT_JAR = os.environ.get("PHARMCAT_JAR", "/pharmcat/pharmcat.jar")
-# Path to the PharmCAT pipeline directory
-PHARMCAT_PIPELINE_DIR = os.environ.get("PHARMCAT_PIPELINE_DIR", "/pharmcat/pipeline")
-# Path to PharmCAT reference files (where PharmCAT expects them)
-PHARMCAT_REFERENCE_DIR = os.environ.get("PHARMCAT_REFERENCE_DIR", "/pharmcat")
-# OUTSIDE_CALLS_OVERRIDE_PATH used to be read here, for the manual
-# HLA/MT-RNR1/CYP2D6 override. It is gone with the branch that used it -- see
-# /genotype, and app/utils/outside_calls_override.py, which is now the single
-# place the override file is located and the flag that gates it is parsed.
 
 os.makedirs(DATA_DIR, exist_ok=True)
 os.makedirs(TEMP_DIR, exist_ok=True)
-# Ensure temp directory has proper permissions
 os.chmod(TEMP_DIR, 0o777)
-
-print(f"Starting PharmCAT wrapper service with DATA_DIR={DATA_DIR}, TEMP_DIR={TEMP_DIR}")
-print(f"PharmCAT JAR location: {PHARMCAT_JAR}")
 
 # /genotype's two uploads (the VCF `file`, and the optional `outside_tsv`)
 # are streamed to disk in chunks of this size rather than read into memory in
@@ -265,9 +248,9 @@ def pharmcat_failure(error: subprocess.SubprocessError, cancelled: bool = False)
 # uuid4-hex-stem rename, same reasoning, narrowed to this route's own
 # contract. It does not need those two's unrecognised-extension fallback:
 # process_genotype()'s own extension guard, a few lines above the call site
-# below (load-bearing for Task 1's BCF-refusal rationale -- do not loosen
-# it), has already rejected any filename that does not end in .vcf, .vcf.gz,
-# or .vcf.bgz by the time safe_upload_name() ever runs.
+# below (it is what refuses a BCF -- do not loosen it), has already rejected
+# any filename that does not end in .vcf, .vcf.gz, or .vcf.bgz by the time
+# safe_upload_name() ever runs.
 #
 # Nothing downstream correlates on the original name: file.filename is still
 # read for display/logging and to classify the extension when this route
@@ -287,7 +270,6 @@ def safe_upload_name(original: str) -> str:
     # fails safe instead of writing an attacker-chosen name.
     return f"{uuid.uuid4().hex}.vcf"
 
-# Add these global variables after the existing ones
 processing_status = {
     "current_file": None,
     "start_time": None,
@@ -383,7 +365,6 @@ def extract_sample_id_from_vcf(vcf_path: str) -> Optional[str]:
         logger.error(f"Error extracting sample ID from VCF: {e}")
         return None
 
-# Simple home endpoint
 @app.get("/")
 def home():
     return {
@@ -432,13 +413,10 @@ def tool_versions() -> Dict[str, str]:
     return _tool_versions
 
 
-# Health check endpoint
 @app.get("/health")
 def health_check():
     """API endpoint to check if the service is running."""
-    logger.info("Health check called")
     
-    # Check if the JAR file exists
     jar_exists = os.path.exists(PHARMCAT_JAR)
     
     # Whether pharmcat_pipeline works: asked once, then remembered (tool_versions)
@@ -473,20 +451,17 @@ async def process_genotype(
     API endpoint to process VCF files with PharmCAT.
     """
     try:
-        # Validate file
         if file.filename == '':
             raise HTTPException(status_code=400, detail="Empty filename")
             
         if not file.filename.endswith(('.vcf', '.vcf.gz', '.vcf.bgz')):
             raise HTTPException(status_code=400, detail="File must be a VCF (.vcf or .vcf.gz or .vcf.bgz)")
         
-        # Initialize workflow client if job_id is provided
         job_client = None
         if job_id:
             try:
                 job_client = JobClient(job_id=job_id, step_name=step_name)
                 
-                # Check if workflow has been cancelled before starting
                 if await job_client.is_job_cancelled():
                     logger.info(f"Workflow {job_id} is cancelled, aborting PharmCAT processing")
                     return {"success": False, "error": "Workflow has been cancelled"}
@@ -502,8 +477,6 @@ async def process_genotype(
         # collide with a concurrent upload.
         file_path = os.path.join(TEMP_DIR, safe_upload_name(file.filename))
         logger.info(f"Saving file to: {file_path}")
-        logger.info(f"TEMP_DIR exists: {os.path.exists(TEMP_DIR)}")
-        logger.info(f"TEMP_DIR permissions: {oct(os.stat(TEMP_DIR).st_mode) if os.path.exists(TEMP_DIR) else 'N/A'}")
 
         with open(file_path, "wb") as f:
             while chunk := await file.read(UPLOAD_CHUNK_BYTES):
@@ -511,12 +484,9 @@ async def process_genotype(
 
         logger.info(f"VCF file saved to {file_path}")
         logger.info(f"File size after save: {os.path.getsize(file_path)}")
-        logger.info(f"File permissions: {oct(os.stat(file_path).st_mode)}")
         
         
-        # Now process the file with PharmCAT
         try:
-            # Create a temporary directory for this job
             with tempfile.TemporaryDirectory() as temp_dir:
                 # Determine base name for file naming (existing precedence)
                 # 1) patient_id 2) report_id 3) random
@@ -527,7 +497,6 @@ async def process_genotype(
                     base_name = str(report_id)
                     logger.info(f"Using provided report ID for base name: {base_name}")
                 else:
-                    # Generate a random ID if none provided
                     base_name = str(uuid.uuid4())[:8]
                     logger.info(f"Generated random base name: {base_name}")
                 
@@ -547,7 +516,6 @@ async def process_genotype(
                     await asyncio.to_thread(shutil.copy2, file_path, vcf_path)
                     logger.info(f"Copied compressed VCF file to temp directory: {vcf_path}")
                 else:
-                    # For uncompressed VCF files, use .vcf extension
                     vcf_path = os.path.join(temp_dir, f"{base_name}.vcf")
                     await asyncio.to_thread(shutil.copy2, file_path, vcf_path)
                     logger.info(f"Copied VCF file to temp directory: {vcf_path}")
@@ -573,7 +541,7 @@ async def process_genotype(
                 # Where the override is applied now, stated precisely rather than
                 # as "it still works end to end":
                 #
-                #  * app/pharmcat/pharmcat_client.py:614 resolves it with that single
+                #  * app/pharmcat/pharmcat_client.py:async_call_pharmcat_api resolves it with that single
                 #    resolver and posts the file as the `outside_tsv` multipart part,
                 #    which the branch below handles -- and which also applies the
                 #    PyPGx->PharmCAT synonym translation the deleted branch skipped.
@@ -621,35 +589,27 @@ async def process_genotype(
                     except Exception as e:
                         logger.warning(f"Failed to write multi-sample outside calls file: {e}")
                 
-                # Update processing status
                 processing_status.update({
                     "status": "processing",
                     "progress": 10,
                     "message": "Starting PharmCAT pipeline"
                 })
                 
-                # Update workflow with processing start
                 if job_client:
                     await job_client.log_progress("Starting PharmCAT pipeline", {
                         "base_name": base_name,
                         "vcf_path": vcf_path
                     })
                     
-                    # Update step with progress for proper mapping
                     await job_client.update_step_status(
                         "running",
                         "Starting PharmCAT pipeline",
                         output_data={"progress_percent": 10}
                     )
                 
-                # Run PharmCAT
                 logger.info(f"Running PharmCAT on {vcf_path}")
                 
-                # Configure paths for PharmCAT
                 output_dir = temp_dir
-                
-                # Before running PharmCAT, set up Java options for memory management
-                java_options = "-Xmx2g"
                 
                 # Build the PharmCAT command using pharmcat_pipeline as per official documentation
                 # Format: pharmcat_pipeline [options] <input_file>
@@ -712,24 +672,12 @@ async def process_genotype(
                 else:
                     logger.warning("No VCF sample ID available - PharmCAT will use default behavior")
                 
-                # Add input file as the last argument
                 pharmcat_cmd.append(vcf_path)
                 
-                # Note: By default, pharmcat_pipeline runs the complete pipeline:
-                # 1. NamedAlleleMatcher (generates .match.json)
-                # 2. Phenotyper (generates .phenotype.json) 
-                # 3. Reporter (generates HTML, JSON, TSV reports with drug recommendations)
-                # The -reporterJson, -reporterHtml, and -reporterCallsOnlyTsv flags ensure we get all formats
-                
-                # Set environment variables
                 env = os.environ.copy()
                 env["JAVA_TOOL_OPTIONS"] = "-Xmx4g -XX:+UseG1GC"
                 env["PHARMCAT_LOG_LEVEL"] = "DEBUG"
                 
-                # Log important environment info for debugging
-                logger.info(f"PHARMCAT_JAR location: {PHARMCAT_JAR}")
-                logger.info(f"PHARMCAT_PIPELINE_DIR: {PHARMCAT_PIPELINE_DIR}")
-                logger.info(f"PATH environment: {env.get('PATH', 'Not set')}")
                 
                 # Check if pharmcat_pipeline exists and is executable
                 try:
@@ -755,31 +703,22 @@ async def process_genotype(
                 tee_enabled = os.environ.get("PHARMCAT_TEE", "true").lower() in ("1", "true", "yes", "on")
                 tee_log_path = str(patient_dir / f"{base_name}_pharmcat_pipeline.log") if tee_enabled else None
 
-                # Run PharmCAT pipeline
                 logger.info(f"Executing PharmCAT command: {' '.join(pharmcat_cmd)}")
-                logger.info(f"Working directory: {temp_dir}")
                 logger.info(f"Input VCF file: {vcf_path}")
-                logger.info(f"Output directory: {output_dir}")
-                logger.info(f"File exists: {os.path.exists(vcf_path)}")
-                logger.info(f"File size: {os.path.getsize(vcf_path) if os.path.exists(vcf_path) else 'N/A'}")
-                logger.info(f"Directory permissions: {oct(os.stat(temp_dir).st_mode) if os.path.exists(temp_dir) else 'N/A'}")
                 logger.info(f"Environment variables: JAVA_TOOL_OPTIONS={env.get('JAVA_TOOL_OPTIONS')}, PHARMCAT_LOG_LEVEL={env.get('PHARMCAT_LOG_LEVEL')}")
                 
-                # Update processing status
                 processing_status.update({
                     "status": "processing",
                     "progress": 30,
                     "message": "PharmCAT pipeline running..."
                 })
                 
-                # Update workflow with execution start
                 if job_client:
                     await job_client.log_progress("Executing PharmCAT pipeline", {
                         "command": " ".join(pharmcat_cmd),
                         "timeout_seconds": PHARMCAT_TIMEOUT_SECONDS
                     })
                     
-                    # Update step with progress for proper mapping
                     await job_client.update_step_status(
                         "running",
                         "Executing PharmCAT pipeline",
@@ -905,14 +844,12 @@ async def process_genotype(
 
                     logger.info("PharmCAT process completed successfully")
                     
-                    # Update processing status for success
                     processing_status.update({
                         "status": "processing",
                         "progress": 70,
                         "message": "PharmCAT completed, processing results..."
                     })
                     
-                    # Update workflow with execution success
                     if job_client:
                         await job_client.log_progress("PharmCAT pipeline completed successfully", {
                             "stdout_length": stdout_length,
@@ -920,7 +857,6 @@ async def process_genotype(
                             "tee_log_path": tee_log_path
                         })
                         
-                        # Update step with progress for proper mapping
                         await job_client.update_step_status(
                             "running",
                             "PharmCAT completed, processing results...",
@@ -961,17 +897,15 @@ async def process_genotype(
                 logger.info(f"All files in temp directory after PharmCAT: {all_temp_files}")
                 
                 # Check for results files with the correct base name
-                # Look for all report formats
                 actual_files = [f for f in all_temp_files if f.endswith(('.json', '.html', '.tsv'))]
                 logger.info(f"PharmCAT output files found: {actual_files}")
                 
-                # Find all report files by format - PharmCAT v3uses different naming patterns
+                # Find all report files by format - PharmCAT v3 uses different naming patterns
                 # Based on the example: phenotype.json, match.json, report.html, report.json (with genes/drugs structure)
                 report_json_file = None
                 report_html_file = None
                 report_tsv_file = None
                 
-                # Look for PharmCAT v3 format files
                 phenotype_file = next((f for f in actual_files if f.endswith('.phenotype.json')), None)
                 match_file = next((f for f in actual_files if f.endswith('.match.json')), None)
                 reporter_json_file = next((f for f in actual_files if f.endswith('.report.json')), None)
@@ -979,40 +913,34 @@ async def process_genotype(
                 # Prioritize reporter.json as it contains the complete genes/drugs structure
                 if reporter_json_file:
                     report_json_file = reporter_json_file
-                    logger.info(f"Using PharmCAT v3reporter.json with complete genes/drugs structure: {reporter_json_file}")
+                    logger.info(f"Using PharmCAT v3 reporter.json with complete genes/drugs structure: {reporter_json_file}")
                 elif phenotype_file:
                     # Use phenotype.json as fallback (contains gene calls but limited drug info)
                     report_json_file = phenotype_file
-                    logger.info(f"Using PharmCAT v3phenotype.json as fallback: {phenotype_file}")
+                    logger.info(f"Using PharmCAT v3 phenotype.json as fallback: {phenotype_file}")
                 else:
-                    logger.error("Required PharmCAT v3output files not found")
+                    logger.error("Required PharmCAT v3 output files not found")
                     logger.error(f"Available files: {actual_files}")
                     
-                    # Update workflow with missing files error
                     if job_client:
                         await job_client.fail_step("Required PharmCAT output files not found", {
                             "error_type": "missing_output_files",
                             "available_files": actual_files
                         })
                     
-                    raise HTTPException(status_code=500, detail="Required PharmCAT v3output files not found")
+                    raise HTTPException(status_code=500, detail="Required PharmCAT v3 output files not found")
                 
-                # Look for HTML report
                 report_html_file = next((f for f in actual_files if f.endswith('.report.html') or f.endswith('.html')), None)
                 
-                # Look for TSV report (PharmCAT v3generates .report.tsv by default)
-                # Also check for other possible TSV naming patterns
+                # Look for TSV report (PharmCAT v3 generates .report.tsv by default)
                 report_tsv_file = next((f for f in actual_files if f.endswith('.report.tsv')), None)
                 if not report_tsv_file:
-                    # Fallback to any .tsv file
                     report_tsv_file = next((f for f in actual_files if f.endswith('.tsv')), None)
                 
-                # Log what we found for debugging
                 logger.info(f"Report files found - JSON: {report_json_file}, HTML: {report_html_file}, TSV: {report_tsv_file}")
-                logger.info(f"PharmCAT v3files - Phenotype: {phenotype_file}, Match: {match_file}, Reporter: {reporter_json_file}")
+                logger.info(f"PharmCAT v3 files - Phenotype: {phenotype_file}, Match: {match_file}, Reporter: {reporter_json_file}")
                 logger.info(f"Using file for main report: {report_json_file}")
                 
-                # Log TSV availability
                 if report_tsv_file:
                     logger.info(f"TSV report found: {report_tsv_file}")
                 else:
@@ -1059,7 +987,6 @@ async def process_genotype(
                     logger.info(f"Copying PharmCAT TSV report from {src_tsv_path} to {dest_tsv_path}")
                     
                     if os.path.exists(src_tsv_path):
-                        # Copy the TSV file
                         shutil.copy2(src_tsv_path, dest_tsv_path)
                         logger.info(f"TSV report copied to {dest_tsv_path}")
                         
@@ -1068,13 +995,10 @@ async def process_genotype(
                             with open(src_tsv_path, 'r', encoding='utf-8') as f:
                                 tsv_content = f.read()
                             
-                            # Validate TSV content
                             if tsv_content.strip():
-                                # Count lines and basic structure
                                 lines = tsv_content.strip().split('\n')
                                 logger.info(f"Loaded TSV content successfully: {len(lines)} lines, {len(tsv_content)} characters")
                                 
-                                # Log first few lines for debugging
                                 if lines:
                                     logger.info(f"TSV header: {lines[0]}")
                                     if len(lines) > 1:
@@ -1093,7 +1017,6 @@ async def process_genotype(
                                 
                         except UnicodeDecodeError as e:
                             logger.warning(f"Unicode decode error reading TSV: {str(e)}")
-                            # Try with different encoding
                             try:
                                 with open(src_tsv_path, 'r', encoding='latin-1') as f:
                                     tsv_content = f.read()
@@ -1119,12 +1042,10 @@ async def process_genotype(
                     
                     logger.info(f"Copying JSON report from {src_json_path} to {dest_json_path}")
                     
-                    # Check if the JSON file actually exists before trying to copy it
                     if os.path.exists(src_json_path):
                         try:
                             shutil.copy2(src_json_path, dest_json_path)
                             logger.info(f"JSON report copied to {dest_json_path}")
-                            # Verify the file was copied successfully
                             if os.path.exists(dest_json_path):
                                 logger.info(f"Verified JSON report exists at {dest_json_path}")
                             else:
@@ -1133,22 +1054,18 @@ async def process_genotype(
                             logger.error(f"Error copying JSON report: {str(e)}")
                     else:
                         logger.error(f"JSON report not found at {src_json_path}")
-                        # List all files in the temp directory for debugging
                         all_files = os.listdir(temp_dir)
                         logger.info(f"All files in temp directory: {all_files}")
                 
                 # Process report.json file - our single source of truth
                 report_json_path = Path(temp_dir) / report_json_file
                 
-                # Read and parse the report JSON file
                 with open(report_json_path, 'r') as f:
                     report_data = json.load(f)
                 
                 logger.info(f"Loaded report data successfully. Keys: {list(report_data.keys())}")
                 
-                # Always create a permanent copy of the raw report.json in the patient directory
-                # Try a more direct approach to ensure the file is created
-                # Keep raw report named with job_id/patient_id for consistency
+                # A copy of the raw report.json in the patient directory, named like the rest.
                 raw_name_base = name_base
                 raw_report_path = patient_dir / f"{raw_name_base}_raw_report.json"
                 try:
@@ -1156,7 +1073,6 @@ async def process_genotype(
                         json.dump(report_data, f, indent=2)
                     logger.info(f"Raw report.json saved to {raw_report_path}")
                     
-                    # Double check the file exists
                     if os.path.exists(raw_report_path):
                         logger.info(f"Verified raw report.json file exists at {raw_report_path} with size {os.path.getsize(raw_report_path)}")
                     else:
@@ -1174,7 +1090,6 @@ async def process_genotype(
                 except Exception as e:
                     logger.error(f"Error saving standard JSON report: {str(e)}")
                 
-                # Update processing status for completion
                 processing_status.update({
                     "status": "completed",
                     "progress": 100,
@@ -1183,7 +1098,6 @@ async def process_genotype(
                     "start_time": None
                 })
                 
-                # Complete workflow step
                 if job_client:
                     await job_client.complete_step(f"PharmCAT analysis completed successfully", {
                         "total_genes": len(report_data.get("genes", [])),
@@ -1241,7 +1155,6 @@ async def process_genotype(
         except subprocess.CalledProcessError as e:
             logger.error(f"PharmCAT process error: {e.stderr}")
             
-            # Update workflow with process error
             if job_client:
                 await job_client.fail_step(f"PharmCAT process error: {e.stderr}", {
                     "error_type": "process_error",
@@ -1256,7 +1169,6 @@ async def process_genotype(
             logger.error(f"Error running PharmCAT: {str(e)}")
             logger.error(traceback.format_exc())
             
-            # Update workflow with general error
             if job_client:
                 await job_client.fail_step(f"Error running PharmCAT: {str(e)}", {
                     "error_type": "general_error",
@@ -1272,7 +1184,6 @@ async def process_genotype(
         logger.error(f"Error processing request: {str(e)}")
         logger.error(traceback.format_exc())
         
-        # Update workflow with request error
         if job_client:
             await job_client.fail_step(f"Error processing request: {str(e)}", {
                 "error_type": "request_error",
@@ -1286,14 +1197,12 @@ async def process_genotype(
 def get_status():
     """API endpoint to get the current processing status."""
     try:
-        # Get container stats
         container_stats = {
             "cpu_percent": psutil.cpu_percent(),
             "memory_percent": psutil.virtual_memory().percent,
             "disk_usage": psutil.disk_usage('/').percent
         }
         
-        # Get process stats if we're processing a file
         process_stats = None
         if processing_status["current_file"]:
             process_stats = {
@@ -1318,14 +1227,8 @@ def get_status():
 @app.post("/cancel")
 async def cancel_workflow_job(request: CancelRequest):
     """
-    Cancel a running workflow job.
-    
-    This is the standardized cancel endpoint that all containers should implement.
-    It should:
-    1. Find running processes for the given workflow_id/patient_id
-    2. Terminate those processes gracefully
-    3. Clean up any temporary files
-    4. Return success/failure status
+    Cancel a running workflow job: kill its PharmCAT process group and delete the
+    paths registered with it.
     """
     try:
         job_id = request.job_id
@@ -1333,10 +1236,8 @@ async def cancel_workflow_job(request: CancelRequest):
         
         logger.info(f"Cancelling job {job_id} for patient {patient_id}")
         
-        # Find and terminate processes
         terminated_count = 0
         
-        # Check our stored process registry
         if job_id in running_processes:
             process_info = running_processes[job_id]
             pid = process_info.get("pid")
@@ -1354,7 +1255,6 @@ async def cancel_workflow_job(request: CancelRequest):
                     cancelled_jobs.discard(job_id)
                     logger.warning(f"No process group {pid} left to stop for job {job_id}")
             
-            # Clean up specific tracked file paths
             cleanup_paths = process_info.get("cleanup_paths", [])
             for path in cleanup_paths:
                 try:
@@ -1368,7 +1268,6 @@ async def cancel_workflow_job(request: CancelRequest):
                 except Exception as e:
                     logger.warning(f"Failed to cleanup {path}: {e}")
             
-            # Remove from registry
             del running_processes[job_id]
         else:
             logger.warning(f"No running process found for job {job_id}")
@@ -1386,11 +1285,9 @@ async def cancel_workflow_job(request: CancelRequest):
         raise HTTPException(status_code=500, detail=f"Failed to cancel job: {str(e)}")
 
 if __name__ == '__main__':
-    # Start the FastAPI app
-    logger.info("Starting PharmCAT wrapper service with DATA_DIR=%s, TEMP_DIR=%s", os.getenv('DATA_DIR', '/data'), os.getenv('TEMP_DIR', '/data/temp'))
+    logger.info("Starting PharmCAT wrapper service with DATA_DIR=%s, TEMP_DIR=%s", DATA_DIR, TEMP_DIR)
     logger.info("PharmCAT JAR location: %s", PHARMCAT_JAR)
     
-    # Configure uvicorn to listen on all interfaces
     uvicorn.run(
         "pharmcat:app",
         host='0.0.0.0',

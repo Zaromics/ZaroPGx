@@ -477,8 +477,8 @@ def cut_clinvar(path: Path, regions: Regions, out: Path) -> int:
 # gnomAD's joint chromosome files are 2 to 39 GB; the regions need a few MB of each.
 # This reads what its .tbi index points to (SAM/BAM spec, section 5.2: the binning and
 # linear index) with HTTP range requests, and inflates the BGZF blocks with zlib. In
-# Python because the downloader's image has no htslib, and Debian's tabix cannot open
-# an https URL ("Protocol not supported").
+# Python because the downloader's image has no tabix, and Debian's cannot open an
+# https URL ("Protocol not supported").
 
 BGZF_MAX_BLOCK = 65536
 

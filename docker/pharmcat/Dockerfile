@@ -158,7 +158,6 @@ RUN if [ -d "/pharmcat/pipeline/pcat" ]; then \
         cp -r /pharmcat/pipeline/pcat/* /pharmcat/pcat/; \
     fi
 
-# Install uv for modern Python package management
 # uv from Astral's image, pinned by version and digest (tests/test_dockerfile_uv_pin.py).
 COPY --from=ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb /uv /uvx /usr/local/bin/
 
