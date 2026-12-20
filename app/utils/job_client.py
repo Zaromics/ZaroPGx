@@ -6,11 +6,9 @@ job monitoring system. It supports both Python and shell script usage.
 """
 
 import asyncio
-import json
 import logging
 import os
-from datetime import datetime, timezone
-from typing import Any, Dict, Optional, Union
+from typing import Any, Dict, Optional
 
 import httpx
 
@@ -368,89 +366,3 @@ def create_job_client(job_id: str = None, step_name: str = None) -> JobClient:
         JobClient instance
     """
     return JobClient(job_id=job_id, step_name=step_name)
-
-
-def run_async(coro):
-    """
-    Run an async coroutine in a new event loop.
-
-    Args:
-        coro: Async coroutine to run
-
-    Returns:
-        Coroutine result
-    """
-    try:
-        loop = asyncio.get_event_loop()
-        return loop.run_until_complete(coro)
-    except RuntimeError:
-        # No event loop running, create a new one
-        return asyncio.run(coro)
-
-
-# Synchronous wrapper functions
-def update_step_status_sync(
-    job_id: str,
-    step_name: str,
-    status: str,
-    message: str = None,
-    output_data: Dict[str, Any] = None,
-    error_details: Dict[str, Any] = None,
-) -> bool:
-    """Synchronous wrapper for update_step_status."""
-
-    async def _update():
-        async with JobClient(job_id=job_id, step_name=step_name) as client:
-            return await client.update_step_status(
-                status, message, output_data, error_details
-            )
-
-    return run_async(_update())
-
-
-def log_event_sync(
-    job_id: str,
-    step_name: str,
-    level: str,
-    message: str,
-    metadata: Dict[str, Any] = None,
-) -> bool:
-    """Synchronous wrapper for log_event."""
-
-    async def _log():
-        async with JobClient(job_id=job_id, step_name=step_name) as client:
-            return await client.log_event(level, message, metadata)
-
-    return run_async(_log())
-
-
-def start_step_sync(job_id: str, step_name: str, message: str = None) -> bool:
-    """Synchronous wrapper for start_step."""
-    return update_step_status_sync(job_id, step_name, "running", message)
-
-
-def complete_step_sync(
-    job_id: str,
-    step_name: str,
-    message: str = None,
-    output_data: Dict[str, Any] = None,
-) -> bool:
-    """Synchronous wrapper for complete_step."""
-    return update_step_status_sync(job_id, step_name, "completed", message, output_data)
-
-
-def fail_step_sync(
-    job_id: str,
-    step_name: str,
-    error_message: str,
-    error_details: Dict[str, Any] = None,
-) -> bool:
-    """Synchronous wrapper for fail_step."""
-    return update_step_status_sync(
-        job_id, step_name, "failed", error_message, error_details=error_details
-    )
-
-
-def skip_step_sync(job_id: str, step_name: str, reason: str = None) -> bool:
-    """Synchronous wrapper for skip_step."""
-    return update_step_status_sync(job_id, step_name, "skipped", reason)

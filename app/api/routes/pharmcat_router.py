@@ -4,8 +4,6 @@ Provides REST API endpoints for PharmCAT data parsing and querying
 """
 
 import logging
-import uuid
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
@@ -13,11 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.db import get_db
-from app.pharmcat.pharmcat_parser import (
-    PharmCATParser,
-    get_pharmcat_summary,
-    load_pharmcat_file,
-)
+from app.pharmcat.pharmcat_parser import PharmCATParser, get_pharmcat_summary
 from app.pharmcat.report_json import PharmCATSchemaError
 from app.services.pharmcat_data_service import PharmCATDataService
 
@@ -117,7 +111,7 @@ class ActionableFinding(BaseModel):
 
 
 class PharmCATSummary(BaseModel):
-    """Model for comprehensive PharmCAT summary"""
+    """Model for a PharmCAT run summary"""
 
     run_id: str
     pharmcat_version: Optional[str] = None
@@ -302,21 +296,18 @@ async def get_pharmcat_data_by_workflow(
 @router.get("/summary/{run_id}", response_model=PharmCATSummary)
 async def get_pharmcat_summary_endpoint(run_id: str, db: Session = Depends(get_db)):
     """
-    Get comprehensive summary of a PharmCAT run
+    Get the summary of a PharmCAT run
 
     Returns detailed information about genes, diplotypes, actionable findings,
     and messages for a specific PharmCAT run.
     """
     try:
-        with PharmCATParser(db) as parser:
-            summary = get_pharmcat_summary(run_id, db)
-            if summary is None:
-                raise HTTPException(
-                    status_code=404, detail=f"PharmCAT run {run_id} not found"
-                )
-
-            # Convert to response model
-            return _build_summary_response(summary)
+        summary = get_pharmcat_summary(run_id, db)
+        if summary is None:
+            raise HTTPException(
+                status_code=404, detail=f"PharmCAT run {run_id} not found"
+            )
+        return _build_summary_response(summary)
 
     except HTTPException:
         raise
