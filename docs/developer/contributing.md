@@ -40,6 +40,22 @@ it. A reviewer should not need the conversation that produced it.
 - A schema change needs both the fresh schema and a migration
   ({doc}`development-setup`).
 
+## Upgrading PharmCAT
+
+PharmCAT's version is `PHARMCAT_VERSION` in `compose.yml` and `docker-bake.hcl`. Several
+things in the repository were read from one PharmCAT version and are checked against it:
+
+- `tests/test_tier1_names_track_pharmcat.py` and `tests/test_getrm_allele_snapshot.py`
+  fail until the AMP Tier 1 allele names (`app/pharmcat/amp_tier1.py`) and the scorer's
+  allele list (`scripts/getrm/pharmcat_alleles.tsv`) have been re-read from the new jar.
+- `scripts/pharmcat_vs_cpic.py --image <new pharmcat image>` compares the phenotype
+  PharmCAT's data assigns each diplotype with CPIC's current tables, and names alleles
+  CPIC defines that PharmCAT does not. PharmCAT 3.4.0 differs on 38 TPMT diplotypes: a
+  no-function allele with `*8` is Possible Intermediate Metabolizer in its data and
+  Intermediate Metabolizer since CPIC's May 2026 correction (same recommendations).
+  PharmCAT 3.5.1 differs on none. It defines NAT2 `*76` but has no phenotype for it, so
+  the script lists `*76` as CPIC's only.
+
 ## Releases
 
 The version is set in `pyproject.toml`. It is also stamped into the image tags, the `.env`
