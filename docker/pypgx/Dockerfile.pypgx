@@ -63,13 +63,15 @@ RUN uv pip install --system setuptools==80.9.0 "pandas==2.2.3" pypgx==0.28.0 fuc
 ARG PYPGX_BUNDLE_COMMIT=3dbcffbef1814550f86d978d7d62dacfda44c0cf
 RUN cd /root && git clone --branch 0.28.0 --depth 1 https://github.com/sbslee/pypgx-bundle \
     && test "$(git -C pypgx-bundle rev-parse HEAD)" = "${PYPGX_BUNDLE_COMMIT}"
+# setup_pypgx.sh checks the bundle against the same pin at container start.
+ENV PYPGX_BUNDLE_COMMIT=${PYPGX_BUNDLE_COMMIT}
 
 WORKDIR /app
 
 # Copy the wrapper script and workflow client
 COPY docker/pypgx/pypgx_wrapper.py docker/pypgx/deletion_check.py /app/
 COPY docker/pypgx/read_phase.py docker/pypgx/unlisted_variants.py /app/
-COPY docker/pypgx/setup_pypgx.sh /app/
+COPY docker/pypgx/setup_pypgx.sh docker/pypgx/pypgx_bundle.sh /app/
 COPY app/utils/job_client.py /job-client/
 COPY app/utils/shared_input.py /job-client/
 
