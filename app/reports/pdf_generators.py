@@ -18,21 +18,17 @@ import re
 import tempfile
 from abc import ABC, abstractmethod
 from datetime import datetime, timezone
-from io import BytesIO
 from pathlib import Path
-from typing import Any, Dict, Optional, Union
+from typing import Any, Dict, Optional
 
 # Third-party imports
 from jinja2 import Environment, FileSystemLoader, Template, select_autoescape
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_LEFT
+from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.lib.utils import ImageReader
-from reportlab.pdfgen import canvas
 from reportlab.platypus import (
-    Image,
     PageBreak,
     Paragraph,
     Preformatted,
@@ -62,7 +58,6 @@ from app.reports.credits import ref_numbers
 from app.reports.generator import (
     activity_score_num,
     build_report_credits,
-    get_author_name,
     get_disclaimer,
     get_license_name,
     get_license_url,
@@ -127,27 +122,12 @@ class PDFGenerator(ABC):
         """
         pass
 
-    @abstractmethod
-    def get_supported_features(self) -> Dict[str, bool]:
-        """Return supported features of this generator."""
-        pass
-
 
 class ReportLabGenerator(PDFGenerator):
-    """
-    ReportLab-based PDF generator.
-
-    Features:
-    - Excellent text rendering (no missing text issues)
-    - Searchable PDFs
-    - Professional layout control
-    - Native Python implementation
-    - No external dependencies
-    """
+    """ReportLab-based PDF generator."""
 
     def __init__(self):
         self.name = "ReportLab"
-        self.version = "4.0+"
 
     def generate_pdf(
         self,
@@ -157,7 +137,7 @@ class ReportLabGenerator(PDFGenerator):
     ) -> bool:
         """Generate PDF using ReportLab."""
         try:
-            logger.info(f"🎯 Using {self.name} for PDF generation")
+            logger.info(f"Using {self.name} for PDF generation")
 
             # Create PDF document
             doc = SimpleDocTemplate(
@@ -311,18 +291,18 @@ class ReportLabGenerator(PDFGenerator):
                                     workflow_text += f"{i}. {text.strip()}\n"
                                 story.append(Paragraph(workflow_text, normal_style))
                                 logger.info(
-                                    f"✓ Workflow text extracted from SVG bytes using {self.name}"
+                                    f"Workflow text extracted from SVG bytes using {self.name}"
                                 )
                                 workflow_text_extracted = True
                         else:
                             # Not SVG content, might be PNG or other binary
                             logger.info(
-                                f"Workflow diagram is binary data (likely PNG), using fallback text"
+                                "Workflow diagram is binary data (likely PNG), using fallback text"
                             )
                     except UnicodeDecodeError:
                         # Binary data (PNG, etc.) - can't extract text
                         logger.info(
-                            f"Workflow diagram is binary data (likely PNG), using fallback text"
+                            "Workflow diagram is binary data (likely PNG), using fallback text"
                         )
                 except Exception as e:
                     logger.warning(f"Failed to process workflow_diagram: {e}")
@@ -348,7 +328,7 @@ class ReportLabGenerator(PDFGenerator):
                             workflow_text += f"{i}. {text.strip()}\n"
                         story.append(Paragraph(workflow_text, normal_style))
                         logger.info(
-                            f"✓ Workflow text extracted from template HTML using {self.name}"
+                            f"Workflow text extracted from template HTML using {self.name}"
                         )
                         workflow_text_extracted = True
                     else:
@@ -370,7 +350,7 @@ class ReportLabGenerator(PDFGenerator):
                                         workflow_text += f"{i}. {text.strip()}\n"
                                 story.append(Paragraph(workflow_text, normal_style))
                                 logger.info(
-                                    f"✓ Workflow text extracted from SVG content using {self.name}"
+                                    f"Workflow text extracted from SVG content using {self.name}"
                                 )
                                 workflow_text_extracted = True
                         else:
@@ -391,7 +371,6 @@ class ReportLabGenerator(PDFGenerator):
 
             # If still no text extracted, use fallback
             if not workflow_text_extracted:
-                # Create a more visually appealing workflow representation
                 story.append(Paragraph("Analysis Workflow", heading_style))
                 story.append(Spacer(1, 6))
 
@@ -409,7 +388,9 @@ class ReportLabGenerator(PDFGenerator):
                     story.append(Paragraph(step_text, normal_style))
                     story.append(Spacer(1, 3))
 
-                logger.info(f"✓ Using enhanced workflow representation in {self.name}")
+                logger.info(
+                    f"No workflow text found; using the fixed step list in {self.name}"
+                )
             else:
                 # Add a visual separator after extracted workflow text
                 story.append(Spacer(1, 6))
@@ -675,40 +656,19 @@ class ReportLabGenerator(PDFGenerator):
             doc.build(
                 story, onFirstPage=_add_page_number, onLaterPages=_add_page_number
             )
-            logger.info(
-                f"✓ PDF generated successfully using {self.name}: {output_path}"
-            )
+            logger.info(f"PDF generated successfully using {self.name}: {output_path}")
             return True
 
         except ImportError as e:
-            logger.error(f"✗ ReportLab not available: {e}")
+            logger.error(f"ReportLab not available: {e}")
             return False
         except Exception as e:
-            logger.error(f"✗ ReportLab PDF generation failed: {e}", exc_info=True)
+            logger.error(f"ReportLab PDF generation failed: {e}", exc_info=True)
             return False
-
-    def get_supported_features(self) -> Dict[str, bool]:
-        """Return ReportLab supported features."""
-        return {
-            "text_rendering": True,
-            "searchable_text": True,
-            "workflow_diagrams": True,
-            "complex_layouts": True,
-            "professional_quality": True,
-            "no_external_deps": True,
-        }
 
 
 class WeasyPrintGenerator(PDFGenerator):
-    """
-    WeasyPrint-based PDF generator (Fallback).
-
-    Features:
-    - HTML-to-PDF conversion
-    - CSS styling support
-    - Complex layouts
-    - Template-based generation
-    """
+    """WeasyPrint-based PDF generator."""
 
     def __init__(self):
         # Raise here rather than at generate_pdf time: every construction site in
@@ -718,7 +678,6 @@ class WeasyPrintGenerator(PDFGenerator):
         if not _HAS_WEASYPRINT:
             raise ImportError("WeasyPrint is not available in this environment")
         self.name = "WeasyPrint"
-        self.version = "66.0+"
 
     def generate_pdf(
         self,
@@ -726,14 +685,14 @@ class WeasyPrintGenerator(PDFGenerator):
         output_path: str,
         workflow_diagram: Optional[bytes] = None,
     ) -> bool:
-        """Generate PDF using WeasyPrint (fallback method)."""
+        """Generate PDF using WeasyPrint."""
         try:
             # Checked up front: everything below this point is wasted work otherwise
             # (full Jinja render plus a temp HTML file) before the engine is even reached.
             if not _HAS_WEASYPRINT:
                 raise ImportError("WeasyPrint is not available in this environment")
 
-            logger.info(f"🔄 Using {self.name} as fallback for PDF generation")
+            logger.info(f"Using {self.name} as fallback for PDF generation")
 
             # Generate proper HTML using the PDF template structure
             # This ensures we get the right template for PDF generation
@@ -854,7 +813,7 @@ class WeasyPrintGenerator(PDFGenerator):
                 # Generate the HTML content using the PDF template
                 html_content = template.render(**report_data)
                 logger.info(
-                    f"✓ Generated HTML content using PDF template for {self.name}: {len(html_content)} characters"
+                    f"Generated HTML content using PDF template for {self.name}: {len(html_content)} characters"
                 )
 
                 # Add PDF-specific CSS optimizations
@@ -949,7 +908,7 @@ class WeasyPrintGenerator(PDFGenerator):
 
             except Exception as e:
                 logger.warning(
-                    f"⚠ Failed to generate HTML using PDF template: {e}, using fallback template"
+                    f"Failed to generate HTML using PDF template: {e}, using fallback template"
                 )
 
                 # Fallback to basic template if PDF template generation fails
@@ -1016,7 +975,7 @@ class WeasyPrintGenerator(PDFGenerator):
                 html_doc.write_pdf(output_path, font_config=font_config)
 
                 logger.info(
-                    f"✓ PDF generated successfully using {self.name} fallback: {output_path}"
+                    f"PDF generated successfully using {self.name} fallback: {output_path}"
                 )
                 return True
 
@@ -1026,22 +985,11 @@ class WeasyPrintGenerator(PDFGenerator):
                     os.unlink(temp_html_path)
 
         except ImportError as e:
-            logger.error(f"✗ WeasyPrint not available: {e}")
+            logger.error(f"WeasyPrint not available: {e}")
             return False
         except Exception as e:
-            logger.error(f"✗ WeasyPrint PDF generation failed: {e}", exc_info=True)
+            logger.error(f"WeasyPrint PDF generation failed: {e}", exc_info=True)
             return False
-
-    def get_supported_features(self) -> Dict[str, bool]:
-        """Return WeasyPrint supported features."""
-        return {
-            "text_rendering": False,  # Known issues with text rendering
-            "searchable_text": False,  # Text often not searchable
-            "workflow_diagrams": True,
-            "complex_layouts": True,
-            "professional_quality": False,  # Text rendering issues
-            "no_external_deps": False,  # Requires external dependencies
-        }
 
 
 class PDFGeneratorFactory:
@@ -1057,9 +1005,7 @@ class PDFGeneratorFactory:
         pdf_engine = os.environ.get("PDF_ENGINE", "weasyprint").lower()
         pdf_fallback = os.environ.get("PDF_FALLBACK", "true").lower() == "true"
 
-        logger.info(
-            f"📋 PDF Configuration: Engine={pdf_engine}, Fallback={pdf_fallback}"
-        )
+        logger.info(f"PDF Configuration: Engine={pdf_engine}, Fallback={pdf_fallback}")
 
         # Initialize primary generator based on environment
         primary_generator = None
@@ -1068,24 +1014,24 @@ class PDFGeneratorFactory:
         if pdf_engine == "reportlab":
             try:
                 primary_generator = ReportLabGenerator()
-                logger.info("✓ ReportLab generator initialized as primary")
+                logger.info("ReportLab generator initialized as primary")
             except ImportError:
-                logger.warning("⚠ ReportLab not available for primary engine")
+                logger.warning("ReportLab not available for primary engine")
         elif pdf_engine == "weasyprint":
             try:
                 primary_generator = WeasyPrintGenerator()
-                logger.info("✓ WeasyPrint generator initialized as primary")
+                logger.info("WeasyPrint generator initialized as primary")
             except ImportError:
-                logger.warning("⚠ WeasyPrint not available for primary engine")
+                logger.warning("WeasyPrint not available for primary engine")
         else:
             logger.warning(
-                f"⚠ Invalid PDF_ENGINE '{pdf_engine}', defaulting to 'weasyprint'"
+                f"Invalid PDF_ENGINE '{pdf_engine}', defaulting to 'weasyprint'"
             )
             try:
                 primary_generator = WeasyPrintGenerator()
-                logger.info("✓ WeasyPrint generator initialized as primary (default)")
+                logger.info("WeasyPrint generator initialized as primary (default)")
             except ImportError:
-                logger.warning("⚠ WeasyPrint not available for default engine")
+                logger.warning("WeasyPrint not available for default engine")
 
         # Initialize fallback generator if enabled
         if pdf_fallback:
@@ -1093,16 +1039,16 @@ class PDFGeneratorFactory:
                 # Try WeasyPrint as fallback
                 try:
                     fallback_generator = WeasyPrintGenerator()
-                    logger.info("✓ WeasyPrint generator initialized as fallback")
+                    logger.info("WeasyPrint generator initialized as fallback")
                 except ImportError:
-                    logger.warning("⚠ WeasyPrint not available for fallback")
+                    logger.warning("WeasyPrint not available for fallback")
             elif pdf_engine == "weasyprint":
                 # Try ReportLab as fallback
                 try:
                     fallback_generator = ReportLabGenerator()
-                    logger.info("✓ ReportLab generator initialized as fallback")
+                    logger.info("ReportLab generator initialized as fallback")
                 except ImportError:
-                    logger.warning("⚠ ReportLab not available for fallback")
+                    logger.warning("ReportLab not available for fallback")
 
         # Build generators list in priority order
         self.generators = []
@@ -1114,34 +1060,13 @@ class PDFGeneratorFactory:
         if not self.generators:
             raise RuntimeError("No PDF generators available!")
 
-        logger.info(
-            f"📋 Final generator order: {[gen.name for gen in self.generators]}"
-        )
-
-    def get_generator(self, preferred_type: Optional[str] = None) -> PDFGenerator:
-        """
-        Get the best available PDF generator.
-
-        Args:
-            preferred_type: Preferred generator type ('reportlab' or 'weasyprint')
-
-        Returns:
-            PDFGenerator: Best available generator
-        """
-        if preferred_type:
-            for generator in self.generators:
-                if generator.name.lower() == preferred_type.lower():
-                    return generator
-
-        # Return first available (highest priority)
-        return self.generators[0]
+        logger.info(f"Final generator order: {[gen.name for gen in self.generators]}")
 
     def generate_pdf_with_fallback(
         self,
         template_data: Dict[str, Any],
         output_path: str,
         workflow_diagram: Optional[bytes] = None,
-        preferred_generator: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Generate PDF with automatic fallback if primary generator fails.
@@ -1150,7 +1075,6 @@ class PDFGeneratorFactory:
             template_data: Data to render in the template
             output_path: Path where PDF should be saved
             workflow_diagram: Optional PNG bytes for workflow diagram
-            preferred_generator: Preferred generator type
 
         Returns:
             Dict with generation results
@@ -1163,34 +1087,11 @@ class PDFGeneratorFactory:
             "output_path": output_path,
         }
 
-        # Try preferred generator first
-        if preferred_generator:
-            try:
-                generator = self.get_generator(preferred_generator)
-                logger.info(
-                    f"🎯 Attempting PDF generation with preferred generator: {generator.name}"
-                )
-
-                if generator.generate_pdf(template_data, output_path, workflow_diagram):
-                    result["success"] = True
-                    result["generator_used"] = generator.name
-                    return result
-                else:
-                    logger.warning(
-                        f"⚠ Preferred generator {generator.name} failed, trying fallback"
-                    )
-                    result["fallback_used"] = True
-            except Exception as e:
-                logger.warning(
-                    f"⚠ Preferred generator {preferred_generator} failed: {e}"
-                )
-                result["fallback_used"] = True
-
         # Try all available generators in order
         for i, generator in enumerate(self.generators):
             try:
                 logger.info(
-                    f"🔄 Attempting PDF generation with {generator.name} (attempt {i+1})"
+                    f"Attempting PDF generation with {generator.name} (attempt {i+1})"
                 )
 
                 if generator.generate_pdf(template_data, output_path, workflow_diagram):
@@ -1201,27 +1102,11 @@ class PDFGeneratorFactory:
                     return result
 
             except Exception as e:
-                logger.error(f"✗ {generator.name} failed: {e}")
+                logger.error(f"{generator.name} failed: {e}")
                 if i == len(self.generators) - 1:  # Last generator
                     result["error"] = f"All generators failed. Last error: {e}"
 
         return result
-
-    def get_available_generators(self) -> list:
-        """Get list of available generator names."""
-        return [gen.name for gen in self.generators]
-
-    def get_generator_info(self) -> Dict[str, Dict[str, Any]]:
-        """Get detailed information about all available generators."""
-        info = {}
-        for i, generator in enumerate(self.generators):
-            info[generator.name] = {
-                "version": generator.version,
-                "features": generator.get_supported_features(),
-                "priority": "Primary" if i == 0 else "Fallback",
-                "order": i + 1,
-            }
-        return info
 
 
 # Global factory instance
@@ -1232,7 +1117,6 @@ def generate_pdf_report_dual_lane(
     template_data: Dict[str, Any],
     output_path: str,
     workflow_diagram: Optional[bytes] = None,
-    preferred_generator: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Convenience function for dual-lane PDF generation.
@@ -1241,11 +1125,10 @@ def generate_pdf_report_dual_lane(
         template_data: Data to render in the template
         output_path: Path where PDF should be saved
         workflow_diagram: Optional PNG bytes for workflow diagram
-        preferred_generator: Preferred generator type ('reportlab' or 'weasyprint')
 
     Returns:
         Dict with generation results
     """
     return pdf_generator_factory.generate_pdf_with_fallback(
-        template_data, output_path, workflow_diagram, preferred_generator
+        template_data, output_path, workflow_diagram
     )

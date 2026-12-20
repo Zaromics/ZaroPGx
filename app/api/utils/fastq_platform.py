@@ -3,7 +3,8 @@
 ``@RG PL:`` is required by GATK and consumed by PyPGx, and a bare FASTQ does not
 announce its platform in any header field. The tempting answers are both bad:
 stamping ``PL:ILLUMINA`` on everything is the confident-wrong-answer class this
-codebase refuses elsewhere (gVCF, BCF, GRCh37 BAM all refuse rather than guess),
+codebase refuses elsewhere (an unconfirmed gVCF or a GRCh37 BAM is refused rather
+than guessed at),
 and asking the uploader pushes a question onto someone who often cannot answer it
 and can always answer it wrongly.
 

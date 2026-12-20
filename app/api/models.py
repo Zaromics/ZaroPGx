@@ -10,10 +10,6 @@ class Token(BaseModel):
     token_type: str
 
 
-class TokenData(BaseModel):
-    username: Optional[str] = None
-
-
 class FileType(str, Enum):
     VCF = "vcf"
     BAM = "bam"
@@ -54,70 +50,6 @@ class SequencingProfile(str, Enum):
     NGS = "next_gen_seq"
     CHIP = "chip_seq"
     UNKNOWN = "unknown"
-
-
-class SequenceInfo(BaseModel):
-    """Information about a sequence/contig in the file"""
-
-    name: str = Field(..., description="Sequence/contig name (e.g., chr1, chr2)")
-    length: Optional[int] = Field(None, description="Sequence length in base pairs")
-
-
-class ProgramInfo(BaseModel):
-    """Information about programs used in file creation/processing"""
-
-    id: str = Field(..., description="Program identifier")
-    name: Optional[str] = Field(None, description="Program name")
-    version: Optional[str] = Field(None, description="Program version")
-    command_line: Optional[str] = Field(None, description="Command line used")
-
-
-class FileInfo(BaseModel):
-    """Basic file information"""
-
-    path: str = Field(..., description="File path")
-    format: FileType = Field(..., description="File format")
-    size: int = Field(..., description="File size in bytes")
-    compressed: bool = Field(..., description="Whether file is compressed")
-    has_index: bool = Field(..., description="Whether file has an index")
-
-
-class MetadataInfo(BaseModel):
-    """Metadata extracted from file header"""
-
-    version: Optional[str] = Field(None, description="File format version")
-    created_by: Optional[str] = Field(None, description="Program that created the file")
-    reference_genome: Optional[str] = Field(None, description="Reference genome used")
-    reference_genome_path: Optional[str] = Field(
-        None, description="Path to reference genome file"
-    )
-
-
-class FormatSpecificInfo(BaseModel):
-    """Format-specific header information"""
-
-    sam_header_lines: Optional[List[str]] = Field(
-        None, description="SAM format header lines"
-    )
-    programs: Optional[List[ProgramInfo]] = Field(
-        None, description="Programs used in processing"
-    )
-    vcf_info_fields: Optional[Dict[str, str]] = Field(
-        None, description="VCF INFO field descriptions"
-    )
-    vcf_format_fields: Optional[Dict[str, str]] = Field(
-        None, description="VCF FORMAT field descriptions"
-    )
-
-
-class GenomicFileHeader(BaseModel):
-    """Comprehensive header information for genomic files"""
-
-    file_info: FileInfo
-    metadata: MetadataInfo
-    sequences: List[SequenceInfo] = Field(default_factory=list)
-    sample: Optional[str] = Field(None, description="Sample identifier")
-    format_specific: FormatSpecificInfo = Field(default_factory=FormatSpecificInfo)
 
 
 class VCFHeaderInfo(BaseModel):
@@ -208,16 +140,6 @@ class WorkflowStepTemplate(BaseModel):
     when: Optional[str] = None  # None=always; else WorkflowOptions field name
 
 
-class WorkflowRecipeResponse(BaseModel):
-    """API shape for a workflow recipe (read-only registry)."""
-
-    workflow_type: str
-    display_name: str
-    description: str = ""
-    step_templates: List[WorkflowStepTemplate] = Field(default_factory=list)
-    option_fields: List[str] = Field(default_factory=list)
-
-
 class WorkflowInfo(BaseModel):
     """Upload response workflow payload: recipe key + options (137b)."""
 
@@ -249,16 +171,6 @@ class ProcessingStatus(BaseModel):
     last_updated: datetime = Field(default_factory=datetime.utcnow)
 
 
-class GeneticDataStatus(BaseModel):
-    data_id: str  # was file_id; = genetic_data.data_id
-    job_id: str
-    file_type: FileType
-    status: ProcessingStatus
-    created_at: datetime
-    processed_at: Optional[datetime] = None
-    error_message: Optional[str] = None
-
-
 class Allele(BaseModel):
     """Model for individual allele information"""
 
@@ -285,62 +197,6 @@ class Diplotype(BaseModel):
         None, ge=0, le=1, description="Confidence score from 0 to 1"
     )
     calling_method: str = Field(..., description="Method used for allele calling")
-
-
-class AlleleCallResult(BaseModel):
-    """Model for complete allele calling results"""
-
-    patient_id: str = Field(..., description="Patient identifier")
-    data_id: str = Field(
-        ..., description="Genetic data identifier (= genetic_data.data_id)"
-    )
-    job_id: str
-    diplotypes: List[Diplotype] = Field(..., description="List of diplotype calls")
-    created_at: datetime = Field(..., description="When the results were generated")
-
-
-class DrugRecommendation(BaseModel):
-    """Model for drug-specific recommendations based on genetic data"""
-
-    drug: str = Field(..., description="Drug name")
-    gene: str = Field(..., description="Gene relevant to the drug")
-    guideline: str = Field(..., description="Guideline source (e.g., CPIC)")
-    recommendation: str = Field(..., description="Specific recommendation text")
-    classification: Optional[str] = Field(
-        None,
-        description="Recommendation strength when known (e.g., 'Strong', 'Moderate'); omit rather than invent",
-    )
-    literature_references: Optional[List[str]] = Field(
-        None,
-        description="Supporting literature references when known; omit rather than invent",
-    )
-
-
-class ReportRequest(BaseModel):
-    """Model for report generation requests"""
-
-    patient_id: str = Field(..., description="Patient identifier")
-    data_id: str = Field(
-        ..., description="Genetic data identifier (= genetic_data.data_id)"
-    )
-    job_id: str
-    report_type: str = Field("comprehensive", description="Type of report to generate")
-    include_drugs: Optional[List[str]] = Field(
-        None, description="Specific drugs to include (None for all)"
-    )
-
-
-class ReportResponse(BaseModel):
-    """Model for report generation responses"""
-
-    report_id: str = Field(
-        ...,
-        description="Display report id (= job_id); not DB patient_reports.report_id",
-    )
-    patient_id: str = Field(..., description="Patient identifier")
-    created_at: datetime = Field(..., description="When the report was created")
-    report_url: str = Field(..., description="URL to access the generated report")
-    report_type: str = Field(..., description="Type of report generated")
 
 
 # ============================================================================
