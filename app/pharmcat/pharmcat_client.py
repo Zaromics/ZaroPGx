@@ -1,16 +1,11 @@
 import json
 import logging
 import os
-import shutil
 import subprocess
-import tempfile
 import traceback
-from contextlib import ExitStack
-from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 import httpx
-import requests
 
 from app.pharmcat.report_json import (
     annotation_conditions,
@@ -128,9 +123,8 @@ def normalize_pharmcat_results(response):
     """
     logger = get_logger()
 
-    logger.info(f"=== NORMALIZE PHARMCAT RESULTS START ===")
+    logger.info("=== NORMALIZE PHARMCAT RESULTS START ===")
     logger.info(f"Input response keys: {list(response.keys())}")
-    logger.info(f"Input response type: {type(response)}")
 
     # Initialize normalized response structure
     normalized_response = {
@@ -169,13 +163,11 @@ def normalize_pharmcat_results(response):
             if "report_json" in response:
                 json_data = response["report_json"]
                 logger.info("Found JSON data in response.report_json")
-                logger.info(f"JSON data type: {type(json_data)}")
                 if isinstance(json_data, dict):
                     logger.info(f"JSON data keys: {list(json_data.keys())}")
             elif "data" in response and "report_json" in response["data"]:
                 json_data = response["data"]["report_json"]
                 logger.info("Found JSON data in response.data.report_json")
-                logger.info(f"JSON data type: {type(json_data)}")
                 if isinstance(json_data, dict):
                     logger.info(f"JSON data keys: {list(json_data.keys())}")
             elif (
@@ -185,13 +177,11 @@ def normalize_pharmcat_results(response):
             ):
                 json_data = response["data"]["results"]["report_json"]
                 logger.info("Found JSON data in response.data.results.report_json")
-                logger.info(f"JSON data type: {type(json_data)}")
                 if isinstance(json_data, dict):
                     logger.info(f"JSON data keys: {list(json_data.keys())}")
             elif "results" in response and "report_json" in response["results"]:
                 json_data = response["results"]["report_json"]
                 logger.info("Found JSON data in response.results.report_json")
-                logger.info(f"JSON data type: {type(json_data)}")
                 if isinstance(json_data, dict):
                     logger.info(f"JSON data keys: {list(json_data.keys())}")
             else:
@@ -489,7 +479,7 @@ def normalize_pharmcat_results(response):
                     logger.info(
                         f"Final normalized response: {json.dumps(normalized_response, indent=2)}"
                     )
-                    logger.info(f"=== NORMALIZE PHARMCAT RESULTS END (SUCCESS) ===")
+                    logger.info("=== NORMALIZE PHARMCAT RESULTS END (SUCCESS) ===")
                     return normalized_response
                 else:
                     logger.warning(
@@ -599,7 +589,7 @@ def normalize_pharmcat_results(response):
             }
         )
 
-        logger.info(f"=== NORMALIZE PHARMCAT RESULTS END (FAILURE) ===")
+        logger.info("=== NORMALIZE PHARMCAT RESULTS END (FAILURE) ===")
         return normalized_response
 
     except Exception as e:
@@ -706,7 +696,7 @@ async def async_call_pharmcat_api(
 
             # Parse response
             results = response.json()
-            logger.info(f"Async PharmCAT API call successful")
+            logger.info("Async PharmCAT API call successful")
             logger.info(f"Response structure: {list(results.keys())}")
             logger.info(f"Full response: {json.dumps(results, indent=2)}")
 
@@ -755,7 +745,7 @@ async def async_call_pharmcat_api(
                                     f"Found report file at absolute path: {file_path}"
                                 )
                             else:
-                                logger.warning(f"Report file not found at either path")
+                                logger.warning("Report file not found at either path")
                                 continue
 
                             try:
@@ -801,7 +791,7 @@ async def async_call_pharmcat_api(
                                     f"Found TSV file at absolute path: {file_path}"
                                 )
                             else:
-                                logger.warning(f"TSV file not found at either path")
+                                logger.warning("TSV file not found at either path")
                                 continue
 
                             try:
@@ -825,7 +815,6 @@ async def async_call_pharmcat_api(
                         "report_json": report_json_content,
                         "report_tsv": report_tsv_content,
                     }
-                    logger.info("Enhanced response with actual report content")
                     if report_json_content:
                         logger.info(
                             f"Included JSON report content ({len(report_json_content)} characters)"
@@ -847,44 +836,6 @@ async def async_call_pharmcat_api(
 
         logger.error(traceback.format_exc())
         return {"success": False, "message": f"Error: {str(e)}"}
-
-
-def call_pharmcat_api(input_file: str) -> Dict[str, Any]:
-    """
-    Call PharmCAT REST API service.
-
-    Args:
-        input_file: Path to the input file
-
-    Returns:
-        Dictionary containing PharmCAT results
-    """
-    try:
-        # Open the file for reading
-        with open(input_file, "rb") as f:
-            # Prepare the file for upload
-            files = {"file": f}
-
-            # Make the POST request
-            response = requests.post(
-                f"{PHARMCAT_API_URL}/genotype",
-                files=files,
-                timeout=300,  # 5 minute timeout
-            )
-
-            # Check if request was successful
-            response.raise_for_status()
-
-            # Parse response
-            results = response.json()
-            logger.info(
-                f"PharmCAT API call successful: {len(results)} results returned"
-            )
-
-            return results
-    except requests.exceptions.RequestException as e:
-        logger.error(f"Error calling PharmCAT API: {str(e)}")
-        raise
 
 
 def parse_pharmcat_tsv_report(tsv_content, phenotype_data=None):

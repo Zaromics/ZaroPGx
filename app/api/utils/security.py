@@ -57,7 +57,6 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
 
 
 # Truly optional authentication - never raises 401 errors.
-# get_current_user was deleted in Wave 2 Step 4a: nothing used it as Depends().
 async def get_optional_user(token: Optional[str] = Depends(optional_oauth2_scheme)):
     # Always return a default user in development mode
     # Blank ZAROPGX_DEV_MODE already reads as off here too -- same rule, same
@@ -78,8 +77,3 @@ async def get_optional_user(token: Optional[str] = Depends(optional_oauth2_schem
         return username
     except JWTError:
         return "test"
-
-
-# encrypt_data / decrypt_data stubs removed (Wave 3): they returned
-# f"encrypted_{data}" / prefix-strip while claiming HIPAA compliance, with zero
-# callers. Real PHI encryption belongs with key management in a later security wave.

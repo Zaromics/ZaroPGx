@@ -5,14 +5,13 @@ This module provides WebSocket connection management for real-time
 job progress updates and notifications.
 """
 
-import asyncio
 import json
 import logging
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional, Set
+from typing import Any, Dict, Set
 
-from fastapi import WebSocket, WebSocketDisconnect
+from fastapi import WebSocket
 
 logger = logging.getLogger(__name__)
 
