@@ -843,19 +843,20 @@ async def home(request: Request):
             async with httpx.AsyncClient() as client:
                 for service_name, url in service_urls.items():
                     try:
-                        logger.info(f"Homepage check: Checking {service_name} at {url}")
                         response = await client.get(
                             url, timeout=2.0, follow_redirects=True
                         )
-                        logger.info(
-                            f"Homepage check: {service_name} response status={response.status_code}"
-                        )
                         if response.status_code < 200 or response.status_code >= 300:
+                            logger.warning(
+                                f"Homepage check: {service_name} answered "
+                                f"{response.status_code}"
+                            )
                             unhealthy_services.append(service_name)
                     except Exception as e:
-                        # If we can't reach a service, mark it as unhealthy
-                        logger.error(
-                            f"Homepage check: Error checking {service_name}: {str(e)}"
+                        # A timeout's message is empty; its type is the reason.
+                        logger.warning(
+                            f"Homepage check: {service_name} did not answer: "
+                            f"{type(e).__name__} {e}".rstrip()
                         )
                         unhealthy_services.append(service_name)
 

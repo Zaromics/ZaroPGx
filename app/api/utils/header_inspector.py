@@ -1236,15 +1236,12 @@ Supported formats:
   
 Examples:
   python -m app.api.utils.header_inspector sample.bam
-  python -m app.api.utils.header_inspector variants.vcf.gz --verbose
+  python -m app.api.utils.header_inspector variants.vcf.gz
   python -m app.api.utils.header_inspector sequences.fasta
         """,
     )
 
     parser.add_argument("file", help="Genomic file to inspect")
-    parser.add_argument(
-        "-v", "--verbose", action="store_true", help="Show detailed header information"
-    )
 
     args = parser.parse_args()
 

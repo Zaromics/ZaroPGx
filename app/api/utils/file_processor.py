@@ -264,9 +264,8 @@ GVCF_STAR_ALLELE = "*"
 #: so `bcftools call -g` does NOT write `<*>`, which this module claimed until it was
 #: measured. It is read as a gVCF anyway, and must be: PharmCAT's own detector fires on
 #: a row whose ALT is `.` spanning more than one base, so a file like this typed as a
-#: plain VCF is carried all the way down and then refused INSIDE PharmCAT, behind
-#: main.nf's `|| true` -- no PharmCAT output and no error, the exact failure the gVCF
-#: lane exists to prevent. Typed here, it is refused at the door with a reason instead.
+#: plain VCF is carried all the way down and then refused INSIDE PharmCAT, minutes into
+#: the run. Typed here, it is refused at the door with a reason instead.
 #:
 #: It cannot be converted the way `<*>` is. Renaming needs an allele to rename, and
 #: these blocks carry no likelihoods for a non-reference allele at all (GT:DP, no PL),
@@ -343,9 +342,9 @@ def _gvcf_symbolic_allele(file_path: Path) -> Optional[str]:
     file -- HaplotypeCaller ``-ERC GVCF`` genotyped into ``sample.vcf.gz`` -- declared
     NON_REF in its header with no such allele in any record. On GRCh38 it was typed
     GVCF and routed to /gvcf-to-vcf, where GenotypeGVCFs died on it with "The list of
-    input alleles must contain <NON_REF>"; on GRCh37 it was refused by
-    _refuse_grch37_gvcf, whose way out is "run GenotypeGVCFs yourself and upload the
-    VCF" -- i.e. the file just refused. ``##ALT=<ID=*,...>`` is not evidence either,
+    input alleles must contain <NON_REF>"; on GRCh37 it was refused as a GRCh37 gVCF,
+    with "run GenotypeGVCFs yourself and upload the VCF" as the way out -- i.e. the
+    file just refused. ``##ALT=<ID=*,...>`` is not evidence either,
     for the milder version of the same reason: bcftools writes it into ordinary VCFs
     whenever a spanning deletion is present. Reading the declaration would also break
     the `<*>` arm in the other direction, by typing an ordinary bcftools VCF with a
@@ -442,8 +441,8 @@ def _is_gvcf(file_path: Path) -> bool:
     determine_workflow: a DeepVariant gVCF carries no `##GVCFBlock` record at all, so
     the header rule cannot see it, and one named `sample.vcf.gz` used to be typed VCF
     and analyzed as a plain call set. PharmCAT would then refuse it mid-run (its own
-    detector reads the data rows), which is a loud failure in the wrong place --
-    minutes into a job, behind main.nf's `|| true`, rather than at the door.
+    detector reads the data rows), which is a failure in the wrong place -- minutes
+    into a job rather than at the door.
     """
     name = str(file_path).lower()
     if name.endswith(GVCF_NAME_SUFFIXES):
@@ -1120,11 +1119,9 @@ class FileProcessor:
         # cannot decide it: `sample.g.vcf[.gz]` ends in `.vcf` and was typed VCF, so a
         # gVCF went down the VCF lane. That is not a wrong label, it is a lost run:
         # PharmCAT 3.4.0 DETECTS a gVCF -- by filename, by ##GVCFBlock header, or by a
-        # reference-block data row -- and refuses it, and main.nf's PharmCAT curl ends
-        # in `|| true`, so the refusal is swallowed and the job "completes" with no
-        # PharmCAT output. determine_workflow now routes a GATK GRCh38 gVCF to the
-        # genotyping lane and refuses the two shapes that lane cannot convert; getting
-        # the type right is what lets it do either.
+        # reference-block data row -- and refuses it. determine_workflow routes a gVCF
+        # to the genotyping lane and refuses the shape that lane cannot convert;
+        # getting the type right is what lets it do either.
         if _is_gvcf(file_path):
             logger.info("Identified as GVCF file")
             return FileType.GVCF
@@ -1323,9 +1320,8 @@ class FileProcessor:
         conversion does or does not cost - lives in each branch, so nothing here has to
         be phrased three times or hedged for three formats.
 
-        The liftover arm is unreachable from the GVCF branch, and that is checked
-        there rather than hedged here: a GRCh37 gVCF is refused before this runs (see
-        _refuse_grch37_gvcf).
+        The GVCF branch reaches the liftover arm too: a GRCh37 gVCF is genotyped at
+        PharmCAT's positions expressed in GRCh37 and then lifted, like a GRCh37 VCF.
         """
         workflow["needs_pypgx"] = True
         # main.nf hands the sidecar the ORIGINAL upload (never a lifted copy --
@@ -1777,62 +1773,6 @@ class FileProcessor:
             "matches them as well.</p>"
         )
 
-    def _refuse_grch37_gvcf(self, workflow: Dict, detected_build: str) -> None:
-        """Refuse a GRCh37/hg19 gVCF, in place, and say what is actually missing.
-
-        A GRCh37 VCF is supported (lifted to GRCh38 with Picard LiftoverVcf), so this
-        is the one refusal here a user is entitled to find surprising. What differs is
-        the interval list: the gVCF lane's whole value is the reference-confidence pass
-        emitted over pharmcat_positions.vcf, and that file exists in GRCh38 coordinates
-        only, because PharmCAT is a GRCh38-only tool. There is no GRCh37 position list
-        to run the pass over.
-
-        The two ways to pretend otherwise are both worse than saying no:
-
-        * Genotype the GRCh37 file at GRCh38 positions. Selects the wrong loci --
-          silently, because GATK checks the interval list against the reference
-          dictionary, not against biology.
-        * Genotype variant sites only, then lift. Correct, but it throws away every
-          reference block, so the result is exactly the plain VCF the user could have
-          made themselves, reported under copy that says its hom-ref calls are called
-          data. That copy would be false for half the lane, and a second honesty story
-          in the same feature is a second one to drift.
-
-        So the way out is the one the user can act on now: genotype it themselves and
-        upload the GRCh37 VCF, which ZaroPGx does lift.
-        """
-        workflow["unsupported"] = True
-        workflow["is_provisional"] = False
-        build = detected_build or "GRCh37"
-        workflow["unsupported_reason"] = (
-            f"ZaroPGx cannot analyze a {build} gVCF. Converting a gVCF is worth doing "
-            f"only because ZaroPGx can emit reference calls over PharmCAT's own list "
-            f"of pharmacogene positions, and that list exists in GRCh38 coordinates "
-            f"only — PharmCAT is a GRCh38-only tool — so there is nothing to run that "
-            f"pass against for a {build} file. Run GATK GenotypeGVCFs on it yourself "
-            f"and upload the resulting plain single-sample VCF: a {build} VCF IS "
-            f"supported, and ZaroPGx lifts it over to GRCh38 with Picard LiftoverVcf "
-            f"before analysis."
-        )
-        workflow["recommendations"].append(
-            f"<p>Genotype the gVCF yourself, then upload the {build} VCF — ZaroPGx "
-            f"lifts that over to GRCh38 for you:</p>"
-        )
-        workflow["recommendations"].append(
-            "<p>• <code>gatk GenotypeGVCFs -R &lt;reference.fa&gt; -V input.g.vcf.gz "
-            "-O genotyped.vcf.gz</code></p>"
-        )
-        workflow["recommendations"].append(
-            "<p>• Or call your variants against GRCh38/hg38 and upload the gVCF from "
-            "that run, which ZaroPGx converts itself.</p>"
-        )
-        workflow["warnings"].append(
-            f"<p>{CAUTION_SVG} A gVCF genotyped by hand loses the reference-confidence blocks at "
-            "pharmacogene positions, so those positions become no-calls rather than "
-            "the called homozygous-reference genotypes a GRCh38 gVCF upload would "
-            "get.</p>"
-        )
-
     def determine_workflow(
         self, analysis: FileAnalysis, gatk_enabled: Optional[bool] = None
     ) -> Dict:
@@ -1848,10 +1788,10 @@ class FileProcessor:
         - 23andMe / AncestryDNA files: read onto PharmCAT's positions by rs
           identifier, without PyPGx (see _plan_consumer_array)
         - GVCF files: genotyped into a plain VCF (gatk-api's /gvcf-to-vcf, two GATK
-          GenotypeGVCFs passes), then the same quick pipeline a VCF gets. A gVCF whose
-          reference blocks are not GATK's <NON_REF>, and a GRCh37/hg19 gVCF, are
-          refused -- see _refuse_unconfirmed_gvcf and _refuse_grch37_gvcf for why each is
-          a fact rather than a policy
+          GenotypeGVCFs passes), then the same quick pipeline a VCF gets, liftover
+          included. A gVCF whose reference blocks carry no alternate allele is
+          refused -- see _refuse_unconfirmed_gvcf for why that is a fact rather than a
+          policy
         - BCF files: converted to a bgzipped VCF (gatk-api's /bcf-to-vcf, bcftools),
           then the same quick pipeline a VCF gets, liftover included
         - SAM files: conversion to BAM using GATK or samtools
@@ -2248,9 +2188,9 @@ class FileProcessor:
         # Renaming a BCF onto the pipeline's vcf branch was tried and reverted, and that
         # is still the wrong answer: the branch stages the upload verbatim, so the file
         # arrives downstream still called `upload_sample.bcf`; docker/pharmcat's
-        # /genotype gates on that name (`.vcf`/`.vcf.gz`/`.vcf.bgz`) and answers 400,
-        # and main.nf's PharmCAT curl ends in `|| true`, so the 400 is swallowed and the
-        # run "completes" with no PharmCAT output at all. What changed is not the
+        # /genotype gates on that name (`.vcf`/`.vcf.gz`/`.vcf.bgz`) and answers 400.
+        # (Until v0.4.7 main.nf swallowed that 400 and the run "completed" with no
+        # PharmCAT output; it now fails the run.) What changed is not the
         # naming: main.nf now has a `bcf` branch whose first step POSTs the file to
         # gatk-api's /bcf-to-vcf (`bcftools view -O z`, then a tabix index), which
         # vouches for a non-empty BGZF result before the run continues. The bytes are

@@ -185,7 +185,7 @@ def _nextflow_max_wait_seconds() -> float:
 # `gvcf` is here on the same terms and for a sharper version of the same reason: aliasing
 # a gVCF onto `vcf` would not merely fail to convert it, it would hand PharmCAT a file
 # PharmCAT itself detects and refuses ("... is a gVCF file, which is not currently
-# supported"), behind the same swallowing `|| true`. main.nf's `gvcf` branch runs
+# supported"). main.nf's `gvcf` branch runs
 # GVCFToVCF first, which POSTs to gatk-api's /gvcf-to-vcf: two GATK GenotypeGVCFs passes
 # joined with `bcftools concat -a`, published under a name that is deliberately not
 # `*.g.vcf*` because PharmCAT condemns that filename before reading a byte. A gVCF
@@ -248,9 +248,9 @@ def _unanalysable_upload_reason(workflow: Dict[str, Any]) -> Optional[str]:
     an undetectable or long-read platform, two files that are not mates -- and this gate
     refuses those; an accepted one is simply not flagged.
 
-    A BCF onto the *vcf* branch would not run and would not say so, because that branch
-    stages the upload verbatim and docker/pharmcat's /genotype gates on the ``.bcf``
-    filename behind a ``|| true``. What it needed was a real conversion step, and it has
+    A BCF onto the *vcf* branch would not run, because that branch stages the upload
+    verbatim and docker/pharmcat's /genotype refuses the ``.bcf`` filename. What it
+    needed was a real conversion step, and it has
     one — main.nf's own ``bcf`` branch converts the file with bcftools (gatk-api's
     /bcf-to-vcf) before anything downstream sees it.
 
@@ -274,13 +274,10 @@ def _unanalysable_upload_reason(workflow: Dict[str, Any]) -> Optional[str]:
     (``normalize_staged_gvcf``). The rename is a rename: the blocks, their genotypes,
     their qualities and their depths are the caller's own.
 
-    Two gVCF shapes still reach this gate, and both are refused on facts the conversion
+    One gVCF shape still reaches this gate and is refused on a fact the conversion
     cannot get past: one carrying NEITHER symbolic allele in the records that were read
     (renaming cannot add an allele that is not there, and ``GenotypeGVCFs`` stops on such
-    a record after writing output), and a GRCh37/hg19 one (PharmCAT's position list
-    exists in GRCh38 coordinates only, so the pass that makes the lane worthwhile has
-    nothing to run against). See FileProcessor's ``_refuse_unconfirmed_gvcf`` and
-    ``_refuse_grch37_gvcf``.
+    a record after writing output). See FileProcessor's ``_refuse_unconfirmed_gvcf``.
 
     A gVCF that happens to be *written* as a BCF is routed to the gVCF lane, not the BCF
     one; FileProcessor reads ``##GVCFBlock`` out of the binary header to catch it, and
@@ -2114,17 +2111,15 @@ async def upload_genomic_data(
       reading a byte. Reference blocks written <*> rather than <NON_REF>, as
       DeepVariant writes, are accepted: GenotypeGVCFs reads GATK's
       spelling only, so that allele is renamed while the file is staged, and nothing
-      else about the blocks changes. Two shapes are still rejected with 400: records
-      carrying neither symbolic allele (renaming cannot add one, and GenotypeGVCFs
-      stops on such a record after writing output), and a GRCh37/hg19 gVCF (PharmCAT's
-      position list is GRCh38-only, so the pass that makes the lane worthwhile has
-      nothing to run against — genotype it yourself and upload the GRCh37 VCF, which
-      IS lifted).
+      else about the blocks changes. A GRCh37/hg19 gVCF is genotyped at PharmCAT's
+      positions expressed in GRCh37, then lifted to GRCh38 like a GRCh37 VCF. One shape
+      is still rejected with 400: records carrying neither symbolic allele (renaming
+      cannot add one, and GenotypeGVCFs stops on such a record after writing output).
     - BCF: converted, then processed exactly like a VCF. The pipeline's `bcf` branch
       POSTs the file to gatk-api's /bcf-to-vcf (`bcftools view -O z`, then a tabix
       index) and only continues once that endpoint has vouched for a non-empty BGZF
-      result — a real re-encode, not a rename, because the PharmCAT sidecar gates on
-      the filename and swallows its own 400 behind a `|| true`. BCF and VCF hold the
+      result — a real re-encode, not a rename, because the PharmCAT sidecar refuses a
+      `.bcf` filename. BCF and VCF hold the
       same records, so the conversion costs no accuracy; every VCF caveat then applies,
       liftover of a GRCh37/hg19 BCF included. A gVCF written as a BCF takes the gVCF
       lane instead (##GVCFBlock is read out of the binary header); that lane's staging
