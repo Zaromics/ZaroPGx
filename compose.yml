@@ -40,7 +40,8 @@ services:
       - PYPGX_API_URL=http://pypgx:5000
       - GENOME_DOWNLOADER_API_URL=http://genome-downloader:5050
       - NEXTFLOW_RUNNER_URL=${NEXTFLOW_RUNNER_URL:-http://nextflow:5055}
-      - FHIR_SERVER_URL=http://fhir-server:8080/fhir
+      # The bundled HAPI server unless .env names another (docs/user/configuration.md).
+      - FHIR_SERVER_URL=${FHIR_SERVER_URL:-http://fhir-server:8080/fhir}
       - KROKI_URL=http://kroki:8000
       - SOURCE_URL=${SOURCE_URL:-https://github.com/Zaromics/ZaroPGx}
       - FHIR_EXPORT_ENABLED=${FHIR_EXPORT_ENABLED:-true}
