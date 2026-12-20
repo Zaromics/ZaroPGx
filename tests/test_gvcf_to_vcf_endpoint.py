@@ -941,6 +941,38 @@ def test_a_missing_reference_fasta_is_a_400(client, tools, gatk_api, monkeypatch
     assert tools.argvs() == []
 
 
+def test_a_missing_grch38_fasta_is_named_as_grch38(
+    client, tools, gatk_api, monkeypatch
+):
+    monkeypatch.setitem(
+        gatk_api.REFERENCE_PATHS, "hg38", "/reference/hg38/absent.fasta"
+    )
+
+    detail = _post(client).json()["detail"]
+
+    assert "GRCh38 reference FASTA" in detail
+    assert "/reference/hg38/absent.fasta" in detail
+
+
+def test_a_missing_grch37_fasta_is_named_as_grch37(
+    client, tools, gatk_api, monkeypatch
+):
+    """A GRCh37 gVCF is genotyped against the GRCh37 FASTA, so that is the one a
+    missing-file 400 has to name; it said GRCh38 beside the GRCh37 path."""
+    monkeypatch.setitem(
+        gatk_api.REFERENCE_PATHS, "hg19", "/reference/hg19/absent.fasta"
+    )
+
+    resp = _post(client, source_build="GRCh37")
+
+    assert resp.status_code == 400, resp.text
+    detail = resp.json()["detail"]
+    assert "GRCh37 reference FASTA" in detail
+    assert "GRCh38" not in detail
+    assert "/reference/hg19/absent.fasta" in detail
+    assert tools.argvs() == []
+
+
 @pytest.mark.parametrize("reference_genome", ["hg19", "grch37", "chm13"])
 def test_only_grch38_is_accepted(client, tools, reference_genome):
     """reference_genome is the build the result is reported on, and that is GRCh38
