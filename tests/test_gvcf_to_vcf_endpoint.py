@@ -2890,3 +2890,44 @@ def test_a_star_gvcfs_variant_pass_runs_at_zero_and_keeps_gq_20(
     assert all(argv[argv.index(flag) + 1] == "0" for argv in calls), calls
     filters = [a for a in tools.argvs() if a[:3] == ["bcftools", "view", "-e"]]
     assert [f[3] for f in filters] == ['GT="alt" && FMT/GQ<20'], tools.argvs()
+
+
+# ---------------------------------------------------------------------------
+# Contigs the reference does not have
+# ---------------------------------------------------------------------------
+
+
+def test_the_variant_pass_skips_contigs_the_reference_lacks(gatk_api, tmp_path):
+    """1000 Genomes' DRAGEN gVCFs carry GRCh38's decoy and HLA contigs; GATK stopped
+    on `HLA-A*01:01:38L` 30 minutes into the pass and the run failed."""
+    bed, skipped = gatk_api.variant_pass_intervals(
+        ["chr1", "chr22", "chrUn_JTFH01000001v1_decoy", "HLA-A*01:01:38L"],
+        {"chr1": 248956422, "chr22": 50818468, "chrM": 16569},
+        str(tmp_path),
+    )
+    assert skipped == ["chrUn_JTFH01000001v1_decoy", "HLA-A*01:01:38L"]
+    assert Path(bed).read_text() == "chr1\t0\t248956422\nchr22\t0\t50818468\n"
+
+
+def test_a_gvcf_on_the_references_own_contigs_is_not_restricted(gatk_api, tmp_path):
+    assert gatk_api.variant_pass_intervals(
+        ["chr1", "chr22"], {"chr1": 1, "chr22": 2, "chrM": 3}, str(tmp_path)
+    ) == (None, [])
+
+
+def test_an_unreadable_reference_index_restricts_nothing(gatk_api, tmp_path):
+    assert gatk_api.variant_pass_intervals(["chr1"], {}, str(tmp_path)) == (None, [])
+
+
+def test_the_endpoint_passes_the_contig_bed_to_the_variant_pass(
+    client, tools, gatk_api, monkeypatch, tmp_path
+):
+    bed = tmp_path / "contigs.bed"
+    bed.write_text("chr1\t0\t10\n")
+    monkeypatch.setattr(
+        gatk_api, "variant_pass_intervals", lambda *a: (str(bed), ["HLA-A*01:01:38L"])
+    )
+    resp = _post(client)
+    assert resp.status_code == 200, resp.text
+    (variant_pass,) = [a for a in tools.genotype_calls() if "-XL" in a]
+    assert variant_pass[variant_pass.index("-L") + 1] == str(bed)
