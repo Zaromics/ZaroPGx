@@ -13,12 +13,10 @@ import tempfile
 import time
 import traceback
 import uuid
-import zipfile
-from asyncio import Queue
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, AsyncGenerator, Callable, Dict, List, Optional, Tuple
+from typing import Any, AsyncGenerator, Callable, List, Optional
 from urllib.parse import quote
 
 import aiohttp
@@ -26,7 +24,6 @@ import httpx
 import requests
 from dotenv import load_dotenv
 from fastapi import (
-    BackgroundTasks,
     Depends,
     FastAPI,
     File,
@@ -43,13 +40,7 @@ from fastapi.openapi.docs import (
     get_swagger_ui_html,
     get_swagger_ui_oauth2_redirect_html,
 )
-from fastapi.responses import (
-    FileResponse,
-    HTMLResponse,
-    JSONResponse,
-    RedirectResponse,
-    StreamingResponse,
-)
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -82,13 +73,8 @@ from app.api.utils.security import (
     get_optional_user,
 )
 from app.pharmcat import pharmcat_client
-from app.reports.generator import (
-    create_interactive_html_report,
-    generate_report,
-)
 from app.services.cleanup_service import cleanup_service
 from app.services.fhir_export_service import fhir_export_enabled
-from app.services.job_service import JobService
 from app.utils import build_identity
 from app.utils.env import env_flag
 from app.utils.redact import redact_secrets
@@ -118,12 +104,7 @@ for logger_name in ["app", "uvicorn", "fastapi", "aiohttp.client"]:
 logger = logging.getLogger("app")
 logger.info(f"Starting app with log level: {log_level}")
 
-# Add more aggressive console logging for debugging
 print(f"=========== ZaroPGx STARTING UP AT: {datetime.now(timezone.utc)} ===========")
-print(f"LOG LEVEL: {log_level}")
-print(f"GATK SERVICE URL: {os.getenv('GATK_API_URL', 'http://gatk-api:5000')}")
-print(f"PHARMCAT SERVICE URL: {os.getenv('PHARMCAT_API_URL', 'http://pharmcat:5000')}")
-print(f"PYPGX SERVICE URL: {os.getenv('PYPGX_API_URL', 'http://pypgx:5000')}")
 
 # Load environment variables
 load_dotenv()
@@ -414,9 +395,6 @@ API_DOCS_OAUTH2_REDIRECT_URL = "/api/docs/oauth2-redirect"
 
 # Set up static file serving for application static assets
 app.mount("/static", RevalidatedStaticFiles(directory=str(STATIC_DIR)), name="static")
-
-# Static file serving for reports is now handled by custom routes
-# app.mount("/reports", StaticFiles(directory=str(REPORTS_DIR)), name="reports")
 
 # Mount built Sphinx documentation (if present) at /docs
 DOCS_BUILD_DIR = BASE_DIR.parent / "docs" / "_build" / "html"
@@ -865,19 +843,20 @@ async def home(request: Request):
             async with httpx.AsyncClient() as client:
                 for service_name, url in service_urls.items():
                     try:
-                        logger.info(f"Homepage check: Checking {service_name} at {url}")
                         response = await client.get(
                             url, timeout=2.0, follow_redirects=True
                         )
-                        logger.info(
-                            f"Homepage check: {service_name} response status={response.status_code}"
-                        )
                         if response.status_code < 200 or response.status_code >= 300:
+                            logger.warning(
+                                f"Homepage check: {service_name} answered "
+                                f"{response.status_code}"
+                            )
                             unhealthy_services.append(service_name)
                     except Exception as e:
-                        # If we can't reach a service, mark it as unhealthy
-                        logger.error(
-                            f"Homepage check: Error checking {service_name}: {str(e)}"
+                        # A timeout's message is empty; its type is the reason.
+                        logger.warning(
+                            f"Homepage check: {service_name} did not answer: "
+                            f"{type(e).__name__} {e}".rstrip()
                         )
                         unhealthy_services.append(service_name)
 
@@ -1014,17 +993,6 @@ async def health_check():
     }
 
 
-# Legacy call_gatk_variants function removed - replaced by GATK API service
-
-# Legacy process_file_in_background function removed - replaced by process_file_background in upload_router.py
-
-# Legacy SSE progress endpoint removed - use workflow monitoring system instead
-
-# Legacy event_generator function removed - use workflow monitoring system instead
-
-# Legacy job-status endpoint removed - use workflow monitoring system instead
-
-
 @app.post("/api/variant-call")
 async def call_variants(
     file: UploadFile = File(...),
@@ -1115,9 +1083,6 @@ async def get_cleanup_status():
     except Exception as e:
         logger.error(f"Failed to get cleanup status: {e}")
         raise HTTPException(status_code=500, detail=str(e))
-
-
-# Legacy GATK test endpoint removed - use proper test endpoints in services
 
 
 @app.get("/api-status", response_class=JSONResponse)
@@ -1219,9 +1184,9 @@ def _ping_database() -> bool:
 async def services_status(
     request: Request, current_user: str = Depends(get_optional_user)
 ):
-    """Check the status of all services and return a comprehensive health check"""
+    """Check the status of all services"""
     # Log the request details for debugging
-    logger.info(f"==== SERVICE STATUS CHECK REQUEST ====")
+    logger.info("==== SERVICE STATUS CHECK REQUEST ====")
     logger.info(
         f"Client IP: {request.client.host}, Method: {request.method}, Path: {request.url.path}"
     )
@@ -1283,13 +1248,6 @@ async def services_status(
         if k != "database":
             service_urls.append(f"{k}: {v['url']}")
     logger.info(f"Checking services: {', '.join(service_urls)}")
-
-    # Debugging for environment variables
-    logger.info(f"PYPGX_API_URL: {os.getenv('PYPGX_API_URL', 'not set')}")
-    logger.info(f"GATK_API_URL: {os.getenv('GATK_API_URL', 'not set')}")
-    logger.info(f"PHARMCAT_API_URL: {os.getenv('PHARMCAT_API_URL', 'not set')}")
-    logger.info(f"ZAROHLA_API_URL: {os.getenv('ZAROHLA_API_URL', 'not set')}")
-    logger.info(f"MTDNA_API_URL: {os.getenv('MTDNA_API_URL', 'not set')}")
 
     # Check each service
     unhealthy_services = {}
@@ -1447,7 +1405,7 @@ async def services_status(
                 }
 
     # Log the final results
-    logger.info(f"==== SERVICE STATUS CHECK RESULTS ====")
+    logger.info("==== SERVICE STATUS CHECK RESULTS ====")
     for service, result in service_check_results.items():
         logger.info(f"{service}: {result}")
 
@@ -1492,7 +1450,6 @@ async def startup_event():
     _mismatch = build_identity.disagreement(_BUILD_IDENTITY)
     if _mismatch:
         logger.warning(_mismatch)
-        print(f"⚠️  {_mismatch}")
 
     # Remember the main loop so sync WorkflowService methods can schedule
     # WebSocket broadcasts via run_coroutine_threadsafe when off-loop.
@@ -1506,7 +1463,6 @@ async def startup_event():
 
         init_db()
         logger.info("Database connection verified")
-        print("✅ Database connection verified")
 
         # Apply any pending SQL migrations. Postgres only runs db/init on a fresh
         # volume, so without this an existing volume silently drifts behind the schema
@@ -1518,15 +1474,13 @@ async def startup_event():
 
             applied = apply_pending_migrations(engine)
             if applied:
-                print(
-                    f"✅ Applied {len(applied)} DB migration(s): {', '.join(applied)}"
+                logger.info(
+                    f"Applied {len(applied)} DB migration(s): {', '.join(applied)}"
                 )
         except Exception as mig_e:
             logger.error(f"DB migration step failed: {mig_e}")
-            print(f"⚠️  DB migration step failed: {mig_e}")
     except Exception as e:
         logger.error(f"Database initialization failed: {e}")
-        print(f"❌ Database initialization failed: {e}")
         # Don't exit, let the app start and handle errors gracefully
 
     # Services to check
@@ -1536,12 +1490,11 @@ async def startup_event():
         "PyPGx": f"{os.getenv('PYPGX_API_URL', 'http://pypgx:5000')}/health",
     }
 
-    max_retries = 12  # Increased from 6 to 12
-    retry_delay = 5  # Reduced from 10 to 5 seconds
+    max_retries = 12
+    retry_delay = 5
 
     for service_name, service_url in services.items():
         logger.info(f"Checking if {service_name} is ready at {service_url}...")
-        print(f"Checking {service_name} at {service_url}")
 
         for attempt in range(max_retries):
             try:
@@ -1549,21 +1502,14 @@ async def startup_event():
                     response = await client.get(service_url, timeout=5.0)
                     if response.status_code == 200:
                         logger.info(f"{service_name} is ready!")
-                        print(f"✅ {service_name} is ready!")
                         break
                     else:
                         logger.warning(
                             f"{service_name} returned status {response.status_code}"
                         )
-                        print(
-                            f"⚠️ {service_name} returned status {response.status_code}"
-                        )
             except Exception as e:
                 logger.warning(
                     f"{service_name} not ready yet (attempt {attempt + 1}/{max_retries}): {str(e)}"
-                )
-                print(
-                    f"⚠️ {service_name} not ready (attempt {attempt + 1}/{max_retries})"
                 )
 
             if attempt < max_retries - 1:
@@ -1572,9 +1518,6 @@ async def startup_event():
                 logger.warning(
                     f"{service_name} health check failed after {max_retries} attempts, but we'll continue anyway"
                 )
-                print(
-                    f"⚠️ {service_name} health check failed after {max_retries} attempts, continuing anyway"
-                )
 
     # Check temp and data directories
     for dir_path in [TEMP_DIR, DATA_DIR, REPORTS_DIR, UPLOADS_DIR]:
@@ -1582,13 +1525,10 @@ async def startup_event():
             try:
                 os.makedirs(dir_path, exist_ok=True)
                 logger.info(f"Created directory: {dir_path}")
-                print(f"Created directory: {dir_path}")
             except Exception as e:
                 logger.error(f"Failed to create directory {dir_path}: {str(e)}")
-                print(f"❌ Failed to create directory {dir_path}: {str(e)}")
         else:
             logger.info(f"Directory exists: {dir_path}")
-            print(f"✅ Directory exists: {dir_path}")
 
     # Refuse known-weak or missing signing keys. start-docker generates a
     # per-install SECRET_KEY into .env; do not fall back to a public default.
@@ -1599,12 +1539,10 @@ async def startup_event():
             "SECRET_KEY in .env, then restart the app."
         )
         logger.error(message)
-        print(f"❌ {message}")
         raise RuntimeError(message)
 
     auth_mode = resolve_auth_mode()
     bind_address = os.getenv("BIND_ADDRESS", "8765")
-    print(f"AUTH MODE: {auth_mode} | BIND_ADDRESS: {bind_address}")
     logger.info("Effective auth mode=%s bind_address=%s", auth_mode, bind_address)
     if auth_mode == "password" and not os.getenv("ZAROPGX_AUTH_PASSWORD"):
         logger.warning(
@@ -1715,7 +1653,7 @@ async def check_reports(job_id: str):
         pdf_exists = pdf_path.exists()
         html_exists = html_path.exists()
 
-        # Check workflow status using the new workflow system
+        # Check workflow status
         try:
             from app.api.db import SessionLocal
             from app.services.job_service import JobService
