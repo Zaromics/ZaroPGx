@@ -35,7 +35,7 @@ runs, whatever its switch says.
 |---|---|
 | OptiType | HLA typing (alignments only); HLA-A and HLA-B are then not called |
 | mtDNA | mitochondrial calling; MT-RNR1 is then not called |
-| GATK | conversions and alignment; CRAM, SAM, BCF, gVCF and FASTQ then fail |
+| GATK | conversions and alignment; CRAM, SAM, BCF, gVCF, FASTQ and genotype arrays then fail |
 | PyPGx | PyPGx's calls; CYP2D6 and the 65 genes outside PharmCAT's panel are then not called |
 | Report | the PDF and interactive reports; PharmCAT's own reports remain |
 

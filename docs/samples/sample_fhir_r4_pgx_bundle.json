@@ -822,7 +822,14 @@
               ]
             },
             "valueCodeableConcept": {
-              "text": "clopidogrel"
+              "text": "clopidogrel",
+              "coding": [
+                {
+                  "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+                  "code": "32968",
+                  "display": "clopidogrel"
+                }
+              ]
             }
           },
           {
@@ -897,7 +904,14 @@
               ]
             },
             "valueCodeableConcept": {
-              "text": "clopidogrel"
+              "text": "clopidogrel",
+              "coding": [
+                {
+                  "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+                  "code": "32968",
+                  "display": "clopidogrel"
+                }
+              ]
             }
           },
           {
@@ -973,7 +987,14 @@
               ]
             },
             "valueCodeableConcept": {
-              "text": "codeine"
+              "text": "codeine",
+              "coding": [
+                {
+                  "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+                  "code": "2670",
+                  "display": "codeine"
+                }
+              ]
             }
           },
           {
@@ -1048,7 +1069,14 @@
               ]
             },
             "valueCodeableConcept": {
-              "text": "codeine"
+              "text": "codeine",
+              "coding": [
+                {
+                  "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+                  "code": "2670",
+                  "display": "codeine"
+                }
+              ]
             }
           },
           {
@@ -1124,7 +1152,14 @@
               ]
             },
             "valueCodeableConcept": {
-              "text": "warfarin"
+              "text": "warfarin",
+              "coding": [
+                {
+                  "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+                  "code": "11289",
+                  "display": "warfarin"
+                }
+              ]
             }
           },
           {
@@ -1199,7 +1234,14 @@
               ]
             },
             "valueCodeableConcept": {
-              "text": "warfarin"
+              "text": "warfarin",
+              "coding": [
+                {
+                  "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+                  "code": "11289",
+                  "display": "warfarin"
+                }
+              ]
             }
           },
           {
