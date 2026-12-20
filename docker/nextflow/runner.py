@@ -263,16 +263,19 @@ async def run(request: NextflowRunRequest):
                 f"postgresql+psycopg://{db_user}:{db_password}"
                 f"@{db_host}:{db_port}/{db_name}"
             )
+            # One short query per /run, so the engine lives only as long as it.
             engine = create_engine(database_url, connect_args={"connect_timeout": 5})
-            
-            with Session(engine) as db:
-                query = text("SELECT status FROM jobs WHERE id = :job_id")
-                result = db.execute(query, {"job_id": request.job_id}).fetchone()
-                
-                if result and result[0].lower() == "cancelled":
-                    logger.info(f"Job {request.job_id} is cancelled, aborting Nextflow pipeline")
-                    return {"success": False, "error": "Job has been cancelled"}
-                    
+            try:
+                with Session(engine) as db:
+                    query = text("SELECT status FROM jobs WHERE id = :job_id")
+                    result = db.execute(query, {"job_id": request.job_id}).fetchone()
+
+                    if result and result[0].lower() == "cancelled":
+                        logger.info(f"Job {request.job_id} is cancelled, aborting Nextflow pipeline")
+                        return {"success": False, "error": "Job has been cancelled"}
+            finally:
+                engine.dispose()
+
         except Exception as e:
             logger.warning(f"Could not check job cancellation status: {e}")
             # Continue execution if we can't check status
