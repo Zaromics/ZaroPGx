@@ -2,15 +2,14 @@
 Centralized version management for ZaroPGx services.
 
 This module provides a unified interface for retrieving version information
-from all services in the ZaroPGx pipeline, including both version manifests
-and docker-compose.yml fallbacks.
+from all services in the ZaroPGx pipeline: the version manifests the services
+write, and compose.yml's image tags for the services that write none.
 """
 
 import json
 import logging
 import os
 import re
-import subprocess
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -67,7 +66,7 @@ class VersionManager:
         service_versions = self._get_service_versions(manifest_names)
         versions.extend(service_versions)
 
-        # 3. Add docker-compose fallbacks ONLY for services without manifests
+        # 3. Add compose.yml's image tags ONLY for services without manifests
         compose_versions = self._get_compose_fallbacks(manifest_names)
         versions.extend(compose_versions)
 
@@ -253,29 +252,19 @@ class VersionManager:
         """Get versions from docker compose as fallback. Optionally include all services."""
         versions: List[Dict[str, str]] = []
 
+        # What `docker compose` reads beside compose.yml. A leftover docker-compose.yml
+        # is ignored by compose when compose.yml exists (start-docker.sh says so), so it
+        # must not add services to the report's list either.
         compose_files = [
-            "docker-compose.yml",
-            "docker-compose.override.yml",
-            "compose.yml",
-            "compose.override.yml",
-        ]
-        existing_files = [
             str(self.project_root / f)
-            for f in compose_files
+            for f in ("compose.yml", "compose.override.yml")
             if (self.project_root / f).exists()
         ]
-        if not existing_files:
+        if not compose_files:
             return versions
 
-        # Prefer docker compose CLI to render merged, env-substituted config
-        config = self._load_compose_config(existing_files)
+        config = self._load_compose_config(compose_files)
         if config is None:
-            # Fallback: try the legacy line parser on the first compose file for minimal coverage
-            first_path = self.project_root / compose_files[0]
-            if first_path.exists():
-                versions.extend(
-                    self._parse_compose_versions(first_path, manifest_names)
-                )
             return versions
 
         services = config.get("services", {}) if isinstance(config, dict) else {}
@@ -305,90 +294,21 @@ class VersionManager:
     def _load_compose_config(
         self, compose_files: List[str]
     ) -> Optional[Dict[str, Any]]:
-        """Load merged docker compose config using CLI; fallback to YAML merge if CLI is unavailable."""
-        try:
-            # Try docker compose v2
-            cmd = ["docker", "compose"]
-            if self._is_executable_available(cmd[0]):
-                args = cmd + sum((["-f", f] for f in compose_files), []) + ["config"]
-                result = subprocess.run(
-                    args,
-                    cwd=str(self.project_root),
-                    check=False,
-                    capture_output=True,
-                    text=True,
-                    timeout=8,
-                )
-                if result.returncode == 0 and result.stdout.strip():
-                    try:
-                        import yaml  # type: ignore
+        """The compose files merged in order, ${VAR:-default} filled from the
+        environment. The app image has no docker CLI, so this reads the YAML itself."""
+        import yaml
 
-                        return yaml.safe_load(result.stdout)  # type: ignore
-                    except Exception as e:  # noqa: F841
-                        logger.debug(
-                            "PyYAML not available or failed to parse docker compose CLI output"
-                        )
-                else:
-                    logger.debug(
-                        f"docker compose config failed: rc={result.returncode}, err={result.stderr[:200]}"
-                    )
-        except Exception as e:
-            logger.debug(f"docker compose config invocation failed: {e}")
-
-        # Try legacy docker-compose
-        try:
-            cmd = ["docker-compose"]
-            if self._is_executable_available(cmd[0]):
-                args = cmd + sum((["-f", f] for f in compose_files), []) + ["config"]
-                result = subprocess.run(
-                    args,
-                    cwd=str(self.project_root),
-                    check=False,
-                    capture_output=True,
-                    text=True,
-                    timeout=8,
-                )
-                if result.returncode == 0 and result.stdout.strip():
-                    try:
-                        import yaml  # type: ignore
-
-                        return yaml.safe_load(result.stdout)  # type: ignore
-                    except Exception as e:  # noqa: F841
-                        logger.debug(
-                            "PyYAML not available or failed to parse docker-compose CLI output"
-                        )
-                else:
-                    logger.debug(
-                        f"docker-compose config failed: rc={result.returncode}, err={result.stderr[:200]}"
-                    )
-        except Exception as e:
-            logger.debug(f"docker-compose config invocation failed: {e}")
-
-        # Final fallback: attempt to read and merge via PyYAML directly
-        try:
-            import yaml  # type: ignore
-
-            merged: Dict[str, Any] = {}
-            for f in compose_files:
-                try:
-                    with open(f, "r", encoding="utf-8") as fh:
-                        content = fh.read()
-                    # Basic env substitution for ${VAR} or ${VAR:-default}
-                    content = self._basic_env_substitution(content)
-                    data = yaml.safe_load(content)  # type: ignore
-                    if isinstance(data, dict):
-                        merged = self._deep_merge_dicts(merged, data)
-                except FileNotFoundError:
-                    continue
-            return merged if merged else None
-        except Exception as e:
-            logger.debug(f"Failed to parse compose YAML directly: {e}")
-            return None
-
-    def _is_executable_available(self, executable: str) -> bool:
-        from shutil import which
-
-        return which(executable) is not None
+        merged: Dict[str, Any] = {}
+        for f in compose_files:
+            try:
+                with open(f, "r", encoding="utf-8") as fh:
+                    data = yaml.safe_load(self._basic_env_substitution(fh.read()))
+            except (OSError, yaml.YAMLError) as e:
+                logger.warning(f"Could not read {f} for component versions: {e}")
+                continue
+            if isinstance(data, dict):
+                merged = self._deep_merge_dicts(merged, data)
+        return merged or None
 
     def _deep_merge_dicts(
         self, base: Dict[str, Any], override: Dict[str, Any]
@@ -500,63 +420,6 @@ class VersionManager:
             return repo_part.replace("-", " ").replace("_", " ").title()
         # Fallback to service key
         return service_name.replace("-", " ").replace("_", " ").title()
-
-    def _parse_compose_versions(
-        self, compose_path: Path, manifest_names: set
-    ) -> List[Dict[str, str]]:
-        """Parse docker-compose.yml for service versions."""
-        versions = []
-
-        try:
-            with open(compose_path, "r", encoding="utf-8") as f:
-                content = f.read()
-
-            lines = content.split("\n")
-            current_service = None
-
-            for i, line in enumerate(lines):
-                line = line.strip()
-
-                # Check if this is a service definition
-                if (
-                    line
-                    and not line.startswith(("#", " ", "\t"))
-                    and line.endswith(":")
-                ):
-                    current_service = line.rstrip(":")
-                    continue
-
-                # Look for image lines in current service
-                if current_service and line.startswith("image:"):
-                    image_line = line.split(":", 1)[1].strip()
-                    if ":" in image_line:
-                        service_name, version = image_line.rsplit(":", 1)
-
-                        # Map service names to display names
-                        display_names = {
-                            "postgres": "PostgreSQL",
-                            "hapiproject/hapi": "HAPI FHIR Server",
-                            "hapiproject/hapi:latest": "HAPI FHIR Server",
-                        }
-
-                        display_name = display_names.get(service_name, service_name)
-
-                        # Only add if the service name is not already in manifest_names
-                        if display_name.lower() not in manifest_names:
-                            versions.append(
-                                {
-                                    "name": display_name,
-                                    "version": version,
-                                    "source": "compose",
-                                }
-                            )
-
-                        current_service = None  # Reset for next service
-
-        except Exception as e:
-            logger.warning(f"Failed to parse compose file {compose_path}: {e}")
-
-        return versions
 
     def get_version_by_name(self, service_name: str) -> Optional[str]:
         """Get version for a specific service by name."""
