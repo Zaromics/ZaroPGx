@@ -28,9 +28,11 @@ curated: true
   rename pass also audits every record and refuses at the door instead.
   `bcftools convert --gvcf2vcf` is NOT the alternative: measured on a GATK file it keeps
   `<NON_REF>`, and on a `<*>` file it keeps `<*>` on all 86,227 rows it writes from
-  1,225 blocks (one per base). Open: no real DeepVariant gVCF has been through the lane
-  — the shape is from DeepVariant's own gVCF documentation, and the measurements are on
-  a synthetic file built to it.
+  1,225 blocks (one per base). [DONE Dec 2026, fix/gvcf-keeps-deepvariant-calls]
+  DeepVariant 1.10's public HG003 WGS gVCF has been through the lane. It lost 13 of
+  DeepVariant's 21 calls at PharmCAT's positions and 59% genome-wide to GATK's QUAL bar,
+  which DeepVariant's calibrated likelihoods fall under; a `<*>` gVCF is now judged on
+  GQ alone and agrees with the same run's VCF on every gene both call.
 - **Not accepted**: a gVCF whose reference blocks carry NO alternate allele — ALT `.`
   with the extent in INFO `END`. MEASURED (bcftools 1.24, `bcftools mpileup -a FORMAT/DP
   | bcftools call -m -g 10`) as what **bcftools** writes: `bcftools call -g` does **not**
