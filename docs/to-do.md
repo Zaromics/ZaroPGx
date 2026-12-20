@@ -78,10 +78,8 @@ curated: true
   nobody read. PyPGx does not run at all (it calls copy number from read depth; an array
   has no reads).
 
-  Measured: 23andMe v5 carries 229 of PharmCAT's 1,226 positions and 25 of the 157 that
-  define *CYP2D6*, AncestryDNA v2 380 and 14; a chip-shaped file carrying **every**
-  rs-identified position yields 20 called genes, so the ceiling on a real export is the
-  vendor's marker selection. Both vendor layouts were put through the lane on the shipped
+  Measured: a chip-shaped file carrying **every** rs-identified position yields 20
+  called genes, so the ceiling on a real export is the vendor's marker selection. Both vendor layouts were put through the lane on the shipped
   image and produce **identical** output — AncestryDNA's two allele columns are the trap
   (`bcftools convert --tsv2vcf` reads only the first and invents an `N`). See
   `docs/user/file-formats.md`.
