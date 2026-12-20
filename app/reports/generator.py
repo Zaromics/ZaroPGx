@@ -1165,14 +1165,16 @@ _EMPTY_MATCHER_METADATA: Dict[str, Optional[str]] = {
 #
 # PharmCAT's *native* output is named ``<base>.report.json``, but that name never
 # reaches a report directory: the PharmCAT service discovers it inside its own
-# temp workdir and copies it out under three renamed forms -- deliberately, "to
-# avoid colliding with our own JSON export" (docker/pharmcat/pharmcat.py:877,
-# :913, :930). ``upload_router.py:255`` reconciles the canonical one. Globbing
-# for ``*.report.json`` here matched nothing on any real run.
+# temp workdir and copies it out as ``<name_base>_pgx_pharmcat.json``, "to avoid
+# colliding with our own JSON export" (docker/pharmcat/pharmcat.py, process_genotype).
+# Through 0.4.7 it also wrote two identical copies, ``_raw_report.json`` and
+# ``_pgx_report.json``; report directories from those runs keep them, so they are
+# still read. ``upload_router.py`` reconciles the canonical one. Globbing for
+# ``*.report.json`` here matched nothing on any real run.
 _MATCHER_METADATA_FILE_SUFFIXES = (
-    "_pgx_pharmcat.json",  # canonical PharmCAT JSON copy (pharmcat.py:877)
-    "_raw_report.json",  # verbatim raw copy (pharmcat.py:913)
-    "_pgx_report.json",  # standard copy (pharmcat.py:930)
+    "_pgx_pharmcat.json",  # the PharmCAT service's copy
+    "_raw_report.json",  # identical copy, written through 0.4.7
+    "_pgx_report.json",  # identical copy, written through 0.4.7
 )
 
 
