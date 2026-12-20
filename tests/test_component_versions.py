@@ -187,3 +187,43 @@ def test_a_gene_result_says_what_ran(pypgx, monkeypatch, tmp_path):
 
     assert result["success"]
     assert result["methods"] == {"beagle": True, "cnv_model": False}
+
+
+def _compose_versions(root):
+    """The image-tag versions the report lists for services without a manifest."""
+    manager = VersionManager(str(root / "no-manifests"), project_root=str(root))
+    return {v["name"]: v["version"] for v in manager._get_compose_fallbacks(set())}
+
+
+def test_platform_versions_come_from_the_compose_files_compose_reads(
+    tmp_path, monkeypatch
+):
+    """compose.yml, then compose.override.yml over it. A leftover docker-compose.yml
+    is not read by compose when compose.yml exists (start-docker.sh warns about it), and
+    it was merged in first here, so a service only it named was listed as running."""
+    monkeypatch.delenv("ZAROPGX_TAG", raising=False)
+    (tmp_path / "compose.yml").write_text(
+        "services:\n"
+        "  pharmcat:\n"
+        "    image: zaromicsresearch/zaropgx-pharmcat:${ZAROPGX_TAG:-0.4.7}\n"
+        "  kroki:\n"
+        "    image: yuzutech/kroki:0.38.0\n"
+    )
+    (tmp_path / "compose.override.yml").write_text(
+        "services:\n  kroki:\n    image: yuzutech/kroki:0.39.0\n"
+    )
+    (tmp_path / "docker-compose.yml").write_text(
+        "services:\n"
+        "  pharmcat:\n"
+        "    image: zaromicsresearch/zaropgx-pharmcat:0.3.0\n"
+        "  oldservice:\n"
+        "    image: example/oldservice:1.0\n"
+    )
+
+    versions = _compose_versions(tmp_path)
+
+    assert versions == {"Zaropgx Pharmcat": "0.4.7", "Kroki": "0.39.0"}
+
+
+def test_no_compose_file_lists_nothing(tmp_path):
+    assert _compose_versions(tmp_path) == {}
