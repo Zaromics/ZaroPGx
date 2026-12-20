@@ -930,6 +930,10 @@ def test_the_position_list_pin_is_genome_downloaders(gatk_api):
     assert pinned, "compose.yml no longer gives gatk-api a PharmCAT version"
     # The release gatk-api runs must be one whose position list it can check.
     assert pinned.group(1) in PHARMCAT_POSITIONS_SHA256
+    # And its own default, for a run outside compose, is the same release: the 3.5.1
+    # bump left it at 3.4.0.
+    source = (REPO_ROOT / "docker" / "gatk-api" / "gatk_api.py").read_text("utf-8")
+    assert f'os.environ.get("PHARMCAT_VERSION", "{pinned.group(1)}")' in source
 
 
 def test_a_missing_reference_fasta_is_a_400(client, tools, gatk_api, monkeypatch):
