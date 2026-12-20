@@ -11,10 +11,11 @@ The system respects environment configuration for engine priority and fallback b
 """
 
 # Standard library imports
+import base64
 import html
+import io
 import logging
 import os
-import re
 import tempfile
 from abc import ABC, abstractmethod
 from datetime import datetime, timezone
@@ -28,7 +29,9 @@ from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
+from reportlab.lib.utils import ImageReader
 from reportlab.platypus import (
+    Image,
     PageBreak,
     Paragraph,
     Preformatted,
@@ -80,12 +83,16 @@ def _diplotype_line(diplotype: dict) -> str:
     silently less honest than the HTML report of the same run.
     """
     gene_name = diplotype.get("gene", "Unknown")
-    diplotype_value = diplotype.get("diplotype", "Unknown")
-    phenotype = diplotype.get("phenotype", "Unknown")
+    diplotype_value = str(diplotype.get("diplotype") or "").strip()
+    phenotype = str(diplotype.get("phenotype") or "").strip()
     activity_score = diplotype.get("activity_score")
 
-    text = f"<b>{gene_name}:</b> {diplotype_value}"
-    if phenotype != "Unknown":
+    text = f"<b>{gene_name}:</b>"
+    if diplotype_value:
+        text += f" {diplotype_value}"
+    # An uncalled gene's phenotype is blank or a placeholder; "(Phenotype: )" said
+    # nothing.
+    if phenotype and phenotype.lower() not in ("unknown", "n/a", "none"):
         text += f" (Phenotype: {phenotype})"
     # `and activity_score` used to drop a score of 0 -- 0.0, Decimal("0.0000") and
     # "0" are all falsy or falsy-adjacent, and 0 is the Poor Metabolizer end of the
@@ -97,6 +104,28 @@ def _diplotype_line(diplotype: dict) -> str:
         text += f" (Activity Score: {activity_score})"
     text += f" [{called_by_text(diplotype)}]"
     return text
+
+
+def _workflow_png(template_data: Dict[str, Any], width: float):
+    """The run's workflow diagram as a ReportLab Image scaled to ``width``, or None.
+
+    generate_report puts the diagram's PNG data URI in template_data's
+    ``job_workflow_diagram``; it is empty when Kroki could not draw one.
+    """
+    diagram = template_data.get("job_workflow_diagram") or {}
+    uri = str(diagram.get("png_data_uri") or "")
+    prefix = "data:image/png;base64,"
+    if not uri.startswith(prefix):
+        return None
+    try:
+        data = base64.b64decode(uri[len(prefix) :], validate=True)
+        reader = ImageReader(io.BytesIO(data))
+        w, h = reader.getSize()
+    except Exception as e:
+        logger.warning("Workflow diagram not drawn: %s", e)
+        return None
+    scale = min(1.0, width / float(w))
+    return Image(io.BytesIO(data), width=w * scale, height=h * scale)
 
 
 class PDFGenerator(ABC):
@@ -266,142 +295,14 @@ class ReportLabGenerator(PDFGenerator):
                         )
                 story.append(Spacer(1, 12))
 
-            # Workflow Diagram
-            story.append(Paragraph("Analysis Workflow", heading_style))
-            story.append(Spacer(1, 6))
-
-            # Check if we have workflow content in template data or workflow_diagram parameter
-            workflow_text_extracted = False
-
-            # First, try to extract from workflow_diagram parameter
-            if workflow_diagram and isinstance(workflow_diagram, bytes):
-                try:
-                    # Check if it's SVG content (text-based)
-                    try:
-                        svg_content = workflow_diagram.decode("utf-8")
-                        if "<svg" in svg_content or "<text" in svg_content:
-                            # Extract text content from SVG for ReportLab
-                            text_matches = re.findall(
-                                r"<text[^>]*>(.*?)</text>", svg_content, re.DOTALL
-                            )
-                            if text_matches:
-                                # Create a text-based workflow representation
-                                workflow_text = "Workflow Steps:\n"
-                                for i, text in enumerate(text_matches, 1):
-                                    workflow_text += f"{i}. {text.strip()}\n"
-                                story.append(Paragraph(workflow_text, normal_style))
-                                logger.info(
-                                    f"Workflow text extracted from SVG bytes using {self.name}"
-                                )
-                                workflow_text_extracted = True
-                        else:
-                            # Not SVG content, might be PNG or other binary
-                            logger.info(
-                                "Workflow diagram is binary data (likely PNG), using fallback text"
-                            )
-                    except UnicodeDecodeError:
-                        # Binary data (PNG, etc.) - can't extract text
-                        logger.info(
-                            "Workflow diagram is binary data (likely PNG), using fallback text"
-                        )
-                except Exception as e:
-                    logger.warning(f"Failed to process workflow_diagram: {e}")
-
-            # If no text extracted from workflow_diagram, try template_html
-            if not workflow_text_extracted and "template_html" in template_data:
-                # Try to extract workflow SVG content from the template HTML
-                workflow_match = re.search(
-                    r'<div class="workflow-figure">(.*?)</div>',
-                    template_data["template_html"],
-                    re.DOTALL,
-                )
-                if workflow_match:
-                    workflow_svg_content = workflow_match.group(1)
-                    # Extract text content from SVG for ReportLab
-                    text_matches = re.findall(
-                        r"<text[^>]*>(.*?)</text>", workflow_svg_content, re.DOTALL
-                    )
-                    if text_matches:
-                        # Create a text-based workflow representation
-                        workflow_text = "Workflow Steps:\n"
-                        for i, text in enumerate(text_matches, 1):
-                            workflow_text += f"{i}. {text.strip()}\n"
-                        story.append(Paragraph(workflow_text, normal_style))
-                        logger.info(
-                            f"Workflow text extracted from template HTML using {self.name}"
-                        )
-                        workflow_text_extracted = True
-                    else:
-                        # Try to extract from SVG content more broadly
-                        svg_text_matches = re.findall(
-                            r"<svg[^>]*>(.*?)</svg>", workflow_svg_content, re.DOTALL
-                        )
-                        if svg_text_matches:
-                            # Look for any text-like content in the SVG
-                            content = svg_text_matches[0]
-                            # Extract any text-like content
-                            text_content = re.findall(r">([^<]+)<", content)
-                            if text_content:
-                                workflow_text = "Workflow Steps:\n"
-                                for i, text in enumerate(text_content, 1):
-                                    if (
-                                        text.strip() and len(text.strip()) > 1
-                                    ):  # Filter out very short text
-                                        workflow_text += f"{i}. {text.strip()}\n"
-                                story.append(Paragraph(workflow_text, normal_style))
-                                logger.info(
-                                    f"Workflow text extracted from SVG content using {self.name}"
-                                )
-                                workflow_text_extracted = True
-                        else:
-                            # Fallback to basic workflow text
-                            story.append(
-                                Paragraph(
-                                    "Workflow: Upload → Detect → VCF → PharmCAT → Reports",
-                                    normal_style,
-                                )
-                            )
-                else:
-                    story.append(
-                        Paragraph(
-                            "Workflow: Upload → Detect → VCF → PharmCAT → Reports",
-                            normal_style,
-                        )
-                    )
-
-            # If still no text extracted, use fallback
-            if not workflow_text_extracted:
+            # The run's workflow diagram (generator.job_workflow_diagram), as the
+            # PNG the WeasyPrint report draws; no diagram, no section.
+            workflow_png = _workflow_png(template_data, doc.width)
+            if workflow_png is not None:
                 story.append(Paragraph("Analysis Workflow", heading_style))
                 story.append(Spacer(1, 6))
-
-                # Create a structured workflow representation
-                workflow_steps = [
-                    ("1. Upload", "Sample file uploaded for analysis"),
-                    ("2. Detect", "File type detected and processed"),
-                    ("3. VCF", "Variant Call Format generation"),
-                    ("4. PharmCAT", "Pharmacogenomic annotation"),
-                    ("5. Reports", "Comprehensive report generation"),
-                ]
-
-                for step, description in workflow_steps:
-                    step_text = f"<b>{step}:</b> {description}"
-                    story.append(Paragraph(step_text, normal_style))
-                    story.append(Spacer(1, 3))
-
-                logger.info(
-                    f"No workflow text found; using the fixed step list in {self.name}"
-                )
-            else:
-                # Add a visual separator after extracted workflow text
-                story.append(Spacer(1, 6))
-                story.append(
-                    Paragraph(
-                        "<i>Note: Workflow diagram text extracted from SVG content</i>",
-                        normal_style,
-                    )
-                )
-
-            story.append(Spacer(1, 12))
+                story.append(workflow_png)
+                story.append(Spacer(1, 12))
 
             # Analysis Results - Use the actual template data instead of just basic results
             if "analysis_results" in template_data:
@@ -484,57 +385,6 @@ class ReportLabGenerator(PDFGenerator):
                                 Paragraph(f"• {str(recommendation)}", normal_style)
                             )
                 story.append(Spacer(1, 12))
-
-            # Add all other template data that contains the actual pharmacogenomic information
-            # This ensures we get the full report content, not just basic info
-            for key, value in template_data.items():
-                if (
-                    key
-                    not in [
-                        "sample_id",
-                        "file_type",
-                        "analysis_results",
-                        "workflow_diagram",
-                        "diplotypes",
-                        "recommendations",
-                        "workflow",
-                    ]
-                    and value
-                ):
-                    if isinstance(value, str) and len(value) > 0:
-                        story.append(
-                            Paragraph(
-                                f"<b>{key.replace('_', ' ').title()}:</b> {value}",
-                                normal_style,
-                            )
-                        )
-                    elif isinstance(value, dict) and value:
-                        story.append(
-                            Paragraph(
-                                f"<b>{key.replace('_', ' ').title()}:</b>",
-                                heading_style,
-                            )
-                        )
-                        for sub_key, sub_value in value.items():
-                            if sub_value:
-                                story.append(
-                                    Paragraph(
-                                        f"  • <b>{sub_key}:</b> {sub_value}",
-                                        normal_style,
-                                    )
-                                )
-                        story.append(Spacer(1, 6))
-                    elif isinstance(value, list) and value:
-                        story.append(
-                            Paragraph(
-                                f"<b>{key.replace('_', ' ').title()}:</b>",
-                                heading_style,
-                            )
-                        )
-                        for item in value:
-                            if item:
-                                story.append(Paragraph(f"  • {item}", normal_style))
-                        story.append(Spacer(1, 6))
 
             # Genomic Datafile Header section (new page)
             try:
@@ -990,145 +840,3 @@ class WeasyPrintGenerator(PDFGenerator):
         except Exception as e:
             logger.error(f"WeasyPrint PDF generation failed: {e}", exc_info=True)
             return False
-
-
-class PDFGeneratorFactory:
-    """Factory for creating PDF generators with fallback support."""
-
-    def __init__(self):
-        self.generators = []
-        self._initialize_generators()
-
-    def _initialize_generators(self):
-        """Initialize available PDF generators based on environment configuration."""
-        # Read environment configuration
-        pdf_engine = os.environ.get("PDF_ENGINE", "weasyprint").lower()
-        pdf_fallback = os.environ.get("PDF_FALLBACK", "true").lower() == "true"
-
-        logger.info(f"PDF Configuration: Engine={pdf_engine}, Fallback={pdf_fallback}")
-
-        # Initialize primary generator based on environment
-        primary_generator = None
-        fallback_generator = None
-
-        if pdf_engine == "reportlab":
-            try:
-                primary_generator = ReportLabGenerator()
-                logger.info("ReportLab generator initialized as primary")
-            except ImportError:
-                logger.warning("ReportLab not available for primary engine")
-        elif pdf_engine == "weasyprint":
-            try:
-                primary_generator = WeasyPrintGenerator()
-                logger.info("WeasyPrint generator initialized as primary")
-            except ImportError:
-                logger.warning("WeasyPrint not available for primary engine")
-        else:
-            logger.warning(
-                f"Invalid PDF_ENGINE '{pdf_engine}', defaulting to 'weasyprint'"
-            )
-            try:
-                primary_generator = WeasyPrintGenerator()
-                logger.info("WeasyPrint generator initialized as primary (default)")
-            except ImportError:
-                logger.warning("WeasyPrint not available for default engine")
-
-        # Initialize fallback generator if enabled
-        if pdf_fallback:
-            if pdf_engine == "reportlab":
-                # Try WeasyPrint as fallback
-                try:
-                    fallback_generator = WeasyPrintGenerator()
-                    logger.info("WeasyPrint generator initialized as fallback")
-                except ImportError:
-                    logger.warning("WeasyPrint not available for fallback")
-            elif pdf_engine == "weasyprint":
-                # Try ReportLab as fallback
-                try:
-                    fallback_generator = ReportLabGenerator()
-                    logger.info("ReportLab generator initialized as fallback")
-                except ImportError:
-                    logger.warning("ReportLab not available for fallback")
-
-        # Build generators list in priority order
-        self.generators = []
-        if primary_generator:
-            self.generators.append(primary_generator)
-        if fallback_generator:
-            self.generators.append(fallback_generator)
-
-        if not self.generators:
-            raise RuntimeError("No PDF generators available!")
-
-        logger.info(f"Final generator order: {[gen.name for gen in self.generators]}")
-
-    def generate_pdf_with_fallback(
-        self,
-        template_data: Dict[str, Any],
-        output_path: str,
-        workflow_diagram: Optional[bytes] = None,
-    ) -> Dict[str, Any]:
-        """
-        Generate PDF with automatic fallback if primary generator fails.
-
-        Args:
-            template_data: Data to render in the template
-            output_path: Path where PDF should be saved
-            workflow_diagram: Optional PNG bytes for workflow diagram
-
-        Returns:
-            Dict with generation results
-        """
-        result = {
-            "success": False,
-            "generator_used": None,
-            "fallback_used": False,
-            "error": None,
-            "output_path": output_path,
-        }
-
-        # Try all available generators in order
-        for i, generator in enumerate(self.generators):
-            try:
-                logger.info(
-                    f"Attempting PDF generation with {generator.name} (attempt {i+1})"
-                )
-
-                if generator.generate_pdf(template_data, output_path, workflow_diagram):
-                    result["success"] = True
-                    result["generator_used"] = generator.name
-                    if i > 0:  # Not the first generator
-                        result["fallback_used"] = True
-                    return result
-
-            except Exception as e:
-                logger.error(f"{generator.name} failed: {e}")
-                if i == len(self.generators) - 1:  # Last generator
-                    result["error"] = f"All generators failed. Last error: {e}"
-
-        return result
-
-
-# Global factory instance
-pdf_generator_factory = PDFGeneratorFactory()
-
-
-def generate_pdf_report_dual_lane(
-    template_data: Dict[str, Any],
-    output_path: str,
-    workflow_diagram: Optional[bytes] = None,
-) -> Dict[str, Any]:
-    """
-    Convenience function for dual-lane PDF generation.
-
-    Args:
-        template_data: Data to render in the template
-        output_path: Path where PDF should be saved
-        workflow_diagram: Optional PNG bytes for workflow diagram
-
-    Returns:
-        Dict with generation results
-    """
-    return pdf_generator_factory.generate_pdf_with_fallback(
-        template_data, output_path, workflow_diagram
-    )
