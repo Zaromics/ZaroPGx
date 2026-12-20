@@ -117,7 +117,7 @@ def parse_pharmcat_tsv(
     if not os.path.exists(tsv_path):
         return [], []
 
-    # Read entire file, skipping empty/comment lines for robust CSV sniffing
+    # Read entire file, skipping empty/comment lines before CSV sniffing
     with open(tsv_path, "r", encoding="utf-8", errors="replace") as f:
         raw = f.read()
 

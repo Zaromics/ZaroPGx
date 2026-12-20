@@ -1,4 +1,4 @@
-"""Front-door auth gate (Wave 2 Step 7 / design 4b).
+"""Front-door auth gate.
 
 Raw ASGI middleware — not BaseHTTPMiddleware — so the 2 GB streaming upload
 path is not buffered by Starlette's BaseHTTPMiddleware body cache.

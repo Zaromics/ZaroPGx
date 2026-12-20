@@ -1,6 +1,5 @@
 import gzip
 import logging
-import os
 import struct
 from pathlib import Path
 
@@ -75,7 +74,6 @@ def matching_index(data_name: str, candidates: list[str]) -> str | None:
     return next((c for c in candidates if c.lower() in wanted), None)
 
 
-# TODO: check inside zipped file for index file
 def has_index_file(file_path: str | Path) -> bool:
     """Whether an index of this file sits beside it, by either name.
 

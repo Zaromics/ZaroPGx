@@ -11,20 +11,18 @@ This service provides a centralized interface for:
 import asyncio
 import logging
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Union
 
-from sqlalchemy import and_, desc, or_
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy import and_, desc
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.db import Job, JobLog, JobStep
 from app.api.models import (
     JobCreate,
     JobLogCreate,
-    JobLogResponse,
     JobProgressResponse,
-    JobResponse,
     JobStatus,
     JobStepCreate,
     JobStepResponse,
@@ -156,13 +154,6 @@ def _status_text(value: Any) -> str:
 class JobService:
     """
     Service for managing workflows and their execution.
-
-    This service provides comprehensive workflow management including:
-    - Job lifecycle management
-    - Step orchestration and tracking
-    - Progress calculation and monitoring
-    - Error handling and retry logic
-    - Integration with existing job monitoring
     """
 
     def __init__(self, db: Session):
