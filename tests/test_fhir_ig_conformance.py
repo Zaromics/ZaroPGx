@@ -345,3 +345,53 @@ def test_clinical_content_survives(bundle):
         "Use label recommended dosing.",
         "Be alert to ineffectiveness.",
     ]
+
+
+def _bundle_for(input_method):
+    data = json.loads(json.dumps(PHARMCAT_DATA))
+    if input_method is not None:
+        data["input_method"] = input_method
+    result = FHIRExportService(MagicMock()).export_pgx_report(
+        run_id="run-1",
+        patient_info={"id": "patient-1"},
+        pharmcat_data=data,
+        output_format="json",
+    )
+    assert result["success"], result
+    return json.loads(result["content"])
+
+
+def _extension(resource, url):
+    return [e for e in resource.get("extension", []) if e["url"] == url]
+
+
+def test_the_study_names_its_analysis_with_method_and_build():
+    """The IG's genomic-study-analysis: how the input became genotypes, the same
+    concept as each genotype's Observation.method, and the build they are stated on.
+    Validated with HAPI FHIR 9.0 and the IG loaded (2026-12-14): no errors; a copy
+    without the category, or with a statusReason, is refused by the profile."""
+    bundle = _bundle_for({"file_type": "gvcf"})
+    (study,) = _resources(bundle, "genomic-study")
+    (analysis,) = _resources(bundle, "genomic-study-analysis")
+    (link,) = _extension(study, GR + "genomic-study-analysis-ext")
+    full_urls = {e["fullUrl"]: e["resource"] for e in bundle["entry"]}
+    assert full_urls[link["valueReference"]["reference"]] is analysis
+
+    assert analysis["status"] == "completed"
+    assert analysis["category"]["coding"][0]["code"] == "laboratory"
+    assert analysis["subject"] == study["subject"]
+    (method,) = _extension(analysis, GR + "genomic-study-analysis-method-type")
+    (genotype,) = _resources(bundle, "genotype")[:1]
+    assert method["valueCodeableConcept"] == genotype["method"]
+    assert method["valueCodeableConcept"]["coding"][0]["code"] == "ngs-mps"
+    (build,) = _extension(analysis, GR + "genomic-study-analysis-genome-build")
+    assert build["valueCodeableConcept"]["coding"] == [
+        {"system": "http://loinc.org", "code": "LA26806-2", "display": "GRCh38"}
+    ]
+
+
+def test_an_unknown_input_leaves_the_method_out_and_keeps_the_build():
+    bundle = _bundle_for(None)
+    (analysis,) = _resources(bundle, "genomic-study-analysis")
+    assert not _extension(analysis, GR + "genomic-study-analysis-method-type")
+    assert _extension(analysis, GR + "genomic-study-analysis-genome-build")

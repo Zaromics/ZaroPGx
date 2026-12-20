@@ -743,12 +743,32 @@ class FHIRExportService:
                         }
                     )
 
-        # Create Genomic Study resource
+        # Create Genomic Study resource, and the analysis it ran: the IG's home for
+        # how the input was genotyped and against which build (input_method).
         genomic_study = self._create_genomic_study(
             pharmcat_data=pharmcat_data,
             patient_ref=patient_ref,
             run_id=run_id,
             resource_id=stable_id("genomic-study"),
+        )
+        analysis = self._create_genomic_study_analysis(
+            pharmcat_data=pharmcat_data,
+            patient_ref=patient_ref,
+            method=method,
+            performed=genomic_study["performedDateTime"],
+            resource_id=stable_id("genomic-study-analysis"),
+        )
+        genomic_study["extension"] = [
+            {
+                "url": terminology.EXT_GENOMIC_STUDY_ANALYSIS,
+                "valueReference": {"reference": f"urn:uuid:{analysis['id']}"},
+            }
+        ]
+        entries.append(
+            {
+                "fullUrl": f"urn:uuid:{analysis['id']}",
+                "resource": analysis,
+            }
         )
         entries.append(
             {
@@ -1765,6 +1785,64 @@ class FHIRExportService:
         }
 
         return study
+
+    def _create_genomic_study_analysis(
+        self,
+        pharmcat_data: Dict[str, Any],
+        patient_ref: str,
+        method: Optional[Dict[str, Any]],
+        performed: str,
+        resource_id: str,
+    ) -> Dict[str, Any]:
+        """The study's analysis (the IG's genomic-study-analysis profile).
+
+        It carries what Observation.method carries -- how the input became genotypes,
+        coded where the input type settles it (input_method) -- in the extension the IG
+        defines for it, and the genome build every genotype is stated against. That is
+        GRCh38 for every input: a GRCh37 file is lifted before anything is called.
+        """
+        extensions: List[Dict[str, Any]] = []
+        if method:
+            extensions.append(
+                {
+                    "url": terminology.EXT_ANALYSIS_METHOD_TYPE,
+                    "valueCodeableConcept": method,
+                }
+            )
+        extensions.append(
+            {
+                "url": terminology.EXT_ANALYSIS_GENOME_BUILD,
+                "valueCodeableConcept": {
+                    "coding": [
+                        {
+                            "system": terminology.LOINC,
+                            "code": terminology.VARIANT_ANSWERS["GRCh38"],
+                            "display": "GRCh38",
+                        }
+                    ]
+                },
+            }
+        )
+        return {
+            "resourceType": "Procedure",
+            "id": resource_id,
+            "meta": {"profile": [terminology.PROFILE_GENOMIC_STUDY_ANALYSIS]},
+            "extension": extensions,
+            "identifier": [self._resource_identifier(resource_id)],
+            "status": "completed",
+            # The profile fixes the category to "laboratory", as the study's.
+            "category": {
+                "coding": [
+                    {
+                        "system": terminology.OBSERVATION_CATEGORY,
+                        "code": "laboratory",
+                        "display": "Laboratory",
+                    }
+                ],
+            },
+            "subject": {"reference": patient_ref},
+            "performedDateTime": performed,
+        }
 
     def _create_diagnostic_report(
         self,

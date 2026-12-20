@@ -108,6 +108,7 @@ PROFILE_GENOMIC_REPORT = (
 PROFILE_GENOMIC_STUDY = (
     "http://hl7.org/fhir/uv/genomics-reporting/StructureDefinition/genomic-study"
 )
+PROFILE_GENOMIC_STUDY_ANALYSIS = "http://hl7.org/fhir/uv/genomics-reporting/StructureDefinition/genomic-study-analysis"
 PROFILE_GENOTYPE = (
     "http://hl7.org/fhir/uv/genomics-reporting/StructureDefinition/genotype"
 )
@@ -126,6 +127,10 @@ EXT_RECOMMENDED_ACTION = (
     "http://hl7.org/fhir/uv/genomics-reporting/StructureDefinition/recommended-action"
 )
 EXT_GENOMIC_STUDY_REFERENCE = "http://hl7.org/fhir/uv/genomics-reporting/StructureDefinition/genomic-study-reference"
+# The study's link to its analysis, and the analysis's own facts.
+EXT_GENOMIC_STUDY_ANALYSIS = "http://hl7.org/fhir/uv/genomics-reporting/StructureDefinition/genomic-study-analysis-ext"
+EXT_ANALYSIS_METHOD_TYPE = "http://hl7.org/fhir/uv/genomics-reporting/StructureDefinition/genomic-study-analysis-method-type"
+EXT_ANALYSIS_GENOME_BUILD = "http://hl7.org/fhir/uv/genomics-reporting/StructureDefinition/genomic-study-analysis-genome-build"
 EXT_WORKFLOW_RELATED_ARTIFACT = (
     "http://hl7.org/fhir/StructureDefinition/workflow-relatedArtifact"
 )
