@@ -1555,7 +1555,7 @@ async def startup_event():
  / /__/ /_/ / /  / /_/ / ____/ /_/ />  <  
 /____/\__,_/_/   \____/_/    \____/_/|_|  
 
-Welcome to ZaroPGx, an intelligent individual pharmacogenomic analysis pipeline
+Welcome to ZaroPGx, an individual pharmacogenomic analysis pipeline
                       
 =================== STARTUP COMPLETE ===================
 ZaroPGx is ready and listening for requests!
