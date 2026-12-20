@@ -305,6 +305,9 @@ services:
       - DATA_DIR=/data
       - ALIGN_REFERENCE=/reference/pypgx/pypgx_grch38.fasta
       - MAX_MEMORY=${MAX_MEMORY:-20g}
+      # FASTQ alignment's Spark steps (docs/user/configuration.md). Empty: the defaults.
+      - ALIGN_SPARK_THREADS=${ALIGN_SPARK_THREADS:-}
+      - ALIGN_SPARK_HEAP=${ALIGN_SPARK_HEAP:-}
       # The same value the app plans FASTQ uploads against (20 GiB unless .env sets
       # it); a mismatch would accept an upload this service then refuses.
       - FASTQ_MAX_UPLOAD_BYTES=${FASTQ_MAX_UPLOAD_BYTES:-21474836480}
