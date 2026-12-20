@@ -13,6 +13,7 @@ import argparse
 import bz2
 import gzip
 import json
+import logging
 import os
 import re
 import shlex
@@ -38,10 +39,9 @@ try:
 except Exception:
     pysam = None  # type: ignore
     _HAS_PYSAM = False
-    print(
-        "Warning: pysam not installed; header inspection will fall back to bcftools. "
-        "Install with: pip install pysam, or build it from source.",
-        file=sys.stderr,
+    logging.getLogger(__name__).warning(
+        "pysam not installed; header inspection will fall back to bcftools. "
+        "Install with: pip install pysam, or build it from source."
     )
 
 try:
@@ -50,7 +50,9 @@ try:
     BIOPYTHON_AVAILABLE = True
 except ImportError:
     BIOPYTHON_AVAILABLE = False
-    print("Warning: BioPython not available. FASTA/FASTQ support limited.")
+    logging.getLogger(__name__).warning(
+        "BioPython not available. FASTA/FASTQ support limited."
+    )
 
 # Environment caps (defaults: 1GB, 300s)
 DEFAULT_MAX_BYTES = int(os.getenv("MAX_HEADER_READ_BYTES", str(1_000_000_000)))
@@ -1132,8 +1134,6 @@ class GenomicHeaderInspector:
         except Exception as e:
             return {"error": f"Failed to read FASTA file: {str(e)}"}
 
-    # Removed legacy inspect_file/print_results; normalized API is inspect_header()
-
 
 def extract_raw_header_text(filepath: str) -> Optional[str]:
     """Return the raw textual header for supported formats.
@@ -1235,16 +1235,13 @@ Supported formats:
   - FASTQ/FQ files
   
 Examples:
-  python genomic_inspector.py sample.bam
-  python genomic_inspector.py variants.vcf.gz --verbose
-  python genomic_inspector.py sequences.fasta
+  python -m app.api.utils.header_inspector sample.bam
+  python -m app.api.utils.header_inspector variants.vcf.gz
+  python -m app.api.utils.header_inspector sequences.fasta
         """,
     )
 
     parser.add_argument("file", help="Genomic file to inspect")
-    parser.add_argument(
-        "-v", "--verbose", action="store_true", help="Show detailed header information"
-    )
 
     args = parser.parse_args()
 
