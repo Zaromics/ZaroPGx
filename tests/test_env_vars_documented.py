@@ -45,7 +45,13 @@ INTERNAL = {
     "VERSION_MANAGER_INCLUDE_ALL_COMPOSE",
 }
 
-EXEMPT = RUNTIME_INJECTED | SET_BY_COMPOSE | INTERNAL
+# Retired: read only to warn an older .env that still sets it that it does nothing
+# (auth_gate.py). Documented in configuration.md; not in the templates.
+RETIRED = {
+    "ZAROPGX_DEV_MODE",
+}
+
+EXEMPT = RUNTIME_INJECTED | SET_BY_COMPOSE | INTERNAL | RETIRED
 
 READS = re.compile(
     r"""(?:os\.getenv|os\.environ\.get|env_flag)\(\s*["']([A-Z][A-Z0-9_]*)["']"""
