@@ -53,9 +53,9 @@ genome downloader stages).
 ## Lint, as CI runs it
 
 ```bash
-uv tool run black==26.10.0 --check app tests
+uv tool run black==26.12.0 --check app tests
 uv tool run isort==9.0.2 --check-only --profile black app tests
-uv tool run flake8==7.4.1 --select=E9,F63,F7,F82 app tests docker scripts
+uv tool run flake8==7.5.0 --select=E9,F63,F7,F82 app tests docker scripts
 uv tool run --from shellcheck-py==0.11.0.1 shellcheck --severity=warning \
   bootstrap.sh start-docker.sh scripts/*.sh scripts/getrm/*.sh \
   pipelines/pgx/bin/input-args pipelines/pgx/bin/shared-path
@@ -86,7 +86,7 @@ brought up to date at app startup by `app/api/db_migrations.py`, which applies e
 `db/init/migrations/` once and records it in `schema_migrations`. For a schema change:
 
 1. Change `00_complete_database_schema.sql`, so fresh databases get it.
-2. Add the next numbered file, e.g. `db/init/migrations/07_<what>.sql`. It must be
+2. Add the next numbered file, e.g. `db/init/migrations/09_<what>.sql`. It must be
    idempotent: it also runs on fresh databases, which already have the change. Keep to
    plain statements; the applier splits the file on `;`.
 

@@ -105,7 +105,7 @@ these results terms of their own, or the risk rows go back to text.
 - **Profile:** `therapeutic-implication`
 - Categories "laboratory" and Genetics (`GE`)
 - Components include:
-  - **Medication assessed** (`51963-7`) — the drug's name, as text: PharmCAT names drugs by ClinPGx id, not RxNorm code
+  - **Medication assessed** (`51963-7`) — the drug's name as text, with its RxNorm code where `config/rxnorm_drugs.json` has one (PharmCAT names drugs by ClinPGx id)
   - **Conclusion text** (`conclusion-string`) — the first recommendation's text
 - `derivedFrom` the genotype observation(s) of the drug's genes, then the same genes'
   phenotype implications (section 4), matched by gene: the drug's implication cites each
@@ -186,6 +186,7 @@ The recommendation texts in the sample are illustrative, not PharmCAT's.
 |--------|-----|-------|
 | LOINC | `http://loinc.org` | Report, observation, component and Task input codes, each with its official display name |
 | SNOMED CT | `http://snomed.info/sct` | The genomic study's procedure code |
+| RxNorm | `http://www.nlm.nih.gov/research/umls/rxnorm` | Drugs, as medication assessed |
 | HGNC | `http://www.genenames.org` | Gene ids (`HGNC:2625`) |
 | HL7 Genomics IG | `http://hl7.org/fhir/uv/genomics-reporting/CodeSystem/tbd-codes-cs` | `therapeutic-implication`, `conclusion-string` |
 | HL7 terminology | `http://terminology.hl7.org/CodeSystem/observation-category`, `.../v2-0074` | Categories ("laboratory", Genetics) |
