@@ -711,7 +711,12 @@ Open:
   HTTP Basic credentials in the URL or a bearer token in `FHIR_SERVER_TOKEN`. Open: an EHR
   that issues tokens itself (SMART backend services, OAuth2 client credentials) needs
   ZaroPGx to obtain and refresh them; the page still pushes to whatever the setting names.
-- Explore Fasten as a bridge for import/export to HAPI FHIR
+- Explore Fasten as a bridge for import/export to HAPI FHIR. [ANSWERED Dec 2026: no]
+  Fasten On-Prem (github.com/fastenhealth/fasten-onprem, GPL-3.0) was archived read-only
+  on 2026-07-18; its last release, v1.1.3, is from October 2024. Its README: it "is not
+  able to import data from healthcare providers directly" and takes manual entry or
+  uploaded FHIR bundles; it names no FHIR export and no genomics. A ZaroPGx bundle could
+  be uploaded into it by hand, but it is not a maintained bridge to or from HAPI.
 - Export a GA4GH Phenopacket (schema v2, ISO 4454:2022) beside the FHIR bundle, for
   research, rare-disease tools and the individual, not hospitals. Not built yet. What fits
   the schema as designed:
