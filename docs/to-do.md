@@ -750,7 +750,8 @@ Open:
 
 - [DONE] Clean compose stack; prefer `compose.yml` naming and remove legacy `docker-compose.yml` if redundant
 - Implement CI/CD github action to dockerhub image build
-- Clean up deprecated flags
+- [DONE Dec 2026, chore/dev-mode-is-gone] Clean up deprecated flags. `ZAROPGX_DEV_MODE` was
+  the last: it is out of the templates and no longer read, except to warn an older `.env`.
 - [DONE Nov 2026, fix/downloader-global-noop] CI's flake8 syntax check covers `docker/`
   and `scripts/` too.
 

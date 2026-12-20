@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-os.environ.setdefault("ZAROPGX_DEV_MODE", "true")
 os.environ.setdefault("FHIR_EXPORT_ENABLED", "true")
 os.environ.setdefault("SECRET_KEY", "pytest-secret-key-not-for-production")
 os.environ.setdefault(
