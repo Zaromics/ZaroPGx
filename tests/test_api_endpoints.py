@@ -7,7 +7,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 # Ensure dev mode by default for tests (no auth)
-os.environ.setdefault("ZAROPGX_DEV_MODE", "true")
 # Ensure FHIR router is included
 os.environ.setdefault("FHIR_EXPORT_ENABLED", "true")
 os.environ.setdefault("SECRET_KEY", "pytest-secret-key-not-for-production")
