@@ -1019,6 +1019,12 @@ class FHIRExportService:
         if isinstance(other, dict) and other.get("fhir_note"):
             observation.setdefault("note", []).append({"text": other["fhir_note"]})
 
+        # CYP2D6 and CYP2A6, which only PyPGx calls (app/reports/single_caller.py):
+        # the same limitation the report prints beside the call.
+        alone = gene_data.get("single_caller")
+        if isinstance(alone, dict) and alone.get("fhir_note"):
+            observation.setdefault("note", []).append({"text": alone["fhir_note"]})
+
         # No phenotype here: the genotype profile has no place for one, and the
         # IG states it as a therapeutic implication of the genotype
         # (_create_phenotype_implication). It was a text component.
