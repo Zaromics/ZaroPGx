@@ -130,10 +130,13 @@ PATIENT_FIXTURE: Dict[str, Any] = {
 # And when each drug came to carry its RxNorm code (feat/fhir-rxnorm-drugs): codeine's,
 # 2670, four times. With the lookup switched off the bundle is the previous golden,
 # byte for byte.
-GOLDEN_JSON_SHA256 = "1f8418303feba94cdcde48efc87c04981b2fe80083a9ef831dedace605b86343"
-GOLDEN_JSON_BYTES = 27726
-GOLDEN_XML_SHA256 = "b0cdd5eef6650795f29a3d198a80760eb8926c8964b3cfd9882d3d183e0f6deb"
-GOLDEN_XML_BYTES = 27353
+# And when the study came to name its analysis (feat/fhir-genomic-study-analysis): one
+# Procedure more, with the IG's genomic-study-analysis profile and the GRCh38 build, and
+# the study's extension pointing to it. The census below differs by exactly those.
+GOLDEN_JSON_SHA256 = "1f4638ab6367eb7282e43a6d75161e23a76fc97066ef8d0450d1e4d946b0e688"
+GOLDEN_JSON_BYTES = 29427
+GOLDEN_XML_SHA256 = "916357292d5873067861c52dcc470a7fc79733a39650c7baa6fe6230f619cfa8"
+GOLDEN_XML_BYTES = 29007
 
 # Every terminology URI the pre-refactor bundle emitted, with its multiplicity.
 # Redundant with the digests above, but it fails readably: a wrong constant shows
@@ -144,20 +147,23 @@ GOLDEN_URI_CENSUS = {
     "http://hl7.org/fhir/uv/genomics-reporting/CodeSystem/tbd-codes-cs": 8,
     "http://hl7.org/fhir/uv/genomics-reporting/StructureDefinition/genomic-report": 1,
     "http://hl7.org/fhir/uv/genomics-reporting/StructureDefinition/genomic-study": 1,
+    "http://hl7.org/fhir/uv/genomics-reporting/StructureDefinition/genomic-study-analysis": 1,
+    "http://hl7.org/fhir/uv/genomics-reporting/StructureDefinition/genomic-study-analysis-ext": 1,
+    "http://hl7.org/fhir/uv/genomics-reporting/StructureDefinition/genomic-study-analysis-genome-build": 1,
     "http://hl7.org/fhir/uv/genomics-reporting/StructureDefinition/genomic-study-reference": 1,
     "http://hl7.org/fhir/uv/genomics-reporting/StructureDefinition/genotype": 3,
     "http://hl7.org/fhir/uv/genomics-reporting/StructureDefinition/medication-recommendation": 2,
     "http://hl7.org/fhir/uv/genomics-reporting/StructureDefinition/recommended-action": 2,
     "http://hl7.org/fhir/uv/genomics-reporting/StructureDefinition/therapeutic-implication": 4,
-    "http://loinc.org": 17,
+    "http://loinc.org": 18,
     "http://snomed.info/sct": 1,
-    "http://terminology.hl7.org/CodeSystem/observation-category": 8,
+    "http://terminology.hl7.org/CodeSystem/observation-category": 9,
     "http://terminology.hl7.org/CodeSystem/v2-0074": 8,
     "http://unitsofmeasure.org": 1,
     "http://www.genenames.org": 3,
     "http://www.nlm.nih.gov/research/umls/rxnorm": 4,
     "https://www.clinpgx.org/guidelineAnnotations": 1,
-    "urn:ietf:rfc:3986": 10,
+    "urn:ietf:rfc:3986": 11,
     "urn:zaropgx:patient-id": 1,
     "urn:zaropgx:report-id": 1,
 }
@@ -270,6 +276,7 @@ OFFICIAL_LOINC_DISPLAYS = {
     "104669-7": "CYP2D6 Activity Score in Blood or Tissue",
     "104665-5": "DPYD Activity Score in Blood or Tissue",
     "LA10317-8": "Intermediate metabolizer",
+    "LA26806-2": "GRCh38",
 }
 
 

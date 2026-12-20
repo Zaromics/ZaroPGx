@@ -128,6 +128,14 @@ these results terms of their own, or the risk rows go back to text.
 - Category "laboratory", which the profile fixes
 - Coded as SNOMED CT "Genetic test" (`405824009`)
 - `note` records the PharmCAT version used
+- An extension names its analysis (below)
+
+### 8. Procedure — Genomic Study Analysis
+- **Profile:** `genomic-study-analysis`
+- How the input became genotypes: the same concept each genotype carries in
+  `Observation.method`, coded sequencing (`ngs-mps`) or `microarray` where the input type
+  settles it and text only for an uploaded VCF or BCF; left out when the input is unknown
+- Genome build GRCh38 (LOINC `LA26806-2`), for every input: a GRCh37 file is lifted first
 
 ## Sending a bundle to a FHIR server
 
