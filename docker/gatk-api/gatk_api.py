@@ -1722,6 +1722,21 @@ def ensure_reference_dictionaries():
         else:
             logger.warning(f"Reference genome {genome_name} not found at {fasta_path}")
 
+# A variable whose name contains one of these may hold a secret; DATABASE_URL holds
+# the database password inside it.
+SECRET_NAME_PARTS = ("PASSWORD", "SECRET", "KEY", "TOKEN", "CREDENTIAL")
+
+
+def shareable_environment(environ):
+    """The environment without any variable that may hold a secret."""
+    return {
+        name: value
+        for name, value in environ.items()
+        if name.upper() != "DATABASE_URL"
+        and not any(part in name.upper() for part in SECRET_NAME_PARTS)
+    }
+
+
 @app.get("/diagnostic")
 async def diagnostic():
     """System, GATK, reference and job details for diagnosing this service."""
@@ -1734,8 +1749,7 @@ async def diagnostic():
             "memory": psutil.virtual_memory()._asdict() if 'psutil' in sys.modules else "psutil not available",
             "filesystem": {path: {"free": shutil.disk_usage(path).free, "total": shutil.disk_usage(path).total} 
                          for path in ["/data", "/tmp", "/app"] if os.path.exists(path)},
-            "environment_variables": {k: v for k, v in os.environ.items() 
-                                      if not k.lower() in ["password", "secret", "key", "token"]},
+            "environment_variables": shareable_environment(os.environ),
         }
         
         gatk_info = {}
