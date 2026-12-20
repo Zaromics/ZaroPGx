@@ -74,6 +74,7 @@ Steps by input type (`[...]` runs only when needed or enabled):
 | BAM | `[hla_typing]` → `pypgx_bam2vcf` → `pypgx_analysis`, with `[mtdna_analysis]` alongside → `pharmcat_analysis` |
 | CRAM, SAM | `gatk_cram_sam_to_bam`, then as BAM |
 | FASTQ | `gatk_alignment` (bwa-mem through GATK), then as BAM |
+| Genotype array | `header_analysis` → `array_to_vcf` (by rs identifier, onto PharmCAT's positions) → `pharmcat_analysis` → `report_generation`; no PyPGx, HLA or mtDNA |
 
 `mtdna_analysis` runs alongside the other steps and must finish before PharmCAT, which
 consumes its MT-RNR1 call. For

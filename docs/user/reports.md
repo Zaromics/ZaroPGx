@@ -304,7 +304,7 @@ them, ZaroPGx reports the gene as **not called** and names the alleles it could 
 assess, rather than printing a genotype and a phenotype that rest on positions your file
 does not cover.
 
-This is why it matters rather than being a technicality. AMP's own example: a patient
+AMP's own example: a patient
 carrying `rs7900194`, which defines *CYP2C9\*8* and is common in African-ancestry
 populations, tested on an assay without that variant "may be assigned a genotype of
 \*1/\*1 (normal function) rather than \*1/\*8, impacting the predicted phenotype and
@@ -317,7 +317,7 @@ What this does **not** do:
   carries, so some alleles are unassessable on any input, including a complete genome —
   that alone is not a reason to withhold a result, and it is reported separately.
 - It does not apply to genes for which AMP has published no minimum set. Those are
-  reported as before, and the report states how many of their positions were examined.
+  reported without it, and the report states how many of their positions were examined.
 - It does not change a gene PharmCAT itself left uncalled; that keeps PharmCAT's own
   reason.
 
@@ -385,7 +385,7 @@ back to PharmCAT's rows in the database: PharmCAT's genes only, so a gene with n
 regenerating the job's report writes the full bundle and the file again.
 
 Writing the files sends nothing anywhere. To put a job's results on a FHIR server, ask for
-it: `POST /fhir/push/workflow/{job_id}` sends the job's bundle to `FHIR_SERVER_URL`, in
+it, or set `FHIR_AUTO_PUSH=true` ({doc}`configuration`): `POST /fhir/push/workflow/{job_id}` sends the job's bundle to `FHIR_SERVER_URL`, in
 Compose the bundled HAPI FHIR server (`127.0.0.1:8090/fhir` on the host). Only a completed
 job is pushed (HTTP 409 for one that failed, was cancelled or is still running), and only
 one with a bundle: the bundle is written with the custom report, so a job run with that
@@ -405,7 +405,8 @@ may still be storing it; pushing again once it has finished is safe, since a pus
 the job's resources in place. The 502's `X-FHIR-Push-Outcome` header says which happened:
 `unreachable`, `refused` or `unknown`. The job is not affected either way. Credentials in
 `FHIR_SERVER_URL` (`user:password@`) are sent as HTTP Basic auth and never shown. Nothing
-is pushed when a job ends. Sending to an outside health record system is not supported.
+is pushed when a job ends unless `FHIR_AUTO_PUSH=true`. Sending to an outside health record
+system is not supported.
 
 On the web page, a finished job's results have a **Push to FHIR server** button while
 `HAPI_FHIR_ENABLED` and `FHIR_EXPORT_ENABLED` are both on. It makes the same request: it

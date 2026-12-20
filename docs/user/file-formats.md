@@ -15,7 +15,7 @@ title: Input formats
 | 23andMe, AncestryDNA | accepted, read onto PharmCAT's positions by rs identifier; most genes will not be callable | matched by rs identifier (no liftover) |
 | MyHeritage, FamilyTreeDNA, Living DNA, other rsID genotype tables, Illumina GenomeStudio reports | as 23andMe | matched by rs identifier (no liftover) |
 | PLINK (`.bed` + `.bim` + `.fam`, or `.ped` + `.map`) | as 23andMe; the files are uploaded together | read into one genotype table, then matched by rs identifier |
-| `.zip`, `.txt.gz`, `.csv.gz` holding one of the above | as what is inside | unpacked |
+| `.zip`, `.txt.gz`, `.csv.gz`, `.tsv.gz` holding one of the above | as what is inside | unpacked |
 | BED of regions, FASTA, T2T-CHM13 | refused, with the reason | |
 
 One data file per analysis; a FASTQ's two mates count as one, and so do a PLINK fileset's files.
@@ -25,7 +25,8 @@ is analyzed for the one named as the sample identifier. Index files (`.bai`, `.c
 indexes that file; if it does not, the page says so and the pipeline indexes the
 BAM itself. For every other input the pipeline makes its own index — a CRAM, SAM
 or FASTQ becomes a BAM that is indexed as it is written, and a VCF is indexed in
-moments. Only FASTQ has a size limit.
+moments. Only FASTQ has a size limit, and an archive that unpacks to more than 16 GB is
+refused.
 
 Every input then runs the same steps: PyPGx, mitochondrial calling (unless switched off),
 PharmCAT with PyPGx's and the other tools' calls as outside calls, and the reports.
@@ -103,8 +104,6 @@ The rename is a rename. Only the allele's *name* in the ALT column changes; the 
 
 Measured on a synthetic GRCh38 gVCF over PharmCAT's 1,226 positions (GATK 4.7.0.0): the renamed file genotypes clean in 2.3 seconds, 1,361 of its rows are reference calls and one is the variant the file carried, and no symbolic allele survives into the output.
 
-`bcftools convert --gvcf2vcf` is not used, having been measured and rejected twice: on a GATK gVCF it keeps the `<NON_REF>` alleles, and on a `<*>` one it keeps `<*>` on every row it writes — 86,227 rows from 1,225 blocks, one per base, because expanding a block is its purpose. PharmCAT refuses both outputs.
-
 Refused, with the reason:
 
 - **Reference blocks with no alternate allele at all** — ALT `.`, the block's extent in INFO `END`. This is what `bcftools call -g` writes, measured with bcftools 1.24:
@@ -113,7 +112,7 @@ Refused, with the reason:
   chr10  94762900  .  A  .  .  .  END=94762974;MIN_DP=30  GT:DP  0/0:30
   ```
 
-  Renaming is not available here: there is no allele to rename, and these blocks record no genotype likelihood for a non-reference allele (`GT:DP`, no `PL`), so `GenotypeGVCFs` has nothing to genotype. Supporting the shape means expanding the blocks over PharmCAT's positions without GATK — a different conversion, not yet built. Genotype the file with your caller's own tool and upload the VCF. Do not filter the reference blocks out by hand: that deletes your variants too.
+  Renaming is not available here: there is no allele to rename, and these blocks record no genotype likelihood for a non-reference allele (`GT:DP`, no `PL`), so `GenotypeGVCFs` has nothing to genotype. Genotype the file with your caller's own tool and upload the VCF. Do not filter the reference blocks out by hand: that deletes your variants too.
 - **A gVCF carrying no recognizable reference block** in the records that were read. Renaming cannot add an allele that is not there, and `GenotypeGVCFs` genotypes every record and stops on the first one without the allele *after* writing part of its output — so this is refused at upload rather than partway through a run.
 
 Every VCF caveat applies: no HLA typing, and degraded accuracy for *CYP2D6* and for structural and copy-number variants. One sample only.
@@ -203,19 +202,19 @@ Rows that cannot be carried are counted, not guessed at: a no-call (`--`), the `
 
 ### What you will and will not get
 
-**PyPGx does not run.** It calls copy number from read depth and a chip has no reads, so there is nothing for it to do — and running it would actively harm the result, which is the reason these files were refused for a long time. See below.
+**PyPGx does not run.** It calls copy number from read depth and a chip has no reads, so there is nothing for it to do — and running it would harm the result (below).
 
 **A gene is reported only where your file can determine it.** Where the file cannot assess an allele that the AMP/CAP minimum set for that gene requires, the gene is reported as not called, naming the alleles that were missed. See [Reports](reports.md#when-a-gene-is-not-called-because-the-test-could-not-see-enough-of-it).
 
 In practice a chip determines the genes defined by a single position — `ABCG2`, `IFNL3` and `VKORC1` among those PharmCAT reports — and declines the rest. Those three carry CPIC guidance (rosuvastatin and allopurinol; peginterferon; warfarin sensitivity), so the report is short rather than empty. `F2` and `F5` are called from a chip too, but PharmCAT's reporter carries no guideline annotation for them and so leaves them out of its gene section.
 
-### Why this was refused for so long
+### What a chip carries
 
 Neither 23andMe nor AncestryDNA publishes the content of its chip, so how many of PharmCAT's positions a file carries is counted from the file when it is read, and the report states it. Few of them are there: PharmCAT's maintainers describe consumer-array data as having "limited overlap with most of the gene definitions used by PharmCAT".
 
 The variants that define the common star alleles can be absent by name. 23andMe v5 files carry no `rs3892097` (`CYP2D6*4`, roughly 20% allele frequency in Europeans) and no `rs1065852` (`*10`, the most common East Asian allele); neither is on any revision of Illumina's Global Screening Array, which that chip is built on. The `UGT1A1*28` TA repeat (`rs3064744`) is not a sequence a chip reports at all. And no chip, by any method, can detect the gene duplications and deletions that decide the phenotype for *CYP2D6* and several other genes.
 
-**PharmCAT alone does not degrade honestly, measured.** Run through its own full pipeline on a 9-position array-derived VCF — preprocessor included, with neither assume-reference flag, and PyPGx nowhere in the run — PharmCAT declined every gene it had no position for, but reported `CYP2C9 *1/*1, Normal Metabolizer, Activity Score 2.0` from 2 of that gene's 88 defining positions, and `CYP2C19 *2/*2, Poor Metabolizer` from 2 of 35. A gene it sees a little of gets a confident verdict. ZaroPGx now withholds such a verdict itself, against the AMP/CAP minimum allele set for the gene — see [Reports](reports.md#when-a-gene-is-not-called-because-the-test-could-not-see-enough-of-it).
+**PharmCAT alone does not degrade honestly, measured.** Run through its own full pipeline on a 9-position array-derived VCF — preprocessor included, with neither assume-reference flag, and PyPGx nowhere in the run — PharmCAT declined every gene it had no position for, but reported `CYP2C9 *1/*1, Normal Metabolizer, Activity Score 2.0` from 2 of that gene's 88 defining positions, and `CYP2C19 *2/*2, Poor Metabolizer` from 2 of 35. A gene it sees a little of gets a confident verdict. ZaroPGx withholds such a verdict itself, against the AMP/CAP minimum allele set for the gene — see [Reports](reports.md#when-a-gene-is-not-called-because-the-test-could-not-see-enough-of-it).
 
 PyPGx makes it worse rather than causing it. ZaroPGx runs PyPGx too and hands its calls to PharmCAT as outside calls, and an outside call overrides a no-call. PyPGx's maintainer, on array input ([pypgx#142](https://github.com/sbslee/pypgx/issues/142)): missing loci "will be falsely treated as homozygous reference even though there might be variants." So a 23andMe v5 file with no `rs3892097` yields `CYP2D6 *1/*1`, and the report tells a `CYP2D6 *4/*4` poor metabolizer they metabolize codeine and tamoxifen normally. That is a confident wrong answer, not an incomplete one.
 
@@ -225,7 +224,7 @@ Upload sequencing data for a complete result, in a format from the table at the 
 
 ### Other genotype exports
 
-MyHeritage, FamilyTreeDNA, Living DNA, Genes for Good, DNA.Land, SelfDecode, WeGene and tellmeGen raw-data downloads are read the same way, by rs identifier. Upload the download as the vendor gave it: a `.zip` is opened and the one genotype file in it analyzed, and FamilyTreeDNA's `.csv.gz` is unpacked. The vendor is read from the file's own first lines, so the plan and the report name it. Several of these vendors write exactly 23andMe's column header, and until 0.4.6 their files were taken for 23andMe's and quoted 23andMe's chip coverage.
+MyHeritage, FamilyTreeDNA, Living DNA, Genes for Good, DNA.Land, SelfDecode, WeGene and tellmeGen raw-data downloads are read the same way, by rs identifier. Upload the download as the vendor gave it: a `.zip` is opened and the one genotype file in it analyzed, and FamilyTreeDNA's `.csv.gz` is unpacked. The vendor is read from the file's own first lines, so the plan and the report name it.
 
 A file's own coverage is counted when it is read and stated in the report.
 
@@ -258,4 +257,4 @@ The report counts both.
   nothing about calling accuracy: there is no public GRCh37 alignment here to call a real
   one from.
 - **GRCh37/hg19 BAM, CRAM or SAM** — **not accepted.** Liftover converts variants that have already been called. Aligned reads are analyzed by calling variants out of them first, and that call reads each gene from its GRCh38 position — on GRCh37 reads those positions are wrong (GRCh38's *CYP2D6* window sits roughly 400 kb from GRCh37's), so you would get star alleles that are not yours rather than an error. Call variants against GRCh37/hg19 yourself and upload the VCF, or realign the reads to GRCh38/hg38.
-- **T2T-CHM13 (any format)** — **detected and refused for now; support is in development.** ZaroPGx reads the assembly out of the file's own contig lengths, or out of its `##reference=` line, and declines the upload. Nothing downstream would catch a CHM13 file: PharmCAT's preprocessor normalizes against GRCh38.p13 without checking which assembly the input is on, and `bcftools norm -c ws` *swaps* a mismatched reference allele rather than failing — so the report would carry confidently wrong star alleles. There is no automatic liftover for it, and doing one yourself is not a workaround either: the published T2T chains exclude GRCh38's alternate haplotype contigs, so *GSTT1* (on `chr22_KI270879v1_alt`) cannot come across at all, only about 60% of T2T's segmental duplications have a clear GRCh38 orthologue — the *CYP2D6*/*CYP2D7*/*CYP2D8* cluster is one such region — and no published work characterises *CYP2D6* or *CYP2C19* in CHM13. Call your variants against GRCh38/hg38, or realign to it, and upload that.
+- **T2T-CHM13 (any format)** — **detected and refused.** ZaroPGx reads the assembly out of the file's own contig lengths, or out of its `##reference=` line, and declines the upload. Nothing downstream would catch a CHM13 file: PharmCAT's preprocessor normalizes against GRCh38.p13 without checking which assembly the input is on, and `bcftools norm -c ws` *swaps* a mismatched reference allele rather than failing — so the report would carry confidently wrong star alleles. There is no automatic liftover for it, and doing one yourself is not a workaround either: the published T2T chains exclude GRCh38's alternate haplotype contigs, so *GSTT1* (on `chr22_KI270879v1_alt`) cannot come across at all, only about 60% of T2T's segmental duplications have a clear GRCh38 orthologue — the *CYP2D6*/*CYP2D7*/*CYP2D8* cluster is one such region — and no published work characterises *CYP2D6* or *CYP2C19* in CHM13. Call your variants against GRCh38/hg38, or realign to it, and upload that.
