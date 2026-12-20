@@ -6,8 +6,7 @@ Three things are pinned down here:
    stamps, and that a token it did not mint is rejected (expired, re-signed,
    tampered, or "alg": "none").
 
-2. ``OptionalOAuth2PasswordBearer`` - header parsing with
-   ``ZAROPGX_DEV_MODE=false``, which no existing test exercises.
+2. ``optional_oauth2_scheme`` - header parsing.
 
 3. ``get_optional_user`` - which returns the literal string ``"test"`` for a
    missing token, a missing ``sub`` claim, and any JWTError, *including in
@@ -37,19 +36,12 @@ from app.api.utils.security import (
     ACCESS_TOKEN_EXPIRE_MINUTES,
     ALGORITHM,
     SECRET_KEY,
-    OptionalOAuth2PasswordBearer,
     create_access_token,
     get_optional_user,
     optional_oauth2_scheme,
 )
 
 OTHER_SECRET = "an-attacker-controlled-signing-key"
-
-
-@pytest.fixture
-def prod_mode(monkeypatch):
-    """Leave development mode, which conftest turns on for the whole suite."""
-    monkeypatch.setenv("ZAROPGX_DEV_MODE", "false")
 
 
 def _request(**headers) -> Request:
@@ -208,61 +200,43 @@ def test_malformed_tokens_are_rejected(garbage):
 
 
 # ---------------------------------------------------------------------------
-# OptionalOAuth2PasswordBearer
+# optional_oauth2_scheme
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.asyncio
-async def test_scheme_returns_none_in_dev_mode_even_with_a_valid_header(monkeypatch):
-    monkeypatch.setenv("ZAROPGX_DEV_MODE", "true")
+@pytest.mark.parametrize("value", ["true", "false", None])
+async def test_dev_mode_no_longer_changes_what_the_scheme_reads(monkeypatch, value):
+    """ZAROPGX_DEV_MODE used to make the scheme ignore a valid header and the user
+    always "test". Nothing read the name, so it changed nothing observable, and the
+    flag is gone; auth_gate still warns an upgrader who sets it false."""
+    if value is None:
+        monkeypatch.delenv("ZAROPGX_DEV_MODE", raising=False)
+    else:
+        monkeypatch.setenv("ZAROPGX_DEV_MODE", value)
     token = create_access_token({"sub": "alice"})
     assert (
-        await optional_oauth2_scheme(_request(Authorization=f"Bearer {token}")) is None
+        await optional_oauth2_scheme(_request(Authorization=f"Bearer {token}")) == token
     )
+    assert await get_optional_user(token=token) == "alice"
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("value", ["true", "True", "TRUE"])
-async def test_scheme_dev_mode_flag_is_case_insensitive(monkeypatch, value):
-    monkeypatch.setenv("ZAROPGX_DEV_MODE", value)
-    assert await optional_oauth2_scheme(_request(Authorization="Bearer tok")) is None
-
-
-@pytest.mark.asyncio
-async def test_scheme_defaults_to_dev_mode_when_unset(monkeypatch):
-    monkeypatch.delenv("ZAROPGX_DEV_MODE", raising=False)
-    assert await optional_oauth2_scheme(_request(Authorization="Bearer tok")) is None
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("value", ["1", "yes", "on", "dev", " true"])
-async def test_scheme_only_the_literal_true_enables_dev_mode(monkeypatch, value):
-    """Trap worth pinning: only "true" counts, everything else is production.
-
-    ZAROPGX_DEV_MODE=1 in a .env file reads as *not* dev mode here, which is the
-    opposite of what an operator writing "1" would expect.  auth_gate.py parses
-    the same variable the same way, so at least the two agree.
-    """
-    monkeypatch.setenv("ZAROPGX_DEV_MODE", value)
-    assert await optional_oauth2_scheme(_request(Authorization="Bearer tok")) == "tok"
-
-
-@pytest.mark.asyncio
-async def test_scheme_extracts_bearer_token_in_production(prod_mode):
+async def test_scheme_extracts_bearer_token_in_production():
     assert await optional_oauth2_scheme(_request(Authorization="Bearer tok-123")) == (
         "tok-123"
     )
 
 
 @pytest.mark.asyncio
-async def test_scheme_bearer_keyword_is_case_insensitive(prod_mode):
+async def test_scheme_bearer_keyword_is_case_insensitive():
     assert await optional_oauth2_scheme(_request(Authorization="bearer tok-123")) == (
         "tok-123"
     )
 
 
 @pytest.mark.asyncio
-async def test_scheme_returns_none_without_an_authorization_header(prod_mode):
+async def test_scheme_returns_none_without_an_authorization_header():
     # auto_error=False is the whole point of the subclass: no 401 is raised.
     assert await optional_oauth2_scheme(_request()) is None
 
@@ -271,18 +245,17 @@ async def test_scheme_returns_none_without_an_authorization_header(prod_mode):
 @pytest.mark.parametrize(
     "header", ["Basic dXNlcjpwYXNz", "Token tok-123", "tok-123", ""]
 )
-async def test_scheme_returns_none_for_non_bearer_authorization(prod_mode, header):
+async def test_scheme_returns_none_for_non_bearer_authorization(header):
     assert await optional_oauth2_scheme(_request(Authorization=header)) is None
 
 
 @pytest.mark.asyncio
-async def test_scheme_bearer_without_a_value_yields_empty_string(prod_mode):
+async def test_scheme_bearer_without_a_value_yields_empty_string():
     """Boundary: "Bearer" alone is not None, so downstream gets "" to decode."""
     assert await optional_oauth2_scheme(_request(Authorization="Bearer")) == ""
 
 
 def test_scheme_never_auto_errors():
-    assert OptionalOAuth2PasswordBearer(tokenUrl="token").auto_error is False
     assert optional_oauth2_scheme.auto_error is False
     # The plain oauth2_scheme exported alongside it must be non-raising too.
     assert security.oauth2_scheme.auto_error is False
@@ -294,40 +267,31 @@ def test_scheme_never_auto_errors():
 
 
 @pytest.mark.asyncio
-async def test_get_optional_user_returns_test_in_dev_mode(monkeypatch):
-    monkeypatch.setenv("ZAROPGX_DEV_MODE", "true")
-    token = create_access_token({"sub": "alice"})
-    # Dev mode short-circuits before the token is even looked at.
-    assert await get_optional_user(token=token) == "test"
-    assert await get_optional_user(token=None) == "test"
-
-
-@pytest.mark.asyncio
-async def test_get_optional_user_returns_the_subject_of_a_valid_token(prod_mode):
+async def test_get_optional_user_returns_the_subject_of_a_valid_token():
     token = create_access_token({"sub": "alice"})
     assert await get_optional_user(token=token) == "alice"
 
 
 @pytest.mark.asyncio
-async def test_get_optional_user_falls_back_to_test_without_a_token(prod_mode):
+async def test_get_optional_user_falls_back_to_test_without_a_token():
     # Deliberate and deferred - see BACKLOG 419 and this module's docstring.
     assert await get_optional_user(token=None) == "test"
 
 
 @pytest.mark.asyncio
-async def test_get_optional_user_falls_back_to_test_without_a_sub_claim(prod_mode):
+async def test_get_optional_user_falls_back_to_test_without_a_sub_claim():
     token = create_access_token({"scope": "reports:read"})
     assert await get_optional_user(token=token) == "test"
 
 
 @pytest.mark.asyncio
-async def test_get_optional_user_falls_back_to_test_on_an_expired_token(prod_mode):
+async def test_get_optional_user_falls_back_to_test_on_an_expired_token():
     token = create_access_token({"sub": "alice"}, timedelta(minutes=-1))
     assert await get_optional_user(token=token) == "test"
 
 
 @pytest.mark.asyncio
-async def test_get_optional_user_rejects_a_token_signed_with_another_key(prod_mode):
+async def test_get_optional_user_rejects_a_token_signed_with_another_key():
     """The identity in a forged token must never come back out."""
     forged = jwt.encode(
         {"sub": "attacker", "exp": datetime.now(timezone.utc) + timedelta(hours=1)},
@@ -338,7 +302,7 @@ async def test_get_optional_user_rejects_a_token_signed_with_another_key(prod_mo
 
 
 @pytest.mark.asyncio
-async def test_get_optional_user_rejects_an_unsigned_token(prod_mode):
+async def test_get_optional_user_rejects_an_unsigned_token():
     unsigned = "{}.{}.".format(
         _b64({"alg": "none", "typ": "JWT"}),
         _b64(
@@ -355,5 +319,5 @@ async def test_get_optional_user_rejects_an_unsigned_token(prod_mode):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("garbage", ["", "not-a-token", "a.b.c"])
-async def test_get_optional_user_never_raises_on_garbage(prod_mode, garbage):
+async def test_get_optional_user_never_raises_on_garbage(garbage):
     assert await get_optional_user(token=garbage) == "test"
