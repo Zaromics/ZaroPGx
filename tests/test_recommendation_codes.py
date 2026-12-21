@@ -94,6 +94,23 @@ def test_a_reviewed_row_with_a_code_outside_the_five_is_refused():
     raise AssertionError("bad code accepted")
 
 
+def test_a_reviewed_row_with_the_wrong_display_is_refused():
+    row = {**REVIEWED["entries"][0], "display": "Try another drug"}
+    _refuses({"entries": [row]})
+
+
+def test_a_reviewed_row_with_a_whitespace_display_is_refused():
+    row = {**REVIEWED["entries"][0], "display": "   "}
+    _refuses({"entries": [row]})
+
+
+def test_a_reviewed_row_with_no_display_returns_the_official_one():
+    row = {
+        key: value for key, value in REVIEWED["entries"][0].items() if key != "display"
+    }
+    assert code_for(row["text"], {"entries": [row]}) == _REVIEWED_ANSWER
+
+
 def test_a_reviewed_row_with_no_code_is_refused():
     row = {
         key: value for key, value in REVIEWED["entries"][0].items() if key != "loinc"

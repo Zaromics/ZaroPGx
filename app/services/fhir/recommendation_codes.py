@@ -83,6 +83,11 @@ def _validate_entry(entry: object) -> None:
         raise ValueError(
             f"LOINC code {loinc!r} is not one of the five medication answers"
         )
+    if "display" in entry and entry["display"] != _ANSWERS[loinc]:
+        raise ValueError(
+            f"reviewed recommendation display {entry['display']!r} "
+            f"is not the LOINC answer for {loinc}"
+        )
 
 
 def _entries(table: object) -> list:
@@ -128,8 +133,5 @@ def code_for(text: str, table: dict | None = None) -> dict | None:
             continue
         if normalize_recommendation_text(entry["text"]) != key:
             continue
-        display = entry.get("display")
-        if not isinstance(display, str) or not display:
-            display = _ANSWERS[entry["loinc"]]
-        return {"code": entry["loinc"], "display": display}
+        return {"code": entry["loinc"], "display": _ANSWERS[entry["loinc"]]}
     return None
