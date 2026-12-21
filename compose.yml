@@ -7,7 +7,7 @@ services:
   # ~~~~~~~~~~MAIN APP~~~~~~~~~~
   app:
     # Default: pull the published image. Fallback: `docker compose build` builds locally.
-    image: zaromicsresearch/zaropgx-app:0.4.7
+    image: zaromicsresearch/zaropgx-app:0.4.8
     platform: linux/amd64
     build:
       context: .
@@ -18,7 +18,7 @@ services:
       # host knows (`git rev-parse HEAD`); absent, the stamp says unknown and nothing
       # is claimed.
       args:
-        ZAROPGX_TAG: 0.4.7
+        ZAROPGX_TAG: 0.4.8
         ZAROPGX_COMMIT: ${ZAROPGX_COMMIT:-unknown}
     container_name: pgx_app
     restart: unless-stopped
@@ -105,7 +105,7 @@ services:
 
   # Reference material downloader service
   genome-downloader:
-    image: zaromicsresearch/zaropgx-genome-downloader:0.4.7
+    image: zaromicsresearch/zaropgx-genome-downloader:0.4.8
     platform: linux/amd64
     build:
       context: .
@@ -150,7 +150,7 @@ services:
 
   # PharmCAT Service Wrapper - combines JAR and API
   pharmcat:
-    image: zaromicsresearch/zaropgx-pharmcat:0.4.7
+    image: zaromicsresearch/zaropgx-pharmcat:0.4.8
     platform: linux/amd64
     build:
       context: .
@@ -277,7 +277,7 @@ services:
 
   # GATK Service Wrapper
   gatk-api:
-    image: zaromicsresearch/zaropgx-gatk-api:0.4.7
+    image: zaromicsresearch/zaropgx-gatk-api:0.4.8
     platform: linux/amd64
     build:
       context: .
@@ -341,7 +341,7 @@ services:
 
   # PyPGx Service Wrapper
   pypgx:
-    image: zaromicsresearch/zaropgx-pypgx:0.4.7
+    image: zaromicsresearch/zaropgx-pypgx:0.4.8
     platform: linux/amd64
     build:
       context: .
@@ -395,7 +395,7 @@ services:
   # submits an HLA job itself. Do not prune this service on the strength of the
   # app's references alone.
   zarohla:
-    image: zaromicsresearch/zaropgx-zarohla:0.4.7
+    image: zaromicsresearch/zaropgx-zarohla:0.4.8
     platform: linux/amd64
     build:
       context: .
@@ -435,7 +435,7 @@ services:
   # upstream's Nextflow pipeline -- that needs a mounted Docker socket, the
   # thing that got the hlatyping service below disabled.
   mtdna:
-    image: zaromicsresearch/zaropgx-mtdna:0.4.7
+    image: zaromicsresearch/zaropgx-mtdna:0.4.8
     platform: linux/amd64
     build:
       context: .
@@ -537,7 +537,7 @@ services:
   # Nextflow executor orchestrating the ZaroPGx pipeline
   nextflow:
     # CORE pipeline orchestrator — the app submits every analysis here (USE_NEXTFLOW=True).
-    image: zaromicsresearch/zaropgx-nextflow:0.4.7
+    image: zaromicsresearch/zaropgx-nextflow:0.4.8
     platform: linux/amd64
     build:
       context: .
