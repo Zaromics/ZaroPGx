@@ -74,6 +74,7 @@ COPY docker/pypgx/read_phase.py docker/pypgx/unlisted_variants.py /app/
 COPY docker/pypgx/setup_pypgx.sh docker/pypgx/pypgx_bundle.sh /app/
 COPY app/utils/job_client.py /job-client/
 COPY app/utils/shared_input.py /job-client/
+COPY app/utils/reference_layout.py config/references.json /job-client/
 
 # Make the setup script executable
 RUN chmod +x /app/setup_pypgx.sh

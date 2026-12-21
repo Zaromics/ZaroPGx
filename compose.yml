@@ -108,8 +108,8 @@ services:
     image: zaromicsresearch/zaropgx-genome-downloader:0.4.7
     platform: linux/amd64
     build:
-      context: ./docker/genome-downloader
-      dockerfile: Dockerfile.downloader
+      context: .
+      dockerfile: docker/genome-downloader/Dockerfile.downloader
     container_name: pgx_genome_downloader
     restart: unless-stopped
     volumes:
@@ -117,7 +117,7 @@ services:
     environment:
       - DOWNLOAD_ON_STARTUP=${DOWNLOAD_ON_STARTUP:-true}
       - DOWNLOAD_RETRY_DELAYS=${DOWNLOAD_RETRY_DELAYS:-30,120}
-      # The CRAM reference cache (/reference/ref_cache, REF_PATH below): 3.2 GB
+      # The CRAM reference cache (/reference/cram-cache, REF_PATH below): 3.2 GB
       # fetched, 5.3 GB kept. Off only where no CRAM is read (compose.e2e.yml).
       - REF_CACHE_ENABLED=${REF_CACHE_ENABLED:-true}
       # The annotation the check for variants no allele definition lists reads
@@ -162,9 +162,9 @@ services:
     restart: unless-stopped
     volumes:
       - ./data:/data
-      # Reference genome cache ONLY — must not mask /pharmcat or image upgrades
-      # are frozen under the old pipeline binary. start.sh links refs into /pharmcat.
-      - pharmcat-references:/pharmcat-references
+      # PharmCAT's GRCh38, which the genome downloader stages; start.sh links it into
+      # /pharmcat, where pharmcat_pipeline looks for it.
+      - ./reference:/reference:ro
     ports:
       # FastAPI
       - "${INTERNAL_BIND_ADDRESS:-127.0.0.1}:5001:5000"
@@ -173,8 +173,6 @@ services:
       - JAVA_OPTS=${JAVA_OPTS:--Xmx4g}
       - PHARMCAT_LOG_LEVEL=${PHARMCAT_LOG_LEVEL:-DEBUG}
       - PHARMCAT_VERSION=3.5.1
-      - PHARMCAT_REF_CACHE=/pharmcat-references
-      - PHARMCAT_REFERENCE_DIR=/pharmcat
       - PHARMCAT_TEE=true
       - PHARMCAT_ABSENT_TO_REF=${PHARMCAT_ABSENT_TO_REF:-false}
       - PHARMCAT_UNSPECIFIED_TO_REF=${PHARMCAT_UNSPECIFIED_TO_REF:-false}
@@ -290,7 +288,7 @@ services:
       # The FASTQ lane's reference + its aligner's index (~8 GB). Host-side
       # because PyPGx's no-ALT-except-GSTT1 rule disqualifies every prebuilt index,
       # so it is built once by scripts/build-align-index.sh rather than baked in.
-      - ${ZAROPGX_ALIGN_REFERENCE:-./reference/pypgx}:/reference/pypgx:ro
+      - ${ZAROPGX_ALIGN_REFERENCE:-./reference/GRCh38/align}:/reference/GRCh38/align:ro
     environment:
       # Decoding a CRAM without a FASTA for a contig, htslib looks the sequence up
       # by MD5 in REF_PATH, and some htslib versions default that to EBI's server.
@@ -303,10 +301,9 @@ services:
       # it when it holds every contig with reads, so a CRAM written against either
       # build reads with its own sequences.
       # tests/test_no_external_service_defaults.py pins it.
-      - REF_PATH=/reference/ref_cache/%2s/%2s/%s
+      - REF_PATH=/reference/cram-cache/%2s/%2s/%s
       - REFERENCE_DIR=/reference
       - DATA_DIR=/data
-      - ALIGN_REFERENCE=/reference/pypgx/pypgx_grch38.fasta
       - MAX_MEMORY=${MAX_MEMORY:-20g}
       # FASTQ alignment: the aligner (bwa unless set), and the Spark steps' threads and
       # heap when it is spark (docs/user/configuration.md). Empty: the defaults.
@@ -355,7 +352,7 @@ services:
       - ./config:/app/config
     environment:
       # Local-only, never EBI: see gatk-api.
-      - REF_PATH=/reference/ref_cache/%2s/%2s/%s
+      - REF_PATH=/reference/cram-cache/%2s/%2s/%s
       - DATA_DIR=/data
       - REFERENCE_DIR=/reference
       - PYPGX_MAX_PARALLEL_GENES=${PYPGX_MAX_PARALLEL_GENES:-8}
@@ -402,7 +399,7 @@ services:
     restart: unless-stopped
     environment:
       # Local-only, never EBI: see gatk-api.
-      - REF_PATH=/reference/ref_cache/%2s/%2s/%s
+      - REF_PATH=/reference/cram-cache/%2s/%2s/%s
       - DATA_DIR=/data
       - JOB_API_BASE=http://app:8000/api/v1
       # The BAM->FASTQ conversion is the biggest write in the stack (a whole WGS
@@ -442,7 +439,7 @@ services:
     restart: unless-stopped
     environment:
       # Local-only, never EBI: see gatk-api.
-      - REF_PATH=/reference/ref_cache/%2s/%2s/%s
+      - REF_PATH=/reference/cram-cache/%2s/%2s/%s
       - DATA_DIR=/data
       - JOB_API_BASE=http://app:8000/api/v1
     volumes:
@@ -599,8 +596,6 @@ volumes:
   # Note: fhir-data volume defined but fhir-server uses bind mount ./data/fhir-data
   # Consider using this named volume for production deployments
   fhir-data:
-    driver: local
-  pharmcat-references:
     driver: local
 
 

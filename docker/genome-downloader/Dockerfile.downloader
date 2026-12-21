@@ -18,6 +18,8 @@ RUN uv pip install --system fastapi==0.168.0 starlette==1.10.0 pydantic==2.14.4 
 
 WORKDIR /app
 
-COPY . /app/
+# Built from the repository root, for the reference manifest every service shares.
+COPY docker/genome-downloader/downloader_api.py docker/genome-downloader/annotation_bundle.py /app/
+COPY app/utils/reference_layout.py config/references.json /job-client/
 
 CMD ["python", "downloader_api.py"] 

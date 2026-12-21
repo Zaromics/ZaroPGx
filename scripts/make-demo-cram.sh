@@ -52,8 +52,8 @@ IMAGE="${ZAROPGX_DEMO_IMAGE:-zaromicsresearch/zaropgx-gatk-api:0.4.7}"
 DOCKER="${DOCKER:-docker}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 
-if [ ! -f "${REFERENCE}/ref_cache/.ref_cache_1kg_analysis_set.done" ]; then
-  echo "The 1000 Genomes analysis set is not in ${REFERENCE}/ref_cache: start the stack" >&2
+if [ ! -f "${REFERENCE}/cram-cache/.ref_cache_1kg_analysis_set.done" ]; then
+  echo "The 1000 Genomes analysis set is not in ${REFERENCE}/cram-cache: start the stack" >&2
   echo "and let the genome downloader cache it, or set ZAROPGX_REFERENCE." >&2
   exit 1
 fi
@@ -122,7 +122,7 @@ fi
 
 echo "==> Cutting ${SOURCE}"
 $DOCKER run --rm ${MOUNTS[@]+"${MOUNTS[@]}"} -v "$ABS_REF":/reference:ro -v "$WORK":/work \
-  -e 'REF_PATH=/reference/ref_cache/%2s/%2s/%s' -w /work --entrypoint bash "$IMAGE" -c '
+  -e 'REF_PATH=/reference/cram-cache/%2s/%2s/%s' -w /work --entrypoint bash "$IMAGE" -c '
 set -euo pipefail
 SOURCE="$1"
 LABEL="$2"

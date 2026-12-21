@@ -261,7 +261,7 @@ The report counts both.
 - **GRCh37/hg19 gVCF** — **accepted**, and genotyped before it is lifted. PharmCAT's position list exists in GRCh38 coordinates only, so it is expressed in GRCh37 once (cached, and re-derived whenever PharmCAT's list changes), the reference-confidence pass runs over positions your file actually contains, and the result is lifted to GRCh38 afterwards — the same liftover a GRCh37 VCF takes. All of PharmCAT's positions lift in both directions; if any ever failed to, the conversion refuses rather than genotyping over a partial list. One thing is given up: PyPGx's gene regions are GRCh38, so its coverage is not read from your reference blocks and its genes are checked for genotypes instead, as for an uploaded VCF.
   Measured end to end (2026-11-14) on a gVCF built over PharmCAT's own positions in GRCh37:
   the projection was derived and cached as `pharmcat_positions.GRCh37.<digest>.vcf` with
-  **1,226 of 1,226** positions, the file was genotyped against `ucsc.hg19.fasta`, and the
+  **1,226 of 1,226** positions, the file was genotyped against UCSC hg19, and the
   result lifted back with **1,175 variants lifted, 0 dropped as unliftable** — the file
   carrying 1,175 of the 1,226 positions, the rest being indels it did not represent. The
   same list lifted independently with Picard gives 1,226 of 1,226, none rejected. That file

@@ -38,11 +38,23 @@ Each `build:` section in `compose.yml` builds the same image from source.
 | Host path | Mounted at | Holds |
 |---|---|---|
 | `./data` | `/data` (app, nextflow, sidecars) | uploads, per-job reports, scratch (`data/temp`), version manifests (`data/versions`), progress logs |
-| `./reference` | `/reference` | reference genomes and indexes, chain files, the CRAM reference cache |
+| `./reference` | `/reference` (pharmcat, zarohla and mtdna read-only) | the reference tree: every path in it is in `config/references.json` (below) |
 | `./` | `/app` (app), `/workspace` (nextflow) | the working tree: the app and the pipeline run the checked-out code |
 | volume `pgdata` | `/var/lib/postgresql` (db) | the database |
-| volume `pharmcat-references` | `/pharmcat-references` (pharmcat) | PharmCAT's GRCh38 reference, downloaded on first start |
 | `./docker/fhir-server/packages` | `/fhir-packages` (fhir-server, read-only) | the HL7 Genomics Reporting IG and its dependencies, which HAPI installs (below) |
+
+### The reference tree
+
+`config/references.json` names every file and folder under `reference/`: its path, its
+genome build, where it is downloaded from and the SHA-256 it is pinned by, and which
+services read it. Each build has its own folder (`GRCh38/ucsc`, `GRCh38/align`,
+`GRCh38/pharmcat`, `GRCh37/ucsc`, `GRCh37/1000g`); what spans builds sits beside them
+(`liftover/`, `pharmcat/`, `annotation/`, `cram-cache/`). Services look paths up through
+`app/utils/reference_layout.py`, which the images copy into `/job-client/` with the
+manifest, and a test fails on a `/reference/...` path written into the code. The genome
+downloader writes `reference/README.md` from the manifest. On its first start it moves a
+tree laid out the way 0.4.7 and earlier laid it out into this one, leaving a link at each
+old name, so an earlier release still finds its files.
 
 Reports go to `/data/reports/<patient_id>/<job_id>/`. `zarohla` and `mtdna` run as uid 999,
 so `start-docker.sh` makes `data/temp` and `data/versions` world-writable (sticky) for them.

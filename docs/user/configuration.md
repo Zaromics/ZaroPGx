@@ -93,7 +93,7 @@ have no effect, and the app names any it finds when it starts.
 |---|---|---|
 | `ZAROPGX_SCRATCH` | `./data/temp` | Where ZaroHLA works. HLA typing a whole genome needs tens of GB; point this at a large disk if `data/` is small |
 | `ZAROHLA_SAMTOOLS_THREADS` | `4` | Threads samtools uses as ZaroHLA extracts the HLA reads and converts them for OptiType. A genome with tens of millions of unplaced reads spends most of its HLA time there |
-| `ZAROPGX_ALIGN_REFERENCE` | `./reference/pypgx` | Where the FASTQ alignment index is read from |
+| `ZAROPGX_ALIGN_REFERENCE` | `./reference/GRCh38/align` | Where the alignment reference and its aligner's index are read from |
 | `UPLOAD_DIR`, `REPORT_DIR` | `/data/uploads`, `/data/reports` | Where uploads are staged and reports written, inside the container |
 | `REFERENCE_DIR` | `reference` | The app's own view of the reference tree. Compose sets `/reference` for the services that need it |
 | `ANNOTATION_DIR` | `<REFERENCE_DIR>/annotation` | Where the annotation bundle is read from, when it is somewhere else |

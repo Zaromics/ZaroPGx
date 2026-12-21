@@ -133,7 +133,7 @@ curated: true
 - [DONE Oct 2026] Index files: a current index beside an alignment is reused, otherwise the
   service indexes it (`app/utils/shared_input.py`). Unaligned reads (FASTQ) are aligned to
   GRCh38's main contigs plus chr22_KI270879v1_alt, cut from the hg38 FASTA the genome
-  downloader stages (UCSC's hg38, saved as `reference/hg38/Homo_sapiens_assembly38.fasta`;
+  downloader stages (UCSC's hg38, `reference/GRCh38/ucsc/hg38.fasta`;
   `scripts/build-align-index.sh`).
 - [DONE Sep-Oct 2026] Preprocessing beside PyPGx's VCF: for aligned reads and gVCFs, ZaroPGx
   genotypes every PharmCAT position itself (1f4d8a2); reads on GRCh38's ALT contigs are
@@ -749,7 +749,7 @@ Open:
   traffic is reference and bundle downloads. htslib's fallback of fetching a CRAM's
   reference sequences from EBI by MD5 is closed (Oct 2026; the mtdna image's htslib 1.19
   did it by default): every alignment reader sets a local-only `REF_PATH`
-  (`/reference/ref_cache/...`), pinned by the same test.
+  (`/reference/cram-cache/...`), pinned by the same test.
 - Add cookie/consent footer for public deployments with per-user access gating (configurable via `.env`)
 - Add Privacy Policy and legal page
 

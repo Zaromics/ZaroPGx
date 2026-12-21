@@ -27,15 +27,30 @@
 # Usage:
 #   [ALIGN_ENGINE=spark] scripts/build-align-index.sh [OUT_DIR] [SOURCE_FASTA]
 #
-# OUT_DIR defaults to $ZAROPGX_ALIGN_REFERENCE, then ./reference/pypgx.
+# OUT_DIR defaults to $ZAROPGX_ALIGN_REFERENCE, then the folder config/references.json
+# names for it (reference/GRCh38/align); SOURCE_FASTA to the manifest's hg38.
 
 set -euo pipefail
 
-OUT_DIR="${1:-${ZAROPGX_ALIGN_REFERENCE:-./reference/pypgx}}"
-SOURCE_FASTA="${2:-./reference/hg38/Homo_sapiens_assembly38.fasta}"
-TARGET="${OUT_DIR}/pypgx_grch38.fasta"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 IMAGE="${ZAROPGX_ALIGN_IMAGE:-zaromicsresearch/zaropgx-gatk-api:0.4.7}"
 DOCKER="${DOCKER:-docker}"
+
+# A path from config/references.json: with the host's python3, or the image's.
+manifest_path() {
+  local read='import json, sys; print(json.load(open(sys.argv[1]))["entries"][sys.argv[2]]["path"])'
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c "$read" "$ROOT/config/references.json" "$1"
+  else
+    $DOCKER run --rm -v "$ROOT/config:/cfg:ro" --entrypoint python3 "$IMAGE" \
+      -c "$read" /cfg/references.json "$1"
+  fi
+}
+ALIGN_REL="$(manifest_path grch38_align)"
+
+OUT_DIR="${1:-${ZAROPGX_ALIGN_REFERENCE:-$ROOT/reference/$(dirname "$ALIGN_REL")}}"
+SOURCE_FASTA="${2:-$ROOT/reference/$(manifest_path hg38)}"
+TARGET="${OUT_DIR}/$(basename "$ALIGN_REL")"
 ENGINE="$(echo "${ALIGN_ENGINE:-bwa}" | tr '[:upper:]' '[:lower:]')"
 case "$ENGINE" in
   bwa) INDEX_FILE="${TARGET}.bwt" ;;
@@ -68,7 +83,7 @@ if [ -f "$INDEX_FILE" ]; then
   exit 0
 fi
 
-echo "==> Building PyPGx-compliant GRCh38 (main contigs + chr22_KI270879v1_alt)"
+echo "==> Building the alignment reference: GRCh38 main contigs + chr22_KI270879v1_alt"
 if [ ! -f "$TARGET" ]; then
   CONTIGS=$(awk '$1 ~ /^chr([0-9]+|X|Y|M)$/ {print $1}' "${SOURCE_FASTA}.fai")
   echo "    main contigs: $(echo "$CONTIGS" | wc -w) + chr22_KI270879v1_alt"

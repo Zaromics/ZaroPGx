@@ -45,6 +45,8 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
+from app.utils import reference_layout
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GATK_API_SOURCE = REPO_ROOT / "docker" / "gatk-api" / "gatk_api.py"
 
@@ -137,12 +139,12 @@ def gatk_api(tmp_path_factory):
     """
     root = tmp_path_factory.mktemp("gatk_api_gvcf_home")
     reference = root / "reference"
-    (reference / "hg38").mkdir(parents=True)
-    (reference / "hg38" / "Homo_sapiens_assembly38.fasta").write_text(">chr10\nACGT\n")
-    (reference / "pharmcat").mkdir(parents=True)
-    (reference / "pharmcat" / "pharmcat_positions.vcf").write_text(
-        _positions_text(PHARMCAT_POSITION_ROWS)
-    )
+    hg38 = reference_layout.path("hg38", reference)
+    hg38.parent.mkdir(parents=True)
+    hg38.write_text(">chr10\nACGT\n")
+    positions = reference_layout.path("pharmcat_positions", reference)
+    positions.parent.mkdir(parents=True)
+    positions.write_text(_positions_text(PHARMCAT_POSITION_ROWS))
 
     before_handlers = list(logging.root.handlers)
 
@@ -919,11 +921,14 @@ def test_a_position_list_that_fails_its_pin_is_a_400(
 def test_the_position_list_pin_is_genome_downloaders(gatk_api):
     from app.utils.liftover_chain import PHARMCAT_POSITIONS_SHA256
 
+    # One pin table, the manifest's, which genome-downloader reads too.
+    assert PHARMCAT_POSITIONS_SHA256 == reference_layout.pins_by_pharmcat(
+        "pharmcat_positions"
+    )
     downloader = (
         REPO_ROOT / "docker" / "genome-downloader" / "downloader_api.py"
     ).read_text(encoding="utf-8")
-    for version, pin in PHARMCAT_POSITIONS_SHA256.items():
-        assert f'"{version}"' in downloader and f'"{pin}"' in downloader
+    assert 'reference_layout.pins_by_pharmcat("pharmcat_positions")' in downloader
     compose = (REPO_ROOT / "compose.yml").read_text(encoding="utf-8")
     gatk = compose[compose.index("\n  gatk-api:") : compose.index("\n  pypgx:")]
     pinned = re.search(r"PHARMCAT_VERSION=([0-9.]+)", gatk)
@@ -938,7 +943,7 @@ def test_the_position_list_pin_is_genome_downloaders(gatk_api):
 
 def test_a_missing_reference_fasta_is_a_400(client, tools, gatk_api, monkeypatch):
     monkeypatch.setitem(
-        gatk_api.REFERENCE_PATHS, "hg38", "/reference/hg38/absent.fasta"
+        gatk_api.REFERENCE_PATHS, "hg38", "/reference/GRCh38/ucsc/absent.fasta"
     )
 
     resp = _post(client)
@@ -952,13 +957,13 @@ def test_a_missing_grch38_fasta_is_named_as_grch38(
     client, tools, gatk_api, monkeypatch
 ):
     monkeypatch.setitem(
-        gatk_api.REFERENCE_PATHS, "hg38", "/reference/hg38/absent.fasta"
+        gatk_api.REFERENCE_PATHS, "hg38", "/reference/GRCh38/ucsc/absent.fasta"
     )
 
     detail = _post(client).json()["detail"]
 
     assert "GRCh38 reference FASTA" in detail
-    assert "/reference/hg38/absent.fasta" in detail
+    assert "/reference/GRCh38/ucsc/absent.fasta" in detail
 
 
 def test_a_missing_grch37_fasta_is_named_as_grch37(
@@ -967,7 +972,7 @@ def test_a_missing_grch37_fasta_is_named_as_grch37(
     """A GRCh37 gVCF is genotyped against the GRCh37 FASTA, so that is the one a
     missing-file 400 has to name; it said GRCh38 beside the GRCh37 path."""
     monkeypatch.setitem(
-        gatk_api.REFERENCE_PATHS, "hg19", "/reference/hg19/absent.fasta"
+        gatk_api.REFERENCE_PATHS, "hg19", "/reference/GRCh37/ucsc/absent.fasta"
     )
 
     resp = _post(client, source_build="GRCh37")
@@ -976,7 +981,7 @@ def test_a_missing_grch37_fasta_is_named_as_grch37(
     detail = resp.json()["detail"]
     assert "GRCh37 reference FASTA" in detail
     assert "GRCh38" not in detail
-    assert "/reference/hg19/absent.fasta" in detail
+    assert "/reference/GRCh37/ucsc/absent.fasta" in detail
     assert tools.argvs() == []
 
 
@@ -2707,9 +2712,9 @@ def test_the_step_row_says_which_build_the_positions_were_expressed_in(
     # The endpoint checks hg19 is staged before it hands off to the worker, which is
     # the check that makes a GRCh37 upload fail loudly rather than silently; the worker
     # is stubbed, so the file's contents never matter here.
-    hg19 = pathlib.Path(gatk_api.REFERENCE_DIR) / "hg19"
-    hg19.mkdir(parents=True, exist_ok=True)
-    (hg19 / "ucsc.hg19.fasta").write_bytes(b"")
+    hg19 = reference_layout.path("hg19", gatk_api.REFERENCE_DIR)
+    hg19.parent.mkdir(parents=True, exist_ok=True)
+    hg19.write_bytes(b"")
 
     body = _post(client, job_id="job-build", source_build="grch37").json()
 

@@ -119,8 +119,8 @@ def test_cram_without_a_staged_reference_is_refused():
     branch = _alignment_branch()
     assert "cram" in branch.lower()
     assert "--reference" in branch
-    assert "human_g1k_v37.fasta" in source
-    assert "Homo_sapiens_assembly38.fasta" in source
+    assert 'reference_layout.path("grch37"' in source
+    assert 'reference_layout.path("hg38"' in source
     assert "422" in branch
 
 

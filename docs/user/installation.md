@@ -143,7 +143,7 @@ HAPI updates its database schema on first start and cannot go back, so back up f
 
 ```bash
 docker compose down          # stop; keeps the database and downloaded data
-docker compose down -v       # also deletes the database and PharmCAT's reference volume
+docker compose down -v       # also deletes the database volume
 ```
 
 Uploads and reports are under `data/`, reference genomes under `reference/`; delete their

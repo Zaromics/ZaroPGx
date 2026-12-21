@@ -96,7 +96,7 @@ def test_the_reverse_chain_is_pinned_too(downloader):
     chain = _reverse_chain(downloader)
 
     assert chain["sha256"] == REVERSE_CHAIN_SHA256
-    assert chain["gz_path"] == "/reference/chain/hg38ToHg19.over.chain.gz"
+    assert chain["gz_path"] == "/reference/liftover/hg38ToHg19.over.chain.gz"
 
 
 def test_the_reverse_chain_is_fetched_over_https(downloader):

@@ -101,8 +101,8 @@ target "gatk-api" {
 
 target "genome-downloader" {
   inherits   = ["_release"]
-  context    = "./docker/genome-downloader"
-  dockerfile = "Dockerfile.downloader"
+  context    = "."
+  dockerfile = "docker/genome-downloader/Dockerfile.downloader"
   tags       = ["zaromicsresearch/zaropgx-genome-downloader:${ZAROPGX_TAG}"]
   cache-from = ["type=gha,scope=zaropgx-genome-downloader"]
   cache-to   = ["type=gha,mode=max,scope=zaropgx-genome-downloader"]

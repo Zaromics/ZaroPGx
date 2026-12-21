@@ -84,6 +84,7 @@ from app.services import fhir_export_service
 from app.services.fhir import push as fhir_push
 from app.services.job_service import JobService, schedule_coroutine
 from app.services.workflow_progress_calculator import WorkflowProgressCalculator
+from app.utils import reference_layout
 from app.utils.env import env_flag
 from app.utils.pharmcat_assume_ref import resolve_assume_ref_flags
 from app.utils.shared_input import current_index
@@ -2359,9 +2360,9 @@ DEMO_SAMPLE_IDENTIFIER = "NA12878-demo"
 # minutes in. The downloader writes this marker once the analysis set is cached; it is
 # missing while the 3.2 GB download runs, and for good with REF_CACHE_ENABLED=false.
 DEMO_REFERENCE_MARKER = (
-    Path(__file__).resolve().parents[3]
-    / "reference"
-    / "ref_cache"
+    reference_layout.path(
+        "cram_cache", Path(__file__).resolve().parents[3] / "reference"
+    )
     / ".ref_cache_1kg_analysis_set.done"
 )
 

@@ -38,6 +38,11 @@ try:
     from shared_input import SharedInputRefused, link_shared_input  # pyright: ignore[reportMissingImports]
 except ModuleNotFoundError:  # pragma: no cover - the out-of-container path (tests)
     from app.utils.shared_input import SharedInputRefused, link_shared_input
+# Every path under /reference, from config/references.json (copied in beside job_client).
+try:
+    import reference_layout  # pyright: ignore[reportMissingImports]
+except ModuleNotFoundError:  # pragma: no cover - the out-of-container path (tests)
+    from app.utils import reference_layout
 # The FASTQ platform detector. ONE implementation, two import paths, because this
 # module is loaded two ways: inside the image, where Dockerfile.gatk-api copies the
 # file in beside it, and out of the container by the test suite, which execs this
@@ -282,11 +287,16 @@ REFERENCE_BUILDS = {
     'grch38': 'GRCh38',
 }
 
+def _reference(key):
+    return str(reference_layout.path(key, REFERENCE_DIR))
+
+
+# GRCh38 is UCSC hg38 whichever name the request uses.
 REFERENCE_PATHS = {
-    'hg19': os.path.join(REFERENCE_DIR, 'hg19', 'ucsc.hg19.fasta'),
-    'hg38': os.path.join(REFERENCE_DIR, 'hg38', 'Homo_sapiens_assembly38.fasta'),
-    'grch37': os.path.join(REFERENCE_DIR, 'grch37', 'human_g1k_v37.fasta'),
-    'grch38': os.path.join(REFERENCE_DIR, 'hg38', 'Homo_sapiens_assembly38.fasta')  # symlink
+    'hg19': _reference('hg19'),
+    'hg38': _reference('hg38'),
+    'grch37': _reference('grch37'),
+    'grch38': _reference('hg38'),
 }
 
 # Liftover chain files, keyed by (source build, target build) -- REFERENCE_PATHS-style,
@@ -303,11 +313,11 @@ REFERENCE_PATHS = {
 # The chain's *source* contig names are UCSC-style (`chr1`) -- see the contig-prefix
 # normalisation in run_liftover_pipeline(), which exists solely because of that fact.
 LIFTOVER_CHAIN_PATHS = {
-    ('GRCh37', 'GRCh38'): os.path.join(REFERENCE_DIR, 'chain', 'hg19ToHg38.over.chain.gz'),
+    ('GRCh37', 'GRCh38'): _reference('hg19_to_hg38_chain'),
     # The reverse direction, used only to express PharmCAT's GRCh38-only position list in
     # GRCh37 coordinates so a GRCh37 gVCF can be genotyped at positions it contains.
     # Never used on sample data: see derive_grch37_positions.
-    ('GRCh38', 'GRCh37'): os.path.join(REFERENCE_DIR, 'chain', 'hg38ToHg19.over.chain.gz'),
+    ('GRCh38', 'GRCh37'): _reference('hg38_to_hg19_chain'),
 }
 LIFTOVER_CHAIN_SHA256 = CHAIN_SHA256
 
@@ -320,8 +330,7 @@ LIFTOVER_CHAIN_SHA256 = CHAIN_SHA256
 # definition of which positions matter, and it changes between releases; a stale copy
 # means the hom-ref calls are emitted at last release's positions while PharmCAT
 # genotypes this release's, and the difference shows up as no-calls nobody ordered
-# rather than as an error. Same trap the `pharmcat-references` volume carries in
-# compose.yml. genome-downloader fetches it (docker/genome-downloader/downloader_api.py,
+# rather than as an error. genome-downloader fetches it (docker/genome-downloader/downloader_api.py,
 # pinned to PHARMCAT_VERSION), but only on a reference tree that has not already been
 # marked complete -- see that module's `.download_complete` short-circuit. The
 # authoritative copy for a running stack is the one inside the pgx_pharmcat image at
@@ -330,9 +339,7 @@ LIFTOVER_CHAIN_SHA256 = CHAIN_SHA256
 # Deliberately the plain `.vcf`, not `pharmcat_positions.vcf.bgz`: GATK reads an
 # uncompressed VCF as an interval list without needing a tabix index alongside it, and
 # the file is 1,236 records (PharmCAT 3.5.1).
-PHARMCAT_POSITIONS_PATH = os.path.join(
-    REFERENCE_DIR, 'pharmcat', 'pharmcat_positions.vcf'
-)
+PHARMCAT_POSITIONS_PATH = _reference('pharmcat_positions')
 # Its pinned SHA-256 for the PharmCAT release the stack runs (compose passes the same
 # PHARMCAT_VERSION as to genome-downloader). A release with no pin is not checked,
 # as genome-downloader fetches it unpinned.
@@ -1051,8 +1058,8 @@ def list_jobs(status: Optional[str] = None):
 # a three-byte substring can.
 #
 # Every value below was read out of the sequence dictionaries this deployment
-# actually ships, not recalled: reference/hg38/Homo_sapiens_assembly38.dict,
-# reference/hg19/ucsc.hg19.dict and reference/grch37/human_g1k_v37.dict. They
+# actually ships, not recalled: reference/GRCh38/ucsc/hg38.dict,
+# reference/GRCh37/ucsc/hg19.dict and reference/GRCh37/1000g/human_g1k_v37.dict. They
 # cannot be pinned by a test -- reference/ is gitignored (.gitignore:203), the
 # same reason tests/test_pharmcat_schema_gate_265.py's data/reports glob is empty
 # in a fresh checkout -- so re-read them if you touch this table.
@@ -1087,8 +1094,8 @@ SQ_LENGTH_ASSEMBLIES = {
 #
 # The naming convention is evidence, not cosmetics. The two GRCh37 dictionaries
 # this deployment ships carry the same four lengths under different names --
-# ucsc.hg19.dict says `SN:chr1`, human_g1k_v37.dict says `SN:1` -- and they are
-# two different FASTAs, so a b37-named file run against ucsc.hg19.fasta fails on
+# hg19.dict says `SN:chr1`, human_g1k_v37.dict says `SN:1` -- and they are
+# two different FASTAs, so a b37-named file run against hg19.fasta fails on
 # incompatible contigs (and vice versa). Throwing the prefix away and answering
 # only "GRCh37" would leave the caller a 50/50 guess between them on the one axis
 # that decides whether the run can work at all.
@@ -1098,8 +1105,8 @@ SQ_LENGTH_ASSEMBLIES = {
 # M5:fdfd811849cc2fadebc929bb925902e5, identical length notwithstanding.
 #
 # GRCh38 has one entry because it has one file: REFERENCE_PATHS['grch38'] is the
-# same path string as REFERENCE_PATHS['hg38'], and reference/grch38/ holds a
-# symlink to it. There is no un-prefixed GRCh38 FASTA here to point at.
+# same path string as REFERENCE_PATHS['hg38']. There is no un-prefixed GRCh38 FASTA
+# here to point at.
 #
 # T2T-CHM13v2 has NO entry, deliberately: no CHM13 FASTA is staged, so there is
 # nothing to point at and inventing a key would mean running a CHM13 file
@@ -1136,7 +1143,7 @@ def reference_from_sam_header(header):
 
     Answers with a *reference key* (`hg38` / `hg19` / `grch37`), not merely an
     assembly, because naming the assembly is not enough to pick a FASTA: GRCh37
-    ships here twice, as chr-prefixed ucsc.hg19.fasta and un-prefixed
+    ships here twice, as chr-prefixed hg19.fasta and un-prefixed
     human_g1k_v37.fasta, and aligning against the wrong one of those pair fails
     on incompatible contigs. The SN prefix says which, so it is read rather than
     discarded -- see ASSEMBLY_REFERENCE_KEYS.
@@ -1482,7 +1489,7 @@ async def variant_call(
         # and not on the assembly. Those three differ in ways that matter:
         #
         #   hg38 vs grch38 -> REFERENCE_PATHS gives the *same path string* for
-        #       both (reference/grch38/ holds a symlink), so overriding one with
+        #       both, so overriding one with
         #       the other is churn with no effect. Comparing names would do it.
         #   hg19 vs grch37 -> same assembly, two different FASTAs with different
         #       contig naming (`chr1` vs `1`). Aligning against the wrong one of
@@ -2120,7 +2127,7 @@ def _ref_path_file(template, md5):
 def ref_path_has(md5, ref_path=None):
     """True when htslib's REF_PATH resolves this MD5 to a local sequence file.
 
-    compose.yml points REF_PATH at /reference/ref_cache, which the genome downloader
+    compose.yml points REF_PATH at /reference/cram-cache, which the genome downloader
     fills with the sequences of the GRCh38 builds CRAMs are commonly written
     against, keyed by MD5. Only local entries count; this install sets no URL.
     """
@@ -3216,9 +3223,7 @@ async def liftover_vcf(
 # FASTQ alignment reference. A bind mount rather than part of this image: PyPGx
 # forbids ALT contigs except chr22_KI270879v1_alt (GSTT1), so no published prebuilt
 # index qualifies and it is built on the host by scripts/build-align-index.sh.
-ALIGN_REFERENCE_FASTA = os.environ.get(
-    "ALIGN_REFERENCE", os.path.join(REFERENCE_DIR, "pypgx", "pypgx_grch38.fasta")
-)
+ALIGN_REFERENCE_FASTA = _reference("grch38_align")
 # The two aligners read different indexes of that FASTA, built by the same script:
 # bwa its own .amb/.ann/.bwt/.pac/.sa beside it, GATK's BwaSpark the .img, GATK's
 # own format, which BwaMemIndexImageCreator writes and nothing else reads.
