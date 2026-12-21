@@ -712,8 +712,9 @@ def index_genome(fasta_path, genome_name):
         return False
 
 
-# Everything the downloader stages, in order. PharmCAT's files first: a VCF upload needs
-# nothing else, and the genomes behind them are 2.5 GB.
+# Everything the downloader stages, in order. PharmCAT's files first: a VCF job runs on
+# them alone (its check for variants outside the allele definitions reports itself not
+# run until the rest and the annotation are staged), and the genomes behind are 2.5 GB.
 GENOMES = [
     {
         "name": "pharmcat_grch38",
