@@ -121,7 +121,7 @@ these results terms of their own, or the risk rows go back to text.
 - `for` → Patient reference
 - `reasonReference` → links to the corresponding Therapeutic Implication
 - `input` items for the medication assessed (`51963-7`) and CPIC's strength of recommendation (Strong, Moderate, Optional, No recommendation, or Unspecified for a guideline without one), as text under a text type: LOINC has no code for it, and its "Level of evidence" is another thing. None is sent when PharmCAT gave none
-- No `code`: the profile requires one of LOINC's medication usage suggestions (consider an alternative, decrease the dose, ...), and picking one would mean interpreting the guideline's text
+- Three ClinPGx tag inputs when the annotation has `alternate_drug`, `dosing_information`, and `other_prescribing_guidance` as real booleans (system `https://zaropgx.org/fhir/CodeSystem/clinpgx-prescribing-tag`). A LOINC `code` only when a reviewed mapping in `config/medication_recommendation_codes.json` matches the recommendation text; a recommendation with no reviewed row stays uncoded
 
 ### 7. Procedure — Genomic Study
 - **Profile:** `genomic-study`
