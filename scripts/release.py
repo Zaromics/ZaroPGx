@@ -504,7 +504,7 @@ def production(shell: Shell) -> Path:
     for key, value in (
         ("__VERSION__", release),
         ("__PREVIOUS__", (previous_tag(shell, record["commit"]) or "v?").lstrip("v")),
-        ("__SHORT__", record["commit"][:12]),
+        ("__COMMIT__", record["commit"][:12]),
         ("__DIGESTS__", f"declare -A want=({want})"),
     ):
         text = text.replace(key, value)

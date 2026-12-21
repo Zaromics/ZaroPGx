@@ -266,7 +266,7 @@ def test_production_fills_in_the_template(records):
     shell = _candidate()
     release.publish(shell)
     release.TEMPLATE.write_text(
-        "# __PREVIOUS__ -> __VERSION__ at __SHORT__\n__DIGESTS__\n", encoding="utf-8"
+        "# __PREVIOUS__ -> __VERSION__ at __COMMIT__\n__DIGESTS__\n", encoding="utf-8"
     )
     out = release.production(shell).read_text(encoding="utf-8")
 
