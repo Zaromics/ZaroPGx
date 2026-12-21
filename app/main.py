@@ -1448,6 +1448,11 @@ async def startup_event():
     _mismatch = build_identity.disagreement(_BUILD_IDENTITY)
     if _mismatch:
         logger.warning(_mismatch)
+    from app.utils import retired_settings
+
+    _retired = retired_settings.retired_in_use()
+    if _retired:
+        logger.warning(retired_settings.warning(_retired))
 
     # Remember the main loop so sync WorkflowService methods can schedule
     # WebSocket broadcasts via run_coroutine_threadsafe when off-loop.

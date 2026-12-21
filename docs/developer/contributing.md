@@ -42,7 +42,7 @@ it. A reviewer should not need the conversation that produced it.
 
 ## Upgrading PharmCAT
 
-PharmCAT's version is `PHARMCAT_VERSION` in `compose.yml` and `docker-bake.hcl`. Several
+PharmCAT's version is written in `compose.yml` (the pharmcat build argument and three services' `PHARMCAT_VERSION`) and in `docker-bake.hcl`. Several
 things in the repository were read from one PharmCAT version and are checked against it:
 
 - `tests/test_tier1_names_track_pharmcat.py` and `tests/test_getrm_allele_snapshot.py`
@@ -152,7 +152,8 @@ done
 
 ### Updating an installation
 
-Set `ZAROPGX_TAG` in that installation's `.env` to the new version, then:
+Move its checkout to the new release's tag (`compose.yml` there names the new images),
+then:
 
 ```bash
 docker compose pull && docker compose up -d
@@ -181,7 +182,7 @@ records. It is not what the first entry of `docker manifest inspect -v` gives, w
 per-platform sub-manifest: a real digest, a different string, and comparing the two reports
 a mismatch on a correctly published image.
 
-Rolling back is the tag before it, with `ZAROPGX_TAG` put back as well:
+Rolling back is the tag before it:
 
 ```bash
 git checkout v<previous> && docker compose up -d

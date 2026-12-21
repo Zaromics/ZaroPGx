@@ -3,11 +3,6 @@
 # Works in WSL and when run with bash from PowerShell
 # For native PowerShell support, use start-docker.ps1 instead
 
-RELEASE_VERSION="0.4.7"
-# The PharmCAT this release's images carry; compose.yml pins the same (a test holds
-# the two together).
-PHARMCAT_RELEASE="3.5.1"
-
 # Parse command line arguments
 AUTO_LOCAL=false
 FORCE=false
@@ -73,87 +68,6 @@ _env_value() {
     local line
     line="$(grep -E "^${key}=" ".env" 2>/dev/null | tail -n 1 || true)"
     printf '%s' "${line#"${key}"=}"
-}
-
-_migrate_release_tag() {
-    local release_version="$1"
-    local current tmp i older=0
-    local -a have want
-    current="$(grep -E '^ZAROPGX_TAG=' .env 2>/dev/null | tail -n 1 || true)"
-    current="${current#ZAROPGX_TAG=}"
-    current="${current%$'\r'}"
-
-    # Updating a checkout keeps .env, and with it the ZAROPGX_TAG it was installed
-    # with, so the new code would run on the old release's service images. A plain
-    # release older than this checkout's is therefore moved up to it; that includes
-    # 0.2.8, which never had a complete image set (it predates the mtDNA image).
-    # Blank, latest, this release or a newer one, and anything that is not a plain
-    # X.Y.Z (a local build, a release candidate) are an operator's choice and stay.
-    # Compared field by field as numbers, so 0.3.9 is older than 0.3.10.
-    [[ "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 0
-    [[ "$release_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 0
-    IFS=. read -r -a have <<<"$current"
-    IFS=. read -r -a want <<<"$release_version"
-    for i in 0 1 2; do
-        if ((10#${have[i]} != 10#${want[i]})); then
-            ((10#${have[i]} < 10#${want[i]})) && older=1
-            break
-        fi
-    done
-    ((older)) || return 0
-
-    if ! tmp="$(mktemp)"; then
-        echo "ERROR: could not create a temporary file to update .env" >&2
-        exit 1
-    fi
-    if ! awk -v v="$release_version" '
-        BEGIN { done = 0 }
-        /^ZAROPGX_TAG=/ { print "ZAROPGX_TAG=" v; done = 1; next }
-        { print }
-        END { if (!done) print "ZAROPGX_TAG=" v }
-    ' .env >"$tmp"; then
-        rm -f "$tmp"
-        echo "ERROR: could not update ZAROPGX_TAG in .env" >&2
-        exit 1
-    fi
-    if ! mv "$tmp" .env; then
-        rm -f "$tmp"
-        echo "ERROR: could not replace .env with its migrated copy" >&2
-        exit 1
-    fi
-    if [[ "$(grep -E '^ZAROPGX_TAG=' .env | tail -n 1)" != "ZAROPGX_TAG=${release_version}" ]]; then
-        echo "ERROR: ZAROPGX_TAG migration did not persist" >&2
-        exit 1
-    fi
-    echo "Updated ZAROPGX_TAG from ${current} to ${release_version}, the release this checkout is"
-}
-
-_migrate_pharmcat_version() {
-    local release_version="$1"
-    local pharmcat="$2"
-    local tag current
-    tag="$(_env_value ZAROPGX_TAG)"
-    tag="${tag%$'\r'}"
-    current="$(_env_value PHARMCAT_VERSION)"
-    current="${current%$'\r'}"
-
-    # PHARMCAT_VERSION tells genome-downloader which position list to fetch and
-    # gatk-api which pin to check it against, and names the version the report
-    # credits. A published pharmcat image holds one PharmCAT, so on this release's
-    # images any other value is stale: left in an updated .env, it keeps last
-    # release's position list (it passes last release's pin, so nothing replaces it)
-    # under the new PharmCAT, and the report credits the old version. A blank
-    # ZAROPGX_TAG means compose's default, which is this release. A local build or
-    # another release's images are an operator's choice, and the line stays.
-    [[ -z "$tag" || "$tag" == "$release_version" ]] || return 0
-    [[ -n "$current" && "$current" != "$pharmcat" ]] || return 0
-
-    _set_env_var PHARMCAT_VERSION "$pharmcat"
-    if [[ "$(_env_value PHARMCAT_VERSION)" != "$pharmcat" ]]; then
-        echo "ERROR: PHARMCAT_VERSION migration did not persist" >&2
-        exit 1
-    fi
-    echo "Updated PHARMCAT_VERSION from ${current} to ${pharmcat}, the PharmCAT this release's images carry"
 }
 
 _is_secret_sentinel() {
@@ -263,8 +177,6 @@ else
     echo "Environment configuration found (.env)"
 fi
 
-_migrate_release_tag "$RELEASE_VERSION"
-_migrate_pharmcat_version "$RELEASE_VERSION" "$PHARMCAT_RELEASE"
 _ensure_install_secrets
 echo ""
 
@@ -408,7 +320,7 @@ fi
 # To build everything locally instead, run: docker compose build
 if ! docker compose pull; then
     echo "docker compose pull failed."
-    echo "   Check ZAROPGX_TAG in .env. It must be a tag that exists for every zaropgx image, including mtdna."
+    echo "   compose.yml names this release's images; every one of them, mtdna included, must be published."
     exit 1
 fi
 if ! docker compose up -d; then
