@@ -489,6 +489,7 @@ def test_what_pharmcat_needs_is_tried_again_until_it_is_staged(downloader, monke
     def run(only=None):
         runs.append(set(only))
         state["needed"] = next(staged)
+        return True
 
     monkeypatch.setattr(downloader, "needed_to_start", needed)
     monkeypatch.setattr(downloader, "download_genomes", run)
@@ -497,8 +498,40 @@ def test_what_pharmcat_needs_is_tried_again_until_it_is_staged(downloader, monke
     downloader.keep_fetching_needed(first_delay=0)
 
     assert runs == [{"pharmcat_grch38"}] * 3
-    assert sleeps == [
-        0,
-        downloader.NEEDED_RETRY_SECONDS,
-        downloader.NEEDED_RETRY_SECONDS,
-    ]
+    first = downloader.NEEDED_RETRY_SECONDS
+    assert sleeps == [0, first, first * 3]
+
+
+def test_a_fetch_that_keeps_failing_is_given_up_after_a_few_rounds(
+    downloader, monkeypatch
+):
+    """A proxy that rewrites downloads fails the pin every time: unbounded, each round
+    fetched 883 MB three times, on a link whose operator turned downloads off."""
+    runs = []
+    monkeypatch.setattr(downloader, "needed_to_start", lambda: {"pharmcat_grch38"})
+    monkeypatch.setattr(
+        downloader, "download_genomes", lambda only=None: runs.append(only) or True
+    )
+    monkeypatch.setattr(downloader.time, "sleep", lambda s: None)
+
+    downloader.keep_fetching_needed(first_delay=0)
+
+    assert len(runs) == downloader.NEEDED_ROUNDS
+
+
+def test_a_full_run_holding_the_lock_does_not_use_up_the_rounds(
+    downloader, monkeypatch
+):
+    """On a slow link the full run spends hours on the genomes: each retry then found
+    the lock held, and counted as a round, all five were gone before one ran."""
+    calls = []
+    busy = iter([False] * 20 + [True] * 10)
+    monkeypatch.setattr(downloader, "needed_to_start", lambda: {"pharmcat_grch38"})
+    monkeypatch.setattr(
+        downloader, "download_genomes", lambda only=None: calls.append(1) or next(busy)
+    )
+    monkeypatch.setattr(downloader.time, "sleep", lambda s: None)
+
+    downloader.keep_fetching_needed(first_delay=0)
+
+    assert len(calls) == 20 + downloader.NEEDED_ROUNDS

@@ -898,8 +898,12 @@ def needed_to_start():
     }
 
 
-#: How long a failed fetch of NEEDED_TO_START waits before it is tried again.
+#: A failed fetch of NEEDED_TO_START is tried again after 5 minutes, then 15, 45 and
+#: 135: four more rounds over about 3.3 hours, each up to 1 + len(RETRY_DELAYS)
+#: downloads. A failure that outlasts them (a proxy that rewrites downloads fails the
+#: pin every time) is left on /status; restarting the downloader tries again.
 NEEDED_RETRY_SECONDS = 300
+NEEDED_ROUNDS = 5
 
 
 def keep_fetching_needed(first_delay=0):
@@ -908,27 +912,40 @@ def keep_fetching_needed(first_delay=0):
     throttles) must not leave the stack waiting on a run that has ended. A full run in
     progress holds the lock; this then waits for its next turn."""
     time.sleep(first_delay)
-    while needed_to_start():
-        download_genomes(only=needed_to_start())
+    wait = NEEDED_RETRY_SECONDS
+    round_ = 0
+    while round_ < NEEDED_ROUNDS:
         if not needed_to_start():
             return
-        print(
-            f"Not staged yet: {', '.join(sorted(needed_to_start()))}; trying again in "
-            f"{NEEDED_RETRY_SECONDS // 60} minutes"
-        )
-        time.sleep(NEEDED_RETRY_SECONDS)
+        # A run in progress (the full one, still on the genomes) is not a round: it
+        # holds the lock, and the item waits for it to finish.
+        if not download_genomes(only=needed_to_start()):
+            time.sleep(NEEDED_RETRY_SECONDS)
+            continue
+        round_ += 1
+        if not needed_to_start():
+            return
+        missing = ", ".join(sorted(needed_to_start()))
+        if round_ == NEEDED_ROUNDS:
+            print(f"Not staged after {round_} rounds: {missing}. Its error is on /status; "
+                  "restart genome-downloader to try again.")
+            return
+        print(f"Not staged yet: {missing}; trying again in {wait // 60} minutes")
+        time.sleep(wait)
+        wait *= 3
 
 
 def download_genomes(only=None):
     """Main function to download and process all genomes, or just the names in
-    `only`. One run at a time: a call while another runs returns at once."""
+    `only`. One run at a time: a call while another runs returns False at once."""
     if not _download_lock.acquire(blocking=False):
         print("A download run is already in progress; not starting another.")
-        return
+        return False
     try:
         _download_genomes(only)
     finally:
         _download_lock.release()
+    return True
 
 
 def _download_genomes(only=None):

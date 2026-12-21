@@ -195,6 +195,15 @@ def test_each_build_has_its_own_folder():
             assert not re.fullmatch(r"GRCh\d+", top), key
 
 
+def test_the_readme_advises_deleting_nothing():
+    """It listed pharmcat/ (which holds the live position list) and grch37/, grch38/
+    (the same folders as GRCh37/, GRCh38/ on a case-insensitive mount) as removable."""
+    (links,) = [
+        line for line in layout.readme().splitlines() if line.startswith("Links")
+    ]
+    assert "delete" not in links.lower() and "remove" not in links.lower()
+
+
 def test_the_readme_names_every_path():
     text = layout.readme()
     for spec in layout.entries().values():

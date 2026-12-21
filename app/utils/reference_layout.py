@@ -194,8 +194,7 @@ def readme() -> str:
         "Links under "
         + ", ".join(f"`{o}/`" for o in olds)
         + " and `grch38/` are the names 0.4.7 and earlier used. They point here, so an"
-        " earlier release still finds its files. Delete them once no release before"
-        " 0.4.8 will run on this folder.",
+        " earlier release still finds its files, and take no space.",
         "",
     ]
     return "\n".join(lines)
