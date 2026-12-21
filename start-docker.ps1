@@ -24,11 +24,6 @@ param(
     [switch]$Force       # Restart even while a job or an upload is running
 )
 
-$ReleaseVersion = "0.4.7"
-# The PharmCAT this release's images carry; compose.yml pins the same (a test holds
-# the two together).
-$PharmcatRelease = "3.5.1"
-
 Write-Host "Starting ZaroPGx with Docker Compose" -ForegroundColor Green
 Write-Host "======================================" -ForegroundColor Green
 
@@ -105,64 +100,6 @@ function Get-EnvVarFromFile {
         Select-Object -Last 1
     if (-not $match) { return "" }
     return $match.Substring($Key.Length + 1)
-}
-
-function Update-KnownReleaseTag {
-    param([Parameter(Mandatory = $true)][string]$ReleaseVersion)
-    $current = Get-EnvVarFromFile -Key "ZAROPGX_TAG"
-    # Updating a checkout keeps .env, and with it the ZAROPGX_TAG it was installed
-    # with, so the new code would run on the old release's service images. A plain
-    # release older than this checkout's is therefore moved up to it; that includes
-    # 0.2.8, which never had a complete image set (it predates the mtDNA image).
-    # Blank, latest, this release or a newer one, and anything that is not a plain
-    # X.Y.Z (a local build, a release candidate) are an operator's choice and stay.
-    # [version] compares field by field as numbers, so 0.3.9 is older than 0.3.10.
-    $plainRelease = '^[0-9]+\.[0-9]+\.[0-9]+$'
-    if ($current -notmatch $plainRelease -or $ReleaseVersion -notmatch $plainRelease) { return }
-    try {
-        $older = [version]$current -lt [version]$ReleaseVersion
-    } catch {
-        # A field too large for [version] is not a release this script shipped.
-        return
-    }
-    if (-not $older) { return }
-    try {
-        Set-EnvVarInFile -Key "ZAROPGX_TAG" -Value $ReleaseVersion
-    } catch {
-        throw "Could not migrate ZAROPGX_TAG in .env: $($_.Exception.Message)"
-    }
-    if ((Get-EnvVarFromFile -Key "ZAROPGX_TAG") -ne $ReleaseVersion) {
-        throw "ZAROPGX_TAG migration did not persist"
-    }
-    Write-Host "  [OK] Updated ZAROPGX_TAG from $current to $ReleaseVersion, the release this checkout is" -ForegroundColor Green
-}
-
-function Update-PharmcatVersion {
-    param(
-        [Parameter(Mandatory = $true)][string]$ReleaseVersion,
-        [Parameter(Mandatory = $true)][string]$PharmcatRelease
-    )
-    $tag = Get-EnvVarFromFile -Key "ZAROPGX_TAG"
-    $current = Get-EnvVarFromFile -Key "PHARMCAT_VERSION"
-    # PHARMCAT_VERSION tells genome-downloader which position list to fetch and
-    # gatk-api which pin to check it against, and names the version the report
-    # credits. A published pharmcat image holds one PharmCAT, so on this release's
-    # images any other value is stale: left in an updated .env, it keeps last
-    # release's position list (it passes last release's pin, so nothing replaces it)
-    # under the new PharmCAT, and the report credits the old version. A blank
-    # ZAROPGX_TAG means compose's default, which is this release. A local build or
-    # another release's images are an operator's choice, and the line stays.
-    if ($tag -ne "" -and $tag -ne $ReleaseVersion) { return }
-    if ($current -eq "" -or $current -eq $PharmcatRelease) { return }
-    try {
-        Set-EnvVarInFile -Key "PHARMCAT_VERSION" -Value $PharmcatRelease
-    } catch {
-        throw "Could not migrate PHARMCAT_VERSION in .env: $($_.Exception.Message)"
-    }
-    if ((Get-EnvVarFromFile -Key "PHARMCAT_VERSION") -ne $PharmcatRelease) {
-        throw "PHARMCAT_VERSION migration did not persist"
-    }
-    Write-Host "  [OK] Updated PHARMCAT_VERSION from $current to $PharmcatRelease, the PharmCAT this release's images carry" -ForegroundColor Green
 }
 
 function Test-SecretSentinel {
@@ -267,8 +204,6 @@ if (-not (Test-Path ".env")) {
     Write-Host "  [OK] Environment configuration found (.env)" -ForegroundColor Gray
 }
 
-Update-KnownReleaseTag -ReleaseVersion $ReleaseVersion
-Update-PharmcatVersion -ReleaseVersion $ReleaseVersion -PharmcatRelease $PharmcatRelease
 Ensure-InstallSecrets
 Write-Host ""
 
@@ -1304,6 +1239,31 @@ if ($running -contains "app") {
     }
 }
 
+# compose.yml names HAPI FHIR's image. Before 0.4.8, HAPI_FHIR_TAG in .env held it
+# back; nothing reads that now. A newer HAPI updates its database schema on its first
+# start, and that cannot be undone, so HAPI does not move without the operator's say.
+function Test-HapiNotHeldBack {
+    if (-not (Test-Path ".env")) { return $true }
+    $line = Get-Content ".env" | Where-Object { $_ -match '^HAPI_FHIR_TAG=' } | Select-Object -Last 1
+    if (-not $line) { return $true }
+    $held = ($line -replace '^HAPI_FHIR_TAG=', '').Trim().Trim('"').Trim("'")
+    if (-not $held) { return $true }
+    $match = Select-String -Path "compose.yml" -Pattern '^\s*image: hapiproject/hapi:(\S+)' | Select-Object -First 1
+    $want = if ($match) { $match.Matches[0].Groups[1].Value } else { "" }
+    if ($held -eq $want) { return $true }
+    Write-Host "  HAPI FHIR: .env holds it at $held; this release runs $want." -ForegroundColor Yellow
+    Write-Host "  HAPI_FHIR_TAG is no longer read, and a newer HAPI updates its database schema on" -ForegroundColor Yellow
+    Write-Host "  its first start, which cannot be undone. Back up the database (UPGRADING.md)," -ForegroundColor Yellow
+    Write-Host "  then remove the HAPI_FHIR_TAG line from .env and run this again. To stay on" -ForegroundColor Yellow
+    Write-Host "  $held, set fhir-server's image in compose.override.yml instead." -ForegroundColor Yellow
+    return $false
+}
+
+if (-not (Test-HapiNotHeldBack)) {
+    if ($didPush) { Pop-Location }
+    exit 1
+}
+
 Write-Host "  Stopping existing containers..." -ForegroundColor Gray
 Invoke-Docker "docker compose down --remove-orphans"
 if ($LASTEXITCODE -ne 0) {
@@ -1316,7 +1276,7 @@ Write-Host "  Pulling pre-built images from Docker Hub (build-only services buil
 Invoke-Docker "docker compose pull"
 if ($LASTEXITCODE -ne 0) {
     Write-Host "  docker compose pull failed." -ForegroundColor Red
-    Write-Host "  Check ZAROPGX_TAG in .env. It must be a tag that exists for every zaropgx image, including mtdna." -ForegroundColor Yellow
+    Write-Host "  compose.yml names this release's images; every one of them, mtdna included, must be published." -ForegroundColor Yellow
     if ($didPush) { Pop-Location }
     exit 1
 }

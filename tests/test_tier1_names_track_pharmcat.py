@@ -33,6 +33,7 @@ import re
 from pathlib import Path
 
 from app.pharmcat.amp_tier1 import TIER1, VERIFIED_AGAINST
+from tests import compose_pins
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -46,13 +47,8 @@ BUNDLE = REPO / "docker" / "genome-downloader" / "annotation_bundle.py"
 
 
 def _pinned_version() -> str:
-    """The PharmCAT the stack builds against, as compose.yml defaults it."""
-    text = (REPO / "compose.yml").read_text(encoding="utf-8")
-    found = re.search(
-        r"PHARMCAT_VERSION[:=]\s*\$\{PHARMCAT_VERSION:-([0-9][^}]*)\}", text
-    )
-    assert found, "compose.yml no longer carries a PharmCAT version default"
-    return found.group(1).strip()
+    """The PharmCAT the stack builds against, as compose.yml writes it."""
+    return compose_pins.pharmcat_version()
 
 
 def test_the_table_was_read_from_the_pharmcat_the_stack_pins():

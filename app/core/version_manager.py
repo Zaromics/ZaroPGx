@@ -187,13 +187,7 @@ class VersionManager:
         return version
 
     def _fetch_hapi_version(self) -> str:
-        """Uncached HAPI FHIR server version lookup."""
-        # Check environment variable first
-        env_ver = os.getenv("HAPI_FHIR_VERSION")
-        if env_ver:
-            return str(env_ver)
-
-        # Try to fetch from FHIR metadata
+        """Uncached HAPI FHIR server version lookup, from the server's own metadata."""
         server_url = os.environ.get("FHIR_SERVER_URL", "http://fhir-server:8080/fhir")
         metadata_url = server_url.rstrip("/") + "/metadata"
 
@@ -212,13 +206,7 @@ class VersionManager:
         return "N/A"
 
     def _get_postgres_version(self) -> str:
-        """Get PostgreSQL version."""
-        # Check environment variable first
-        env_ver = os.getenv("POSTGRES_VERSION")
-        if env_ver:
-            return str(env_ver)
-
-        # Try to connect and query version
+        """PostgreSQL's version, from the server itself."""
         try:
             import psycopg
             from sqlalchemy.engine import make_url

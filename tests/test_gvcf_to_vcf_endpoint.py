@@ -926,7 +926,7 @@ def test_the_position_list_pin_is_genome_downloaders(gatk_api):
         assert f'"{version}"' in downloader and f'"{pin}"' in downloader
     compose = (REPO_ROOT / "compose.yml").read_text(encoding="utf-8")
     gatk = compose[compose.index("\n  gatk-api:") : compose.index("\n  pypgx:")]
-    pinned = re.search(r"PHARMCAT_VERSION=\$\{PHARMCAT_VERSION:-([0-9.]+)\}", gatk)
+    pinned = re.search(r"PHARMCAT_VERSION=([0-9.]+)", gatk)
     assert pinned, "compose.yml no longer gives gatk-api a PharmCAT version"
     # The release gatk-api runs must be one whose position list it can check.
     assert pinned.group(1) in PHARMCAT_POSITIONS_SHA256

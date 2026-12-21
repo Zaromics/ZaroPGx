@@ -166,27 +166,33 @@ def test_db_password_has_no_shared_default(compose):
     )
 
 
-def test_bootstrap_profiles_pin_the_compose_image_tag():
-    """One-command setup copies .env.local. A stale pin pulls tags that were never published."""
-    import re
+#: Versions an .env held until 0.4.8, where each froze while the code moved on.
+RETIRED_VERSION_SETTINGS = (
+    "ZAROPGX_TAG",
+    "PHARMCAT_VERSION",
+    "HAPI_FHIR_TAG",
+    "ZAROPGX_VERSION",
+    "HAPI_FHIR_VERSION",
+)
 
+
+def test_compose_reads_no_version_from_env():
+    """Every version is written out, so an .env kept across updates cannot pin one."""
     text = COMPOSE.read_text(encoding="utf-8")
-    match = re.search(r"zaropgx-app:\$\{ZAROPGX_TAG:-([^}]+)\}", text)
-    assert match, "compose.yml must default ZAROPGX_TAG"
-    default = match.group(1)
-    root = COMPOSE.parent
-    for name in (".env.local", ".env.production"):
-        values = {}
-        for line in (root / name).read_text(encoding="utf-8").splitlines():
-            if not line or line.lstrip().startswith("#") or "=" not in line:
-                continue
-            key, _, value = line.partition("=")
-            values[key.strip()] = value.strip()
-        tag = values.get("ZAROPGX_TAG", "")
-        assert tag in (
-            "",
-            default,
-        ), f"{name} pins ZAROPGX_TAG={tag!r}; compose.yml default is {default}"
+    for name in RETIRED_VERSION_SETTINGS:
+        assert "${" + name not in text, f"compose.yml reads {name} from .env"
+    for path in sorted(COMPOSE.parent.glob("compose*.yml")):
+        assert "${ZAROPGX_TAG" not in path.read_text(encoding="utf-8"), path.name
+
+
+def test_env_templates_set_no_version():
+    from app.utils.retired_settings import RETIRED_VERSION_SETTINGS as warned
+
+    assert set(warned) == set(RETIRED_VERSION_SETTINGS)
+    for name in (".env.example", ".env.local", ".env.production"):
+        text = (COMPOSE.parent / name).read_text(encoding="utf-8")
+        for key in RETIRED_VERSION_SETTINGS:
+            assert f"\n{key}=" not in "\n" + text, f"{name} sets {key}"
 
 
 def test_tracked_env_templates_ship_no_working_credentials():
@@ -224,12 +230,9 @@ def _env_file_keys(path: Path) -> set[str]:
 
 # Keys that exist only for compose interpolation / image selection, not app code.
 _COMPOSE_ONLY_ENV_KEYS = {
-    "ZAROPGX_TAG",
     "BIND_ADDRESS",
     "INTERNAL_BIND_ADDRESS",
     "NETWORK_SUBNET",
-    "HAPI_FHIR_TAG",
-    "PHARMCAT_VERSION",
     "JAVA_OPTS",
     "DOWNLOAD_ON_STARTUP",
     "MAX_MEMORY",

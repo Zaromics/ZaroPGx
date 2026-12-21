@@ -12,16 +12,10 @@ COMPOSE=(docker compose --env-file .env.e2e -p zaropgx_e2e -f compose.yml -f com
 
 SERVICES=(db app pharmcat nextflow pypgx gatk-api genome-downloader zarohla kroki)
 
-# Bake/compose image tag + PharmCAT arg (compose.yml defaults if unset).
-ZAROPGX_TAG="${ZAROPGX_TAG:-0.4.7}"
-PHARMCAT_VERSION="${PHARMCAT_VERSION:-3.5.1}"
-if [[ -f .env.e2e ]]; then
-  _tag="$(grep -E '^ZAROPGX_TAG=' .env.e2e | head -n1 | cut -d= -f2- || true)"
-  _pcv="$(grep -E '^PHARMCAT_VERSION=' .env.e2e | head -n1 | cut -d= -f2- || true)"
-  [[ -n "${_tag}" ]] && ZAROPGX_TAG="${_tag}"
-  [[ -n "${_pcv}" ]] && PHARMCAT_VERSION="${_pcv}"
-fi
-export ZAROPGX_TAG PHARMCAT_VERSION
+# The images are tagged and built with docker-bake.hcl's defaults, which name the same
+# release and PharmCAT as compose.yml (tests/test_compose_contract.py), so compose runs
+# exactly what this bakes. Neither is read from the environment or .env.e2e.
+unset ZAROPGX_TAG PHARMCAT_VERSION
 
 if [[ "${CI:-}" == "true" ]]; then
   export BUILDX_NO_DEFAULT_ATTESTATIONS=1

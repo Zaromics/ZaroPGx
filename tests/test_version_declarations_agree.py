@@ -4,7 +4,7 @@ They are declared independently. ``app/main.py``'s ``APP_VERSION`` is what the A
 serves -- ``/api-status``, the OpenAPI document, and ``build_identity``, whose startup
 warning compares it against the image's own tag. The report's provenance comes from
 somewhere else: ``generator.get_zaropgx_version()`` reads ``pyproject.toml``'s
-``version`` unless ``ZAROPGX_VERSION`` overrides it, and ``credits.py`` prints that
+``version``, and ``credits.py`` prints that
 beside the tools that produced the result.
 
 So a release that bumps one and not the other leaves the report citing one version of
@@ -14,9 +14,8 @@ the package does not have passes **412** of the version, credits, identity, boot
 and citation tests without a murmur.
 
 The other links are already pinned, which is why only this one needed writing:
-``test_bootstrap_contract.py`` ties both bootstrap scripts and the ``.env`` profiles to
-one release constant, ``test_compose_contract.py`` ties those profiles to compose's
-default tag, and ``test_credits_docs.py`` ties ``CITATION.cff`` to ``pyproject``.
+``test_bootstrap_contract.py`` ties both bootstrap scripts to one release constant,
+``test_compose_contract.py`` ties compose's image tags to it, and ``test_credits_docs.py`` ties ``CITATION.cff`` to ``pyproject``.
 """
 
 from __future__ import annotations
@@ -60,9 +59,8 @@ def test_the_report_takes_its_provenance_from_the_package():
         "get_zaropgx_version no longer reads pyproject.toml, so the comparison "
         "above no longer covers what the report prints"
     )
-    assert (
-        'os.getenv("ZAROPGX_VERSION")' in generator
-    ), "the documented override is gone; a run can no longer state its own version"
+    # No setting can change it: a report states the version that produced it.
+    assert "ZAROPGX_VERSION" not in generator
 
 
 def test_both_are_a_plain_version_a_tag_can_carry():
@@ -95,9 +93,8 @@ FIRST_RELEASE = (0, 3, 0)
 #: History, fixtures and other packages: these name past releases on purpose.
 NOT_DECLARATIONS = ("docs/", "tests/", "UPGRADING.md", "CHANGELOG", "uv.lock")
 
-#: Every file that declares the release as a quoted string. Unquoted sites (compose's
-#: tag defaults, the .env profiles) are pinned by test_compose_contract.py and
-#: test_bootstrap_contract.py.
+#: Every file that declares the release as a quoted string. compose.yml's image tags,
+#: unquoted, are pinned by test_compose_contract.py and test_bootstrap_contract.py.
 DECLARED_IN = (
     "pyproject.toml",
     "app/main.py",
@@ -106,8 +103,6 @@ DECLARED_IN = (
     "docker-bake.hcl",
     "bootstrap.sh",
     "bootstrap.ps1",
-    "start-docker.sh",
-    "start-docker.ps1",
     ".github/ISSUE_TEMPLATE/bug_report.yml",
     "docker/gatk-api/gatk_api.py",
     "docker/genome-downloader/downloader_api.py",

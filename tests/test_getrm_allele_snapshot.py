@@ -29,6 +29,8 @@ from pathlib import Path
 
 import pytest
 
+from tests import compose_pins
+
 REPO = Path(__file__).resolve().parents[1]
 SNAPSHOT = REPO / "scripts" / "getrm" / "pharmcat_alleles.tsv"
 #: What docker/pharmcat/definitions.py writes at container start, from the pinned jar.
@@ -36,13 +38,8 @@ DEFINITIONS = REPO / "data" / "pharmcat" / "allele-definitions.json.gz"
 
 
 def pinned_version() -> str:
-    """The PharmCAT the stack builds against, as compose.yml defaults it."""
-    text = (REPO / "compose.yml").read_text(encoding="utf-8")
-    found = re.search(
-        r"PHARMCAT_VERSION[:=]\s*\$\{PHARMCAT_VERSION:-([0-9][^}]*)\}", text
-    )
-    assert found, "compose.yml no longer carries a PharmCAT version default"
-    return found.group(1).strip()
+    """The PharmCAT the stack builds against, as compose.yml writes it."""
+    return compose_pins.pharmcat_version()
 
 
 def snapshot_alleles() -> dict:

@@ -1,10 +1,13 @@
 
 name: zaropgx
+# Every version in this file is written out, not read from .env: the checkout decides what
+# runs, so an .env kept across updates cannot hold a service back. Release images carry the
+# release's tag; a local build is tagged the same way.
 services:
   # ~~~~~~~~~~MAIN APP~~~~~~~~~~
   app:
     # Default: pull the published image. Fallback: `docker compose build` builds locally.
-    image: zaromicsresearch/zaropgx-app:${ZAROPGX_TAG:-0.4.7}
+    image: zaromicsresearch/zaropgx-app:0.4.7
     platform: linux/amd64
     build:
       context: .
@@ -15,7 +18,7 @@ services:
       # host knows (`git rev-parse HEAD`); absent, the stamp says unknown and nothing
       # is claimed.
       args:
-        ZAROPGX_TAG: ${ZAROPGX_TAG:-0.4.7}
+        ZAROPGX_TAG: 0.4.7
         ZAROPGX_COMMIT: ${ZAROPGX_COMMIT:-unknown}
     container_name: pgx_app
     restart: unless-stopped
@@ -102,7 +105,7 @@ services:
 
   # Reference material downloader service
   genome-downloader:
-    image: zaromicsresearch/zaropgx-genome-downloader:${ZAROPGX_TAG:-0.4.7}
+    image: zaromicsresearch/zaropgx-genome-downloader:0.4.7
     platform: linux/amd64
     build:
       context: ./docker/genome-downloader
@@ -128,7 +131,7 @@ services:
       # bumping this alone does NOT re-stage an existing ./reference tree: the
       # downloader short-circuits on /reference/.download_complete. Delete that file to
       # force a re-fetch after a PharmCAT bump.
-      - PHARMCAT_VERSION=${PHARMCAT_VERSION:-3.5.1}
+      - PHARMCAT_VERSION=3.5.1
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5050/health"]
       interval: 10s
@@ -148,13 +151,13 @@ services:
 
   # PharmCAT Service Wrapper - combines JAR and API
   pharmcat:
-    image: zaromicsresearch/zaropgx-pharmcat:${ZAROPGX_TAG:-0.4.7}
+    image: zaromicsresearch/zaropgx-pharmcat:0.4.7
     platform: linux/amd64
     build:
       context: .
       dockerfile: docker/pharmcat/Dockerfile
       args:
-        PHARMCAT_VERSION: ${PHARMCAT_VERSION:-3.5.1}
+        PHARMCAT_VERSION: 3.5.1
     container_name: pgx_pharmcat
     restart: unless-stopped
     volumes:
@@ -169,7 +172,7 @@ services:
       - DATA_DIR=/data
       - JAVA_OPTS=${JAVA_OPTS:--Xmx4g}
       - PHARMCAT_LOG_LEVEL=${PHARMCAT_LOG_LEVEL:-DEBUG}
-      - PHARMCAT_VERSION=${PHARMCAT_VERSION:-3.5.1}
+      - PHARMCAT_VERSION=3.5.1
       - PHARMCAT_REF_CACHE=/pharmcat-references
       - PHARMCAT_REFERENCE_DIR=/pharmcat
       - PHARMCAT_TEE=true
@@ -190,12 +193,12 @@ services:
   # HAPI FHIR Server for EHR/PHR/EMR integration
   # Pinned (not :latest) — this service owns a live Postgres schema shared with the
   # rest of the stack, and point releases have shipped non-zero-downtime migrations.
-  # Bump ${HAPI_FHIR_TAG} deliberately: on first boot Hibernate updates the schema
-  # (below), which adds tables and columns and never changes or removes one. HAPI's
-  # own migrator (hapi-fhir-cli migrate-database) never runs here; docs/to-do.md has
-  # what moving to it would take.
+  # Bump the tag deliberately, with a line in UPGRADING.md: on first boot Hibernate
+  # updates the schema (below), which adds tables and columns and never changes or
+  # removes one. HAPI's own migrator (hapi-fhir-cli migrate-database) never runs here;
+  # docs/to-do.md has what moving to it would take.
   fhir-server:
-    image: hapiproject/hapi:${HAPI_FHIR_TAG:-v9.0.0-1}
+    image: hapiproject/hapi:v9.0.0-1
     container_name: pgx_fhir_server
     restart: unless-stopped
     ports:
@@ -271,7 +274,7 @@ services:
 
   # GATK Service Wrapper
   gatk-api:
-    image: zaromicsresearch/zaropgx-gatk-api:${ZAROPGX_TAG:-0.4.7}
+    image: zaromicsresearch/zaropgx-gatk-api:0.4.7
     platform: linux/amd64
     build:
       context: .
@@ -315,7 +318,7 @@ services:
       - FASTQ_MAX_UPLOAD_BYTES=${FASTQ_MAX_UPLOAD_BYTES:-21474836480}
       # Selects the pin /gvcf-to-vcf checks PharmCAT's position list against; the
       # same value genome-downloader fetches that list for.
-      - PHARMCAT_VERSION=${PHARMCAT_VERSION:-3.5.1}
+      - PHARMCAT_VERSION=3.5.1
       - PYTHONPATH=/app
       - UVICORN_RELOAD_EXCLUDES=".git/*,.venv/*"
     ports:
@@ -336,7 +339,7 @@ services:
 
   # PyPGx Service Wrapper
   pypgx:
-    image: zaromicsresearch/zaropgx-pypgx:${ZAROPGX_TAG:-0.4.7}
+    image: zaromicsresearch/zaropgx-pypgx:0.4.7
     platform: linux/amd64
     build:
       context: .
@@ -390,7 +393,7 @@ services:
   # submits an HLA job itself. Do not prune this service on the strength of the
   # app's references alone.
   zarohla:
-    image: zaromicsresearch/zaropgx-zarohla:${ZAROPGX_TAG:-0.4.7}
+    image: zaromicsresearch/zaropgx-zarohla:0.4.7
     platform: linux/amd64
     build:
       context: .
@@ -430,7 +433,7 @@ services:
   # upstream's Nextflow pipeline -- that needs a mounted Docker socket, the
   # thing that got the hlatyping service below disabled.
   mtdna:
-    image: zaromicsresearch/zaropgx-mtdna:${ZAROPGX_TAG:-0.4.7}
+    image: zaromicsresearch/zaropgx-mtdna:0.4.7
     platform: linux/amd64
     build:
       context: .
@@ -532,7 +535,7 @@ services:
   # Nextflow executor orchestrating the ZaroPGx pipeline
   nextflow:
     # CORE pipeline orchestrator — the app submits every analysis here (USE_NEXTFLOW=True).
-    image: zaromicsresearch/zaropgx-nextflow:${ZAROPGX_TAG:-0.4.7}
+    image: zaromicsresearch/zaropgx-nextflow:0.4.7
     platform: linux/amd64
     build:
       context: .

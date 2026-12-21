@@ -165,10 +165,6 @@ def _read_version_from_pyproject() -> str:
 
 
 def get_zaropgx_version() -> str:
-    # Allow override via environment for reproducibility/testing
-    env_version = os.getenv("ZAROPGX_VERSION")
-    if env_version:
-        return env_version
     return _read_version_from_pyproject()
 
 

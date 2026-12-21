@@ -23,6 +23,8 @@ from pathlib import Path
 
 import pytest
 
+from tests import compose_pins
+
 SOURCE = (
     Path(__file__).resolve().parent.parent
     / "docker"
@@ -275,16 +277,23 @@ def test_ci_checks_the_zenodo_tarball_too():
     )
 
 
-def test_the_e2e_stack_builds_the_pharmcat_compose_pins():
-    """scripts/e2e-up.sh bakes the images CI's E2E runs, with its own PharmCAT default.
-    The 3.5.1 bump left it at 3.4.0 while the Dockerfile's SHA-256 moved on, so CI
-    downloaded 3.4.0's pipeline and failed its 3.5.1 checksum (2026-12-19)."""
+def test_the_e2e_stack_builds_what_compose_runs():
+    """scripts/e2e-up.sh bakes the images CI's E2E runs. It kept its own PharmCAT
+    default, which the 3.5.1 bump left at 3.4.0 while the Dockerfile's SHA-256 moved on,
+    so CI downloaded 3.4.0's pipeline and failed its 3.5.1 checksum (2026-12-19). It now
+    sets neither version and bakes with docker-bake.hcl's, which must be compose's."""
     root = SOURCE.parent.parent.parent
-    version = re.search(
-        r"PHARMCAT_VERSION:-([0-9.]+)", (root / "compose.yml").read_text()
-    ).group(1)
     e2e = (root / "scripts" / "e2e-up.sh").read_text(encoding="utf-8")
-    assert f'PHARMCAT_VERSION="${{PHARMCAT_VERSION:-{version}}}"' in e2e
+    assert "unset ZAROPGX_TAG PHARMCAT_VERSION" in e2e
+    assert not re.search(r"^\s*(export\s+)?(ZAROPGX_TAG|PHARMCAT_VERSION)=", e2e, re.M)
+    bake = (root / "docker-bake.hcl").read_text(encoding="utf-8")
+    for name, value in (
+        ("ZAROPGX_TAG", compose_pins.release_tag()),
+        ("PHARMCAT_VERSION", compose_pins.pharmcat_version()),
+    ):
+        assert re.search(
+            rf'variable "{name}" {{\s*default = "{re.escape(value)}"', bake
+        ), f"docker-bake.hcl's {name} is not compose.yml's {value}"
 
 
 def test_ci_stages_the_position_list_the_downloader_pins():
@@ -294,9 +303,7 @@ def test_ci_stages_the_position_list_the_downloader_pins():
     startup check would remove them, and the array lane would skip."""
     root = SOURCE.parent.parent.parent
     ci = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    version = re.search(
-        r"PHARMCAT_VERSION:-([0-9.]+)", (root / "compose.yml").read_text()
-    ).group(1)
+    version = compose_pins.pharmcat_version()
     url = (
         f"https://github.com/PharmGKB/PharmCAT/releases/download/v{version}/"
         f"pharmcat_positions_{version}.vcf"

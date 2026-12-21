@@ -30,7 +30,7 @@ set the same, and a bare port there would listen on every interface.
 | `kroki`, `mermaid` | `yuzutech/kroki:0.38.0`, `kroki-mermaid` | 8001 → 8000; mermaid not published | Render the workflow diagram in the reports |
 | `docs` | built locally, profile `optional` | 5070 → 8000 | Live-reloading docs preview |
 
-The ZaroPGx images are published for `linux/amd64` only and tagged `${ZAROPGX_TAG}`.
+The ZaroPGx images are published for `linux/amd64` only and tagged with the release, which `compose.yml` names.
 Each `build:` section in `compose.yml` builds the same image from source.
 
 ## Storage

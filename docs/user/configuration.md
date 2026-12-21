@@ -34,12 +34,14 @@ Where a template ships a different value from the code's default, both are given
 
 ## Images and network
 
+Every image's version is written in `compose.yml`, so the checkout decides what runs: updating
+the checkout updates them all. `ZAROPGX_TAG`, `HAPI_FHIR_TAG`, `PHARMCAT_VERSION`,
+`ZAROPGX_VERSION` and `HAPI_FHIR_VERSION`, which an `.env` made before 0.4.8 may still set,
+have no effect, and the app names any it finds when it starts.
+
 | Variable | Default | |
 |---|---|---|
-| `ZAROPGX_TAG` | the release | Tag of the `zaromicsresearch/zaropgx-*` images to pull. `latest` follows the newest |
-| `HAPI_FHIR_TAG` | `v9.0.0-1` | The HAPI FHIR image. A new version updates its database schema on first start (Hibernate `update`: tables and columns are added, never changed or removed), one way: back up first |
 | `HAPI_JAVA_HEAP` | `2g` | The HAPI FHIR server's Java heap (`-Xmx`). 2 GB covers its first start, which installs the Genomics Reporting IG, and pushes of whole-genome bundles; raise it if its log shows `OutOfMemoryError` |
-| `PHARMCAT_VERSION` | `3.5.1` | The PharmCAT release built into the PharmCAT image |
 | `NETWORK_SUBNET` | `172.28.0.0/16` (`.env.local`: `172.20.0.0/16`) | The Compose network's subnet; change it if it collides with yours |
 | `JAVA_OPTS` | `-Xmx4g` | PharmCAT's JVM options |
 | `DB_USER`, `DB_NAME`, `DB_HOST`, `DB_PORT` | `zaropgx_user`, `zaropgx_db`, `db`, `5432` | The database's user, name, host and port, which the templates set. The app's database address is built from all four with no defaults, so keep them in `.env`. The user and name are fixed when the database volume is first created |
@@ -76,7 +78,7 @@ Where a template ships a different value from the code's default, both are given
 | `PDF_ENGINE` | `weasyprint` | `weasyprint` or `reportlab` |
 | `PDF_FALLBACK` | `true` | Try the other engine if the first fails |
 | `KROKI_ENABLED` | `true` | Draw the reports' workflow diagram with Kroki. Off, the reports list the run's steps as text instead; the Kroki containers run either way |
-| `AUTHOR_NAME`, `SOURCE_URL`, `ZAROPGX_VERSION` | from `pyproject.toml`, the GitHub URL | Shown in the reports' footer and Platform table |
+| `AUTHOR_NAME`, `SOURCE_URL` | from `pyproject.toml`, the GitHub URL | Shown in the reports' footer and Platform table |
 | `ZAROPGX_OPERATOR` | empty | Who runs this install, named on the `Platform:` line at the bottom of the web page's documentation card. Empty, that line names no operator -- a self-hosted deployment is not run by the people who wrote the software. The line always carries the version, whether the install is containerised (`docker`), and whether the person reading it is on the machine serving it (`local`) or not (`remote`). The version carries the running commit (`0.4.4+a1b2c3d`) when a container is serving code its image was not built from, which is what a mounted checkout does |
 | `FHIR_EXPORT_ENABLED` | `true` | The `/fhir` endpoints and the FHIR bundles written with each report. A job's bundle is sent to `FHIR_SERVER_URL` only when asked (`POST /fhir/push/workflow/{job_id}`) or, with `FHIR_AUTO_PUSH`, when the job completes |
 | `FHIR_AUTO_PUSH` | `false` | `true` sends each job's bundle to `FHIR_SERVER_URL` when the job completes, as the **Push to FHIR server** button does. Off unless set: it sends results to another system. Needs `FHIR_EXPORT_ENABLED` and `HAPI_FHIR_ENABLED` on; if either is off, the job's log says so. A push that fails is a warning in the job's log, the job still completes, and the button can send it again |
@@ -114,6 +116,5 @@ outside Compose. `ZAROHLA_API_URL` (`http://zarohla:5000`) comes from `.env`: it
 the app checks ZaroHLA's health; the pipeline calls ZaroHLA at `http://zarohla:5000`
 whatever it says. `GENOME_DOWNLOADER_API_URL` and `DATA_DIR` in the templates have no effect. Nor has
 `GENOME_DOWNLOADER_ENABLED`, which only `/services-config` reports: the genome downloader
-runs either way (`DOWNLOAD_ON_STARTUP` decides whether it downloads). `HAPI_FHIR_VERSION`
-replaces the version the app reads from the FHIR server, but no report or page shows it.
+runs either way (`DOWNLOAD_ON_STARTUP` decides whether it downloads).
 PharmCAT always logs at `DEBUG` whatever `PHARMCAT_LOG_LEVEL` says.

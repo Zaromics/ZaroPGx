@@ -60,26 +60,11 @@ SKIPS = {
 
 
 def _image() -> str:
-    """The nextflow image the e2e stack is running, resolved the way
-    scripts/e2e-up.sh resolves it: the environment, then .env.e2e, then
-    compose.yml's own default."""
-    tag = os.environ.get("ZAROPGX_TAG", "").strip()
-    if not tag:
-        env_e2e = REPO_ROOT / ".env.e2e"
-        if env_e2e.exists():
-            found = re.search(
-                r"^ZAROPGX_TAG=(.+)$", env_e2e.read_text(encoding="utf-8"), re.M
-            )
-            tag = found.group(1).strip() if found else ""
-    if not tag:
-        compose = (REPO_ROOT / "compose.yml").read_text(encoding="utf-8")
-        found = re.search(
-            r"image:\s*zaromicsresearch/zaropgx-nextflow:\$\{ZAROPGX_TAG:-([^}]+)\}",
-            compose,
-        )
-        assert found, "compose.yml no longer names the nextflow image this way"
-        tag = found.group(1).strip()
-    return f"zaromicsresearch/zaropgx-nextflow:{tag}"
+    """The nextflow image the e2e stack is running: the one compose.yml names."""
+    compose = (REPO_ROOT / "compose.yml").read_text(encoding="utf-8")
+    found = re.search(r"image:\s*(zaromicsresearch/zaropgx-nextflow:\S+)", compose)
+    assert found, "compose.yml no longer names the nextflow image this way"
+    return found.group(1)
 
 
 @pytest.fixture(scope="session")

@@ -201,11 +201,10 @@ def test_platform_versions_come_from_the_compose_files_compose_reads(
     """compose.yml, then compose.override.yml over it. A leftover docker-compose.yml
     is not read by compose when compose.yml exists (start-docker.sh warns about it), and
     it was merged in first here, so a service only it named was listed as running."""
-    monkeypatch.delenv("ZAROPGX_TAG", raising=False)
     (tmp_path / "compose.yml").write_text(
         "services:\n"
         "  pharmcat:\n"
-        "    image: zaromicsresearch/zaropgx-pharmcat:${ZAROPGX_TAG:-0.4.7}\n"
+        "    image: zaromicsresearch/zaropgx-pharmcat:0.4.7\n"
         "  kroki:\n"
         "    image: yuzutech/kroki:0.38.0\n"
     )
