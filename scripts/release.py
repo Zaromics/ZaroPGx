@@ -366,6 +366,10 @@ def candidate(shell: Shell, allow_unmerged: bool = False) -> dict:
                     "19",
                     "docker",
                     "build",
+                    # Into the image store, as the bake's --load: a docker-container
+                    # builder otherwise leaves it in the build cache, and the record
+                    # would take whatever image already had the tag.
+                    "--load",
                     "--platform",
                     "linux/amd64",
                     "-f",

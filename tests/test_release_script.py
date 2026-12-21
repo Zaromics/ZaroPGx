@@ -179,6 +179,7 @@ def test_the_candidate_is_built_once_from_the_commit_and_recorded():
     assert env == {"ZAROPGX_TAG": VERSION, "ZAROPGX_COMMIT": COMMIT}
     (mtdna,) = [c for c, _ in shell.ran if "build" in c and "bake" not in c]
     assert mtdna[mtdna.index("--platform") + 1] == "linux/amd64"
+    assert "--load" in mtdna, "else a container builder leaves it in the build cache"
     # From a tree of its own at the commit, removed afterwards.
     assert _runs(shell, "git", "worktree", "add")[0][-1] == COMMIT
     assert _runs(shell, "git", "worktree", "remove")
