@@ -1,4 +1,8 @@
+import importlib.util
+import json
 import logging
+import zipfile
+from pathlib import Path
 
 import app.services.fhir.recommendation_codes as recommendation_codes
 from app.services.fhir.recommendation_codes import (
@@ -199,3 +203,109 @@ def test_an_invalid_shipped_entry_raises(monkeypatch, tmp_path):
         raise AssertionError("invalid shipped entry accepted")
     finally:
         recommendation_codes._loaded_table.cache_clear()
+
+
+def _queue_script():
+    path = (
+        Path(__file__).resolve().parents[1]
+        / "scripts"
+        / "build_medication_recommendation_codes.py"
+    )
+    spec = importlib.util.spec_from_file_location(
+        "build_medication_recommendation_codes", path
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _guidance_jar(path: Path, guidance: dict) -> Path:
+    """A jar with prescribing guidance where pharmcat.jar keeps it."""
+    with zipfile.ZipFile(path, "w") as jar:
+        jar.writestr(
+            "org/pharmgkb/pharmcat/reporter/prescribing_guidance.json",
+            json.dumps(guidance),
+        )
+    return path
+
+
+def test_the_queue_groups_identical_text_and_does_not_assign_a_code(tmp_path, capsys):
+    shared = "<p>Select alternative drug.</p>\n"
+    guidance = {
+        "guidelines": [
+            {
+                "guideline": {
+                    "id": "PA166104939",
+                    "source": "CPIC",
+                    "relatedChemicals": [{"id": "PA448385", "name": "ondansetron"}],
+                },
+                "recommendations": [
+                    {
+                        "id": "PA166298292",
+                        "population": "general",
+                        "text": {"html": shared},
+                        "alternateDrugAvailable": True,
+                        "dosingInformation": False,
+                        "otherPrescribingGuidance": False,
+                        "relatedChemicals": [{"id": "PA448385", "name": "ondansetron"}],
+                    },
+                    {
+                        "id": "PA166298293",
+                        "population": "pediatric",
+                        "text": {"html": shared},
+                        "alternateDrugAvailable": True,
+                        "dosingInformation": False,
+                        "otherPrescribingGuidance": False,
+                        "relatedChemicals": [
+                            {"id": "PA166104939", "name": "tropisetron"}
+                        ],
+                    },
+                    {
+                        "id": "PA166297580",
+                        "population": "general",
+                        "text": {
+                            "html": (
+                                "<p>Initiate therapy with recommended "
+                                "starting dose.</p>\n"
+                            )
+                        },
+                        "alternateDrugAvailable": False,
+                        "dosingInformation": False,
+                        "otherPrescribingGuidance": False,
+                        "relatedChemicals": [{"id": "PA449053", "name": "codeine"}],
+                    },
+                    {
+                        "id": "PA166297581",
+                        "population": "general",
+                        "text": {"html": "<p>Avoid use and decrease the dose.</p>\n"},
+                        "alternateDrugAvailable": True,
+                        "dosingInformation": True,
+                        "otherPrescribingGuidance": False,
+                        "relatedChemicals": [{"id": "PA451906", "name": "warfarin"}],
+                    },
+                ],
+            }
+        ]
+    }
+    jar = _guidance_jar(tmp_path / "pharmcat.jar", guidance)
+    queue = _queue_script()
+    with zipfile.ZipFile(jar) as archive:
+        loaded = json.loads(
+            archive.read("org/pharmgkb/pharmcat/reporter/prescribing_guidance.json")
+        )
+    rows = queue.queue_rows(loaded, map_entries=[])
+    shared_rows = [row for row in rows if row["count"] == 2]
+    assert len(shared_rows) == 1
+    assert "loinc" not in shared_rows[0]
+    assert any(row["alternate_only"] for row in rows)
+
+    assert queue.main([str(jar), "--alternative-only"]) == 0
+    kept = json.loads(capsys.readouterr().out)
+    assert kept
+    assert all(
+        row["alternateDrugAvailable"] is True
+        and row["dosingInformation"] is False
+        and row["otherPrescribingGuidance"] is False
+        for row in kept
+    )
+    assert len(kept) < len(rows)
