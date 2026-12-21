@@ -42,6 +42,7 @@ class FakeShell(release.Shell):
         self.registry = {}
         self.tags = {}
         self.remote_tags = {}
+        self.lightweight = set()
         self.check = "success"
         self.ran = []
         self.cleared = []
@@ -67,6 +68,9 @@ class FakeShell(release.Shell):
             return json.dumps({"digest": self.registry[cmd[4]]})
         if cmd[:2] == ["git", "rev-parse"]:
             return self.tags[cmd[2].split("^")[0]]
+        if cmd[:3] == ["git", "cat-file", "-t"]:
+            tag = cmd[3].rsplit("/", 1)[-1]
+            return "commit" if tag in self.lightweight else "tag"
         if cmd[:2] == ["git", "ls-remote"]:
             tag = cmd[3].rsplit("/", 1)[-1]
             if tag not in self.remote_tags:
@@ -173,6 +177,25 @@ def test_the_candidate_is_built_once_from_the_commit_and_recorded():
     assert not any(c[:2] == ["docker", "push"] for c, _ in shell.ran)
 
 
+def test_a_released_version_is_not_built_again():
+    """On main before the bump, pyproject still names the last release. Building that
+    retagged the running install's images with unreleased code."""
+    shell = FakeShell()
+    shell.remote_tags[f"v{VERSION}"] = "e" * 40
+    with pytest.raises(release.ReleaseError, match="already released"):
+        release.candidate(shell)
+    assert shell.ran == []
+
+
+def test_a_published_candidate_is_not_built_again():
+    shell = _candidate()
+    release.publish(shell)
+    shell.ran.clear()
+    with pytest.raises(release.ReleaseError, match="already released"):
+        release.candidate(shell)
+    assert shell.ran == []
+
+
 def test_a_candidate_is_built_from_a_commit_not_a_dirty_tree():
     shell = FakeShell()
     shell.dirty = " M app/main.py"
@@ -223,6 +246,18 @@ def test_a_tag_on_another_commit_is_refused():
     shell.tags[f"v{VERSION}"] = "e" * 40
     shell.ran.clear()
     with pytest.raises(release.ReleaseError, match="not the candidate's"):
+        release.publish(shell)
+    assert shell.ran == []
+
+
+def test_a_lightweight_local_tag_is_not_pushed():
+    """Pushed, the release check fails on it, and every later publish then refuses a
+    lightweight tag on origin until someone deletes it there."""
+    shell = _candidate()
+    shell.tags[f"v{VERSION}"] = COMMIT
+    shell.lightweight.add(f"v{VERSION}")
+    shell.ran.clear()
+    with pytest.raises(release.ReleaseError, match="lightweight"):
         release.publish(shell)
     assert shell.ran == []
 

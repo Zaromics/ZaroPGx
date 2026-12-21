@@ -249,9 +249,28 @@ def previous_tag(shell: Shell, commit: str) -> Optional[str]:
 # --------------------------------------------------------------------------
 
 
+def require_unreleased(shell: Shell, release: str) -> None:
+    """A version is built once. On main before the bump, pyproject still names the last
+    release, and building it would retag the running install's images with unreleased
+    code."""
+    tag = f"v{release}"
+    path = record_path(release)
+    published = path.exists() and "published" in json.loads(path.read_text("utf-8"))
+    tagged = shell.ok(["git", "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}"])
+    if (
+        published
+        or tagged
+        or shell.read(["git", "ls-remote", "origin", f"refs/tags/{tag}"])
+    ):
+        raise ReleaseError(
+            f"{release} is already released ({tag} exists); bump the version first"
+        )
+
+
 def candidate(shell: Shell, allow_unmerged: bool = False) -> dict:
     release = version()
     services = images(release)
+    require_unreleased(shell, release)
     require_clean(shell)
     commit = head(shell)
     if not allow_unmerged:
@@ -396,6 +415,11 @@ def tag_and_check(shell: Shell, record: dict, wait: int) -> None:
         if tagged != commit:
             raise ReleaseError(
                 f"{tag} is on {tagged[:12]}, not the candidate's {commit[:12]}"
+            )
+        if shell.read(["git", "cat-file", "-t", f"refs/tags/{tag}"]) != "tag":
+            raise ReleaseError(
+                f"{tag} here is a lightweight tag; delete it (git tag -d {tag}) and "
+                "publish makes an annotated one"
             )
     else:
         shell.change(
