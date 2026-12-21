@@ -22,4 +22,8 @@ WORKDIR /app
 COPY docker/genome-downloader/downloader_api.py docker/genome-downloader/annotation_bundle.py /app/
 COPY app/utils/reference_layout.py config/references.json /job-client/
 
+# What it prints is the only account of a migration, a discarded download or a failed
+# pin; buffered, a fresh container's log showed none of it.
+ENV PYTHONUNBUFFERED=1
+
 CMD ["python", "downloader_api.py"] 

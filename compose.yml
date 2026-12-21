@@ -127,10 +127,9 @@ services:
       # service fetches pharmcat_positions.vcf, which gatk-api's /gvcf-to-vcf uses as
       # its interval list, and that file is version-specific. A mismatch emits a gVCF
       # upload's reference calls at one PharmCAT release's positions while PharmCAT
-      # genotypes another's -- which shows up as no-calls, not as an error. NOTE that
-      # bumping this alone does NOT re-stage an existing ./reference tree: the
-      # downloader short-circuits on /reference/.download_complete. Delete that file to
-      # force a re-fetch after a PharmCAT bump.
+      # genotypes another's -- which shows up as no-calls, not as an error. A list
+      # staged for another release fails this one's pin at startup, and is removed and
+      # fetched again.
       - PHARMCAT_VERSION=3.5.1
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5050/health"]
