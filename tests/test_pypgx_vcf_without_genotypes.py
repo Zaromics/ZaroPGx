@@ -1405,17 +1405,62 @@ def test_an_outside_call_pypgx_made_carries_its_note(monkeypatch, tmp_path):
 def test_the_summary_marks_a_call_with_positions_read_as_reference(
     monkeypatch, tmp_path, partial
 ):
-    """The panel cut from the demo CRAM: CYP2D6 *3/*39 with 52 of its 121 positions
-    unread, *4's among them (NA12878 is *3/*68+*4). The Executive Summary showed it
-    plain. It gets the summary's ALT-locus marker, and a note behind the table that
-    points to the call's note under Genetic Results; a full call gets neither."""
+    """A panel cut from the demo CRAM, with 52 of a gene's positions unread. The
+    Executive Summary showed such a call plain. It gets the summary's ALT-locus marker,
+    and a note behind the table that points to the call's note under Genetic Results; a
+    full call gets neither.
+
+    On CYP2B6 rather than CYP2D6, which was this test's vehicle until the copy-number
+    gate: a panel gives no copy number, so CYP2D6 now has no call for the marker to sit
+    on (the test below covers that). The mechanism is not gene-specific -- positions_note
+    is PyPGx's, for any of its genes."""
     note = (
         "52 of 121 positions had no reads in the alignment and were read as reference"
     )
     details = {"positions_note": note} if partial else {}
     pypgx = {
         "results": {
-            "CYP2D6": {"success": True, "diplotype": "*3/*39", "details": details}
+            "CYP2B6": {"success": True, "diplotype": "*1/*6", "details": details}
+        }
+    }
+    genes = [
+        {
+            "gene": "CYP2B6",
+            "diplotype": "*1/*6",
+            "phenotype": "Intermediate Metabolizer",
+            "call_source": "OUTSIDE",
+            "tool_source": "PyPGx",
+        }
+    ]
+    _, page = _report(monkeypatch, tmp_path, "write_html", genes, pypgx)
+    table = page[page.index('<tr id="summary-CYP2B6"') :]
+    table = table[: table.index("</tr>")]
+    notes = page[page.index('id="exec-summary-notes"') :]
+    notes = notes[: notes.index("<h2>Genetic Results</h2>")]
+    marker = '<span class="alt-locus-note" title="Positions read as reference: see'
+    assert (marker in table) is partial
+    assert (
+        f"<strong>⚠️ CYP2B6</strong>: {note}, so a variant"
+        in marks_as_characters(notes)
+    ) is partial
+    if partial:
+        assert "Genetic Results notes it beside the call" in notes
+
+
+def test_a_panel_has_no_copy_number_so_cyp2d6_is_not_called(monkeypatch, tmp_path):
+    """The case the test above used to carry, as it now goes: a panel gives PyPGx no
+    whole-genome depth, so CYP2D6's verdict is withheld and there is no call left for
+    the unread-positions marker to qualify."""
+    pypgx = {
+        "results": {
+            "CYP2D6": {
+                "success": True,
+                "diplotype": "*3/*39",
+                "details": {
+                    "positions_note": "52 of 121 positions had no reads in the "
+                    "alignment and were read as reference"
+                },
+            }
         }
     }
     genes = [
@@ -1424,21 +1469,14 @@ def test_the_summary_marks_a_call_with_positions_read_as_reference(
             "diplotype": "*3/*39",
             "phenotype": "Intermediate Metabolizer",
             "call_source": "OUTSIDE",
+            "tool_source": "PyPGx",
         }
     ]
     _, page = _report(monkeypatch, tmp_path, "write_html", genes, pypgx)
-    table = page[page.index('<tr id="summary-CYP2D6"') :]
-    table = table[: table.index("</tr>")]
-    notes = page[page.index('id="exec-summary-notes"') :]
-    notes = notes[: notes.index("<h2>Genetic Results</h2>")]
-    marker = '<span class="alt-locus-note" title="Positions read as reference: see'
-    assert (marker in table) is partial
-    assert (
-        f"<strong>⚠️ CYP2D6</strong>: {note}, so a variant"
-        in marks_as_characters(notes)
-    ) is partial
-    if partial:
-        assert "Genetic Results notes it beside the call" in notes
+    row = page[page.index('<tr id="summary-CYP2D6"') :]
+    row = row[: row.index("</tr>")]
+    assert "Not called" in row
+    assert "alt-locus-note" not in row
 
 
 def test_the_workflow_diagram_counts_them_apart():

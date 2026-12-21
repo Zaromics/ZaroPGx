@@ -461,11 +461,28 @@ Open:
   drift. Reading the primaries paid for itself twice: a secondary summary had omitted
   CYP2D6 `*41`, and NUDT15's Tier 1 is `*3` alone where `*2` is the better-known name
   and is Tier 2.
-- **CYP2D6 adequacy does not cover copy number.** AMP's CYP2D6 Tier 1 also requires
-  interrogating gene duplications/multiplications, which is not an allele in
-  `uncalledHaplotypes` and cannot be judged from it. "Adequate" for CYP2D6 therefore
-  means its SNV alleles only; `app/reports/copy_number.py` carries the rest, and the two
-  statements must stay separate.
+- [DONE Dec 2026, feat/cyp2d6-copy-number-gate] **CYP2D6 adequacy now covers copy
+  number.** AMP's CYP2D6 Tier 1 also requires interrogating gene
+  duplications/multiplications, which is not an allele in `uncalledHaplotypes` and
+  cannot be judged from it, so `app/reports/cyp2d6_copy_number_gate.py` asks PyPGx's own
+  record instead -- did its copy-number models run -- and withholds the verdict where
+  they did not. MEASURED from CPIC's frequency and allele-activity tables: a CYP2D6
+  phenotype from small variants alone lands in the wrong activity-score band for about 1
+  person in 9 (per group, about 1 in 20 to 1 in 4), most often an ultrarapid metabolizer
+  printed as normal (`*1/*1x2`) or an intermediate printed as normal (`*1/*5`, whose
+  deletion leaves the other copy reading homozygous). PharmCAT declines the call for the
+  same reason ("we do NOT recommend calling CYP2D6 from VCF"). Gating only where copy
+  number could change the band was measured too and rejected: it would have spared 6.5%
+  of diplotypes, nearly all `*10/*X`, whose frequency is itself skewed by group.
+  `REPORT_CYP2D6_WITHOUT_COPY_NUMBER` keeps the call and the report then states the
+  rate. Ships in 0.4.9, not 0.4.8, whose candidate was built and validated before it.
+  Two consequences a reader should expect: a VCF, gVCF, panel or chip report has no
+  CYP2D6 phenotype and no CYP2D6 drug guidance, the guidance cards saying so rather
+  than disappearing; and on a panel the "N of M positions read as reference" marker for
+  CYP2D6 goes too, since it qualified a call that is no longer made. An alignment with
+  whole-genome depth is unaffected, and so is a CYP2D6 call made elsewhere and given to
+  ZaroPGx. Verified so far on host renders through the test harness only, not in the
+  shipped image. The working files are in `~/zaropgx-validation/cyp2d6-copy-number`.
 - **TPMT/NUDT15: the Tier 1 set stands; PharmCAT's TPMT phenotypes lag CPIC.** The 2025
   CPIC thiopurine update (published Jan 2026) revises allele function and dosing, not
   AMP's allele selection, and AMP has published nothing newer than its 2022 report.

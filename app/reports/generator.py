@@ -98,6 +98,16 @@ from app.reports.copy_number import (
     why_not_assessed,
 )
 from app.reports.credits import CreditRun, ref_numbers, report_credits
+from app.reports.cyp2d6_copy_number_gate import NO_CALL_REASON as cyp2d6_no_call_reason
+from app.reports.cyp2d6_copy_number_gate import (
+    overridden_alert as cyp2d6_overridden_alert,
+)
+from app.reports.cyp2d6_copy_number_gate import (
+    override_requested as cyp2d6_override_requested,
+)
+from app.reports.cyp2d6_copy_number_gate import withheld_alert as cyp2d6_withheld_alert
+from app.reports.cyp2d6_copy_number_gate import withhold_cyp2d6_without_copy_number
+from app.reports.cyp2d6_copy_number_gate import would_withhold as cyp2d6_would_withhold
 from app.reports.evidence import classify_evidence
 from app.reports.implications import row_implication, table_implication
 from app.reports.marks import CAUTION_SVG, INFO_SVG, TYPED_CAUTION, TYPED_MARKS
@@ -4607,6 +4617,49 @@ def generate_report(
         # here, which is the one place in this feature that does: the calls stay as
         # PharmCAT made them, which is the behavior from before this existed.
         logger.warning("AMP/CAP Tier 1 gate not applied: %s", e, exc_info=True)
+
+    # The other half of AMP/CAP's minimum set for CYP2D6: it names interrogating gene
+    # duplications, which is not an allele in uncalledHaplotypes and so cannot be
+    # checked above. PyPGx's own record answers it -- did its copy-number models run --
+    # and where they did not, the verdict goes the same way the Tier 1 gate sends one
+    # (app/reports/cyp2d6_copy_number_gate.py). MEASURED, from CPIC's frequency and
+    # activity tables: a CYP2D6 phenotype called from small variants alone lands in the
+    # wrong activity-score band for about 1 person in 9, most often an ultrarapid
+    # metabolizer read as normal (*1/*1x2) or an intermediate read as normal (*1/*5,
+    # where the deletion leaves the other copy reading homozygous). PharmCAT declines
+    # the call for the same reason. REPORT_CYP2D6_WITHOUT_COPY_NUMBER keeps it, and
+    # then the report says so: see the overridden alert.
+    try:
+        cyp2d6_override = cyp2d6_override_requested(job_metadata)
+        cyp2d6_no_cn = genes_without_copy_number(pypgx_results)
+        cyp2d6_withheld = withhold_cyp2d6_without_copy_number(
+            data.get("genes", []), cyp2d6_no_cn, override=cyp2d6_override
+        )
+        if cyp2d6_withheld:
+            cyp2d6_marked = mark_recommendations_without_a_call(
+                template_recommendations, ["CYP2D6"], cyp2d6_no_call_reason
+            )
+            cyp2d6_alert = cyp2d6_withheld_alert(data.get("genes", []))
+            if cyp2d6_alert:
+                workflow_warnings.append(cyp2d6_alert)
+            logger.info(
+                "CYP2D6 copy number not measured, verdict withheld; "
+                "%d recommendation(s) left without a call",
+                cyp2d6_marked,
+            )
+        elif cyp2d6_override and cyp2d6_would_withhold(
+            data.get("genes", []), cyp2d6_no_cn
+        ):
+            # The call is shown, so the report owes the reader what it rests on and how
+            # often a call made that way is in the wrong band.
+            workflow_warnings.append(cyp2d6_overridden_alert())
+            logger.info(
+                "CYP2D6 reported without copy number: %s is set",
+                "REPORT_CYP2D6_WITHOUT_COPY_NUMBER",
+            )
+    except Exception as e:
+        # As above: a gate that cannot run costs the report nothing.
+        logger.warning("CYP2D6 copy-number gate not applied: %s", e, exc_info=True)
 
     # PharmCAT's own messages, on the final gene rows and the recommendations;
     # those with no row to sit on are passed to the templates. A report.json that

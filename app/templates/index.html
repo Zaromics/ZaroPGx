@@ -728,6 +728,18 @@
                                         <div class="toggle-section">
                                             <button class="toggle-button enabled" data-stage="pypgx">✓ Enabled</button>
                                         </div>
+                                        <div class="toggle-section cyp2d6-toggles" style="text-align:left; margin-top:0.5rem;">
+                                          <label class="d-block small mb-1">
+                                            <input type="checkbox" id="reportCyp2d6WithoutCopyNumber" data-flag="report_cyp2d6_without_copy_number">
+                                            Report CYP2D6 without copy number
+                                          </label>
+                                          <!-- The default is read at runtime from /config's
+                                               services.pypgx, which carries
+                                               REPORT_CYP2D6_WITHOUT_COPY_NUMBER straight from the
+                                               stack env, for the same reason the assume-ref
+                                               default below is not hardcoded. -->
+                                          <p class="small text-muted mb-0">Without a copy-number measurement the verdict is withheld. (default = <span id="cyp2d6DefaultLabel">…</span>)</p>
+                                        </div>
                                     </div>
                                 </div>
                                 
@@ -2580,6 +2592,24 @@
                   }
                 }
 
+                const pypgx = config.services && config.services.pypgx;
+                if (pypgx) {
+                  const cyp2d6El = document.getElementById('reportCyp2d6WithoutCopyNumber');
+                  if (cyp2d6El) cyp2d6El.checked = !!pypgx.report_cyp2d6_without_copy_number;
+                  const cyp2d6DefaultEl = document.getElementById('cyp2d6DefaultLabel');
+                  if (cyp2d6DefaultEl) {
+                    cyp2d6DefaultEl.textContent =
+                      pypgx.report_cyp2d6_without_copy_number ? 'ON' : 'OFF';
+                  }
+                }
+
+                const cyp2d6Toggles = document.querySelector('.cyp2d6-toggles');
+                if (cyp2d6Toggles) {
+                  cyp2d6Toggles.addEventListener('click', function(event) {
+                    event.stopPropagation();
+                  });
+                }
+
                 const assumeRefToggles = document.querySelector('.assume-ref-toggles');
                 if (assumeRefToggles) {
                   assumeRefToggles.addEventListener('click', function(event) {
@@ -2596,6 +2626,7 @@
           return {
             pharmcat_absent_to_ref: !!(document.getElementById('pharmcatAbsentToRef') || {}).checked,
             pharmcat_unspecified_to_ref: !!(document.getElementById('pharmcatUnspecifiedToRef') || {}).checked,
+            report_cyp2d6_without_copy_number: !!(document.getElementById('reportCyp2d6WithoutCopyNumber') || {}).checked,
           };
         };
 

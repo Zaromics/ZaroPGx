@@ -145,6 +145,11 @@ HAPI_FHIR_ENABLED = env_flag("HAPI_FHIR_ENABLED", True)
 # parse here is what let the mount and the guard disagree over "true ".
 PHARMCAT_ABSENT_TO_REF = env_flag("PHARMCAT_ABSENT_TO_REF", False)
 PHARMCAT_UNSPECIFIED_TO_REF = env_flag("PHARMCAT_UNSPECIFIED_TO_REF", False)
+# Report CYP2D6 when its copy number was not measured. Off: the verdict is withheld
+# (app/reports/cyp2d6_copy_number_gate.py says why, and what it measured). Read here for
+# /config, so the upload page can state the instance default; the run itself reads the
+# job's own record, which upload resolves against this.
+REPORT_CYP2D6_WITHOUT_COPY_NUMBER = env_flag("REPORT_CYP2D6_WITHOUT_COPY_NUMBER", False)
 TEMP_DIR = Path("/tmp")
 DATA_DIR = Path("/data")
 REPORTS_DIR = Path(os.getenv("REPORT_DIR", "/data/reports"))
@@ -1157,6 +1162,12 @@ async def services_config():
                 "enabled": True,
                 "absent_to_ref": PHARMCAT_ABSENT_TO_REF,
                 "unspecified_to_ref": PHARMCAT_UNSPECIFIED_TO_REF,
+            },
+            "pypgx": {
+                "enabled": True,
+                "report_cyp2d6_without_copy_number": (
+                    REPORT_CYP2D6_WITHOUT_COPY_NUMBER
+                ),
             },
         }
     }
