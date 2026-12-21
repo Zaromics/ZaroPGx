@@ -2,7 +2,7 @@
 # (Dockerfile: uv export --frozen --no-dev).
 [project]
 name = "zaropgx"
-version = "0.4.7"
+version = "0.4.8"
 description = "ZaroPGx pharmacogenomic analysis platform"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"

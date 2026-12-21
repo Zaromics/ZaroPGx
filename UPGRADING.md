@@ -17,6 +17,92 @@ pins its own release and updates to nothing newer.
 Development installs that deliberately track a branch can continue to use `git pull` followed
 by `docker compose up -d`.
 
+## v0.4.7 → v0.4.8
+
+**The images change**: `docker compose pull`, then `docker compose up -d`. The bootstrap
+update command above does both, in that order, which the annotation below depends on.
+Nothing in the database changes.
+
+**Versions come from the checkout, not `.env`.** `compose.yml` names each image and the
+PharmCAT release outright. `ZAROPGX_TAG`, `PHARMCAT_VERSION`, `HAPI_FHIR_TAG`,
+`ZAROPGX_VERSION` and `HAPI_FHIR_VERSION` are no longer read. A `.env` written by an
+earlier release kept that release's values through every update: with
+`PHARMCAT_VERSION=3.4.0` still in `.env`, this update would have run PharmCAT 3.5.1 over
+3.4.0's position list. Lines that still set them change nothing, and the app's log names
+them at startup; delete them when convenient. To run another release, check out its tag.
+
+**HAPI FHIR follows the checkout too.** If your `.env` sets `HAPI_FHIR_TAG` to hold HAPI
+back, as the 0.4.6 notes said it would, it no longer does: this release runs
+`hapiproject/hapi:v9.0.0-1`. While that line names another version, `start-docker.sh`,
+`start-docker.ps1` and the bootstrap update stop before anything restarts and say so; a
+plain `docker compose up -d` does not check. A newer HAPI updates its database schema on
+its first start, which cannot be undone: back up the database first, then remove the line.
+On an 8.12 database, 9.0 changed nothing in the schema. To stay on an older HAPI, set the
+`fhir-server` service's `image` in `compose.override.yml`.
+
+**The reference folder is laid out by genome build.** On its first start the genome
+downloader moves what is under `reference/` into one folder per build, each named for
+the build and the source (`GRCh38/ucsc`, `GRCh38/align`, `GRCh38/pharmcat`,
+`GRCh37/ucsc`, `GRCh37/1000g`), next to `liftover/`, `pharmcat/`, `annotation/` and
+`cram-cache/`. It writes `reference/README.md`, which lists each file, what it is and
+which service reads it. Nothing is downloaded again: the files are renamed in place,
+and a link is left at each old name, so an install rolled back to 0.4.7 still finds
+them. Where the filesystem refuses links, as a Windows folder may, the files still move,
+and the log says the links are missing: roll back by moving them back. A file that cannot be moved, such as one on another filesystem, is left where it
+is and named in the downloader's log; one the downloader fetches is then fetched again
+where it now belongs.
+
+PharmCAT now reads its GRCh38 from `reference/GRCh38/pharmcat/`. The genome downloader
+has always staged that copy; PharmCAT downloaded a second one into the
+`pharmcat-references` volume, which nothing uses any more. Remove it to free 883 MB
+(compose prefixes the name with the checkout's folder, `zaropgx_` for `ZaroPGx`):
+
+```bash
+docker volume ls --quiet --filter name=pharmcat-references
+docker volume rm <that name>
+```
+
+An install that sets `ZAROPGX_ALIGN_REFERENCE` keeps the alignment reference outside
+`reference/`, where the downloader cannot reach it, so its files keep their old names,
+`pypgx_grch38.*`. Run `scripts/build-align-index.sh` once: it renames them to
+`grch38_align.*`, leaves a link at each old name, and does not build the index again.
+Until then a FASTQ upload is refused, and the refusal says this. If the line points
+inside `reference/` (0.4.7's default was `./reference/pypgx`), remove it instead: the
+downloader moves those files to `reference/GRCh38/align`, the default now, and
+`start-docker.sh` stops until the line is gone.
+
+**The annotation is rebuilt** for PharmCAT 3.5.1's position list, on the genome downloader's
+first start after the update: about 1 GB fetched again from the same pinned sources. Pull
+the images before the stack starts: a 0.4.7 downloader reads the new annotation as stale
+and builds it back down. `ANNOTATION_ENABLED=false` still skips it.
+
+**FASTQ alignment needs bwa's index.** A FASTQ now aligns with bwa mem; GATK's BwaSpark is
+`ALIGN_ENGINE=spark`. The two engines read different indexes of the same reference, and an
+existing install has only BwaSpark's. Build bwa's once, about an hour in under 8 GB, into
+`reference/GRCh38/align/`:
+
+```bash
+scripts/build-align-index.sh
+```
+
+Until it is built, a FASTQ upload is refused with a message naming the missing files and
+this command. `ALIGN_ENGINE=spark` in `.env` keeps BwaSpark and its index. Give BwaSpark
+32 GB of memory or more: on a 1.3x genome under 16 GB it was killed for memory at 94%,
+where bwa mem finished in 62 minutes at 6 GB. On the NA12878 30x pharmacogene panel the
+two engines' calls are identical.
+
+**Two settings are gone.** `ZAROPGX_DEV_MODE` no longer changes anything ZaroPGx does, and
+`PYPGX_MEMORY_LIMIT` never limited anything: PyPGx's memory is compose's 20 GB limit. A
+`.env` that still sets either is harmless.
+
+**`FHIR_SERVER_URL` is now read from `.env`**, defaulting to the bundled HAPI server as
+before, and `FHIR_SERVER_TOKEN`, unset by default, is sent as a bearer token. An install
+whose `.env` already names `FHIR_SERVER_URL` for the app now pushes bundles there. Check
+that line if you never meant it to take effect.
+
+**`LOG_LEVEL` is honored.** The app forced its loggers to DEBUG whatever `LOG_LEVEL` said.
+An install with `LOG_LEVEL=INFO`, as `.env.production` sets it, now logs less.
+
 ## v0.4.6 → v0.4.7
 
 **The images change**: `docker compose pull`, then `docker compose up -d`. The bootstrap

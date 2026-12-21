@@ -33,7 +33,7 @@ try:
 except ModuleNotFoundError:  # pragma: no cover - the out-of-container path
     from app.utils import reference_layout  # noqa: E402
 
-app = FastAPI(title="Genome Downloader API", version="0.4.7", description="REST API wrapper around genome downloader for the ZaroPGx pipeline")
+app = FastAPI(title="Genome Downloader API", version="0.4.8", description="REST API wrapper around genome downloader for the ZaroPGx pipeline")
 
 # The PharmCAT release whose artefacts this service stages. Must track compose.yml's
 # PHARMCAT_VERSION (which the pharmcat image is built from), because
