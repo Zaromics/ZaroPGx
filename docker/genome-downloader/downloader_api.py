@@ -898,6 +898,27 @@ def needed_to_start():
     }
 
 
+#: How long a failed fetch of NEEDED_TO_START waits before it is tried again.
+NEEDED_RETRY_SECONDS = 300
+
+
+def keep_fetching_needed(first_delay=0):
+    """Fetch NEEDED_TO_START until it is staged: now, and again every few minutes.
+    PharmCAT waits for it, and the app for PharmCAT, so a fetch that failed (Zenodo
+    throttles) must not leave the stack waiting on a run that has ended. A full run in
+    progress holds the lock; this then waits for its next turn."""
+    time.sleep(first_delay)
+    while needed_to_start():
+        download_genomes(only=needed_to_start())
+        if not needed_to_start():
+            return
+        print(
+            f"Not staged yet: {', '.join(sorted(needed_to_start()))}; trying again in "
+            f"{NEEDED_RETRY_SECONDS // 60} minutes"
+        )
+        time.sleep(NEEDED_RETRY_SECONDS)
+
+
 def download_genomes(only=None):
     """Main function to download and process all genomes, or just the names in
     `only`. One run at a time: a call while another runs returns at once."""
@@ -1141,9 +1162,13 @@ if __name__ == "__main__":
     if repinned or os.environ.get('DOWNLOAD_ON_STARTUP', 'true').lower() == 'true':
         print("Scheduling reference genome downloads to start shortly after server startup")
         threading.Thread(target=lambda: schedule_download(10)).start()
+        # The run above fetches it first; this tries again only if that failed.
+        threading.Thread(
+            target=lambda: keep_fetching_needed(NEEDED_RETRY_SECONDS), daemon=True
+        ).start()
     elif needed_to_start():
-        needed = needed_to_start()
-        print(f"DOWNLOAD_ON_STARTUP is off, but nothing runs without {', '.join(sorted(needed))}: fetching it")
-        threading.Thread(target=lambda: download_genomes(only=needed)).start()
+        print(f"DOWNLOAD_ON_STARTUP is off, but nothing runs without "
+              f"{', '.join(sorted(needed_to_start()))}: fetching it")
+        threading.Thread(target=keep_fetching_needed, daemon=True).start()
     
     uvicorn.run(app, host='0.0.0.0', port=5050) 

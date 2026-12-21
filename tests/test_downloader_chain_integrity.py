@@ -472,3 +472,33 @@ def test_pharmcats_reference_is_what_must_be_staged_to_start(
     (tmp_path / "reference.fna.bgz").write_bytes(b"x")
     (tmp_path / "reference.fna.bgz.fai").write_bytes(b"x")
     assert downloader.needed_to_start() == set()
+
+
+def test_what_pharmcat_needs_is_tried_again_until_it_is_staged(downloader, monkeypatch):
+    """One failed fetch left the stack waiting on nothing: PharmCAT waits for its
+    GRCh38, the app for PharmCAT, and the run that fetched it had ended."""
+    staged = iter(
+        [{"pharmcat_grch38"}, {"pharmcat_grch38"}, {"pharmcat_grch38"}, set()]
+    )
+    state = {"needed": next(staged)}
+    runs, sleeps = [], []
+
+    def needed():
+        return state["needed"]
+
+    def run(only=None):
+        runs.append(set(only))
+        state["needed"] = next(staged)
+
+    monkeypatch.setattr(downloader, "needed_to_start", needed)
+    monkeypatch.setattr(downloader, "download_genomes", run)
+    monkeypatch.setattr(downloader.time, "sleep", sleeps.append)
+
+    downloader.keep_fetching_needed(first_delay=0)
+
+    assert runs == [{"pharmcat_grch38"}] * 3
+    assert sleeps == [
+        0,
+        downloader.NEEDED_RETRY_SECONDS,
+        downloader.NEEDED_RETRY_SECONDS,
+    ]

@@ -35,7 +35,14 @@ done
 # run a job, and the app, which waits for it, takes no upload PharmCAT cannot genotype.
 waited=0
 until [ -f "$PHARMCAT_FASTA" ] && [ -f "${PHARMCAT_FASTA}.gzi" ]; do
-    [ $((waited % 60)) = 0 ] && echo "Waiting for the genome downloader to stage $PHARMCAT_FASTA (${waited} s)"
+    if [ $((waited % 60)) = 0 ]; then
+        said=$(curl -s -m 5 http://genome-downloader:5050/status 2>/dev/null | python3 -c '
+import json, sys
+e = json.load(sys.stdin)["genomes"]["pharmcat_grch38"]
+print(e.get("status", "?") + ": " + (e.get("error") or "%d%%" % e.get("progress", 0)))' 2>/dev/null \
+            || echo "the genome downloader does not answer")
+        echo "Waiting for the genome downloader to stage $PHARMCAT_FASTA (${waited} s; $said)"
+    fi
     sleep 5
     waited=$((waited + 5))
 done
