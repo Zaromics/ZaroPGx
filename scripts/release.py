@@ -72,6 +72,11 @@ class Shell:
             )
         return done.stdout.strip()
 
+    def probe(self, cmd: Sequence[str]) -> "tuple[int, str, str]":
+        """Exit status, stdout and stderr, for a read whose failure has kinds."""
+        done = subprocess.run(list(cmd), cwd=REPO, capture_output=True, text=True)
+        return done.returncode, done.stdout.strip(), done.stderr.strip()
+
     def ok(self, cmd: Sequence[str], cwd: Optional[Path] = None) -> bool:
         done = subprocess.run(
             list(cmd), cwd=cwd or REPO, capture_output=True, check=False
@@ -221,9 +226,10 @@ def local_digests(shell: Shell, ref: str) -> List[str]:
 
 
 def registry_digest(shell: Shell, ref: str) -> Optional[str]:
-    if not shell.ok(["docker", "buildx", "imagetools", "inspect", ref]):
-        return None
-    shown = shell.read(
+    """The digest the registry serves `ref` at, or None when it has no such tag. Not
+    being able to ask (network, auth, a rate limit) is an error, not None: the checks
+    that read this would otherwise take it for "not published"."""
+    code, out, err = shell.probe(
         [
             "docker",
             "buildx",
@@ -234,7 +240,11 @@ def registry_digest(shell: Shell, ref: str) -> Optional[str]:
             "{{json .Manifest}}",
         ]
     )
-    return json.loads(shown)["digest"]
+    if code == 0:
+        return json.loads(out)["digest"]
+    if err.rstrip().endswith("not found"):
+        return None
+    raise ReleaseError(f"could not ask the registry about {ref}: {err or out}")
 
 
 def previous_tag(shell: Shell, commit: str) -> Optional[str]:
@@ -523,6 +533,16 @@ def publish(shell: Shell, registry: Optional[str] = None, wait: int = 900) -> di
     release = version()
     record = load_record(release)
     require_unchanged(shell, record)
+    # A tag the registry already serves at another image is a release out there:
+    # pushing over it would change what installs already pulled.
+    for image in record["images"].values():
+        ref = image["ref"] if registry is None else f"{registry}/{image['ref']}"
+        served = registry_digest(shell, ref)
+        if served and served not in local_digests(shell, image["ref"]):
+            raise ReleaseError(
+                f"the registry already serves {ref} at {served}, another image; "
+                "a published release is not pushed over"
+            )
     if registry is None:
         require_on_main(shell, record["commit"])
         tag_and_check(shell, record, wait)
@@ -579,15 +599,14 @@ def status(shell: Shell) -> int:
         now = local_id(shell, image["ref"])
         here = "here" if now == image["id"] else f"here as {now or 'nothing'} (REBUILT)"
         served = registry_digest(shell, image["ref"])
-        there = (
-            "unpublished"
-            if served is None
-            else (
-                "published"
-                if served in local_digests(shell, image["ref"])
-                else f"registry has {served}"
-            )
-        )
+        if served is None:
+            there = "unpublished"
+        elif served == image["id"] or (
+            now and served in local_digests(shell, image["ref"])
+        ):
+            there = "published"
+        else:
+            there = f"registry has {served}"
         print(f"  {name:<18} {image['id'][:19]}  {here}, {there}")
     return 0
 

@@ -44,6 +44,7 @@ class FakeShell(release.Shell):
         self.remote_tags = {}
         self.lightweight = set()
         self.older_runs = []
+        self.registry_down = False
         self.versions_disagree = False
         self.check = "success"
         self.ran = []
@@ -90,6 +91,19 @@ class FakeShell(release.Shell):
                 raise release.ReleaseError("1 failed: docker-bake.hcl names 0.4.7")
             return "1 passed"
         raise AssertionError(f"unexpected read: {cmd}")
+
+    def probe(self, cmd):
+        cmd = list(cmd)
+        assert cmd[:4] == ["docker", "buildx", "imagetools", "inspect"], cmd
+        if self.registry_down:
+            return (
+                1,
+                "",
+                "ERROR: toomanyrequests: You have reached your pull rate limit",
+            )
+        if cmd[4] in self.registry:
+            return 0, json.dumps({"digest": self.registry[cmd[4]]}), ""
+        return 1, "", f"ERROR: docker.io/{cmd[4]}: not found"
 
     def ok(self, cmd, cwd=None):
         cmd = list(cmd)
@@ -194,6 +208,38 @@ def test_a_released_version_is_not_built_again():
     with pytest.raises(release.ReleaseError, match="already on the registry"):
         release.candidate(shell)
     assert shell.ran == []
+
+
+def test_a_registry_that_cannot_be_asked_stops_the_candidate():
+    """A rate limit read as 'not published' let a released commit be built again,
+    and then pushed over its own tags."""
+    shell = FakeShell()
+    shell.registry_down = True
+    with pytest.raises(release.ReleaseError, match="could not ask the registry"):
+        release.candidate(shell)
+    assert shell.ran == []
+
+
+def test_publish_does_not_push_over_a_tag_the_registry_already_serves():
+    shell = _candidate()
+    shell.registry[f"zaromicsresearch/zaropgx-pypgx:{VERSION}"] = (
+        "sha256:released-before"
+    )
+    shell.ran.clear()
+    with pytest.raises(release.ReleaseError, match="already serves"):
+        release.publish(shell)
+    assert shell.ran == []
+
+
+def test_status_reports_an_image_removed_here(capsys):
+    shell = _candidate()
+    release.publish(shell)
+    del shell.ids[f"zaromicsresearch/zaropgx-app:{VERSION}"]
+    assert release.status(shell) == 0
+    line = next(
+        l for l in capsys.readouterr().out.splitlines() if l.strip().startswith("app ")
+    )
+    assert "here as nothing" in line and "published" in line
 
 
 def test_a_tag_on_another_commit_never_published_says_how_to_move_it():
