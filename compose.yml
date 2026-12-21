@@ -180,8 +180,9 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      # First run downloads the GRCh38 reference (~8-15 min). Don't mark unhealthy before
-      # then, or app's `depends_on: pharmcat: service_healthy` blocks the whole stack.
+      # On a fresh install it waits for the genome downloader to stage its GRCh38 (883 MB,
+      # fetched first). Don't mark unhealthy before then, or app's
+      # `depends_on: pharmcat: service_healthy` blocks the whole stack.
       start_period: 1200s
     networks:
       - pgx-network
@@ -443,7 +444,7 @@ services:
       - JOB_API_BASE=http://app:8000/api/v1
     volumes:
       - ./data:/data
-      # Read-only: it needs chain/hg19ToHg38.over.chain.gz for hg19 input, and
+      # Read-only: it needs liftover/hg19ToHg38.over.chain.gz for hg19 input, and
       # stages no reference of its own (rCRS is vendored into the image).
       - ./reference:/reference:ro
     ports:

@@ -745,14 +745,9 @@ GENOMES = [
         # (pharmcat_positions_3.4.0.vcf), which is why the URL and the destination
         # differ here where they match everywhere else in this list.
         #
-        # RE-STAGE THIS ON EVERY PHARMCAT BUMP. Bumping PHARMCAT_VERSION alone is
-        # not enough on an existing deployment: download_genomes() is short-
-        # circuited by /reference/.download_complete (see schedule_download), so a
-        # reference tree populated before this entry existed -- or before the bump
-        # -- keeps whatever it already has, or nothing. Delete
-        # /reference/.download_complete to force a re-fetch, or copy the file out
-        # of the pgx_pharmcat image, where it lives at
-        # /pharmcat/pharmcat_positions.vcf.
+        # A PharmCAT bump re-stages it on its own: the startup check removes a list
+        # that fails this release's pin, and backfill_missing fetches it again
+        # (seen moving a 3.4.0 tree to 3.5.1's list, 2026-12-20).
         "name": "pharmcat_positions",
         "url": reference_layout.source_url("pharmcat_positions", PHARMCAT_VERSION),
         "what": "PharmCAT's positions VCF",
@@ -887,19 +882,34 @@ def sweep_archives(complete_flag='/reference/.download_complete'):
         discard_archive(genome)
 
 
-def download_genomes():
-    """Main function to download and process all genomes. One run at a time: a
-    call while another runs returns at once."""
+#: What a service cannot start without: PharmCAT waits for its GRCh38 (its start.sh),
+#: and everything waits for PharmCAT. Fetched even with DOWNLOAD_ON_STARTUP=false, as
+#: PharmCAT fetched it itself until 0.4.8.
+NEEDED_TO_START = ("pharmcat_grch38",)
+
+
+def needed_to_start():
+    """The items of NEEDED_TO_START that are not staged."""
+    return {
+        g["name"]
+        for g in GENOMES
+        if g["name"] in NEEDED_TO_START and not os.path.exists(staged_output(g))
+    }
+
+
+def download_genomes(only=None):
+    """Main function to download and process all genomes, or just the names in
+    `only`. One run at a time: a call while another runs returns at once."""
     if not _download_lock.acquire(blocking=False):
         print("A download run is already in progress; not starting another.")
         return
     try:
-        _download_genomes()
+        _download_genomes(only)
     finally:
         _download_lock.release()
 
 
-def _download_genomes():
+def _download_genomes(only=None):
     download_status["in_progress"] = True
     # Set again below only for what this run verifies, so /status never pairs a
     # previous run's sha256_verified with this run's error.
@@ -911,8 +921,8 @@ def _download_genomes():
         os.makedirs(os.path.dirname(genome["fasta_path"]), exist_ok=True)
 
     success = True
-    
-    for genome in GENOMES:
+
+    for genome in [g for g in GENOMES if only is None or g["name"] in only]:
         discard_interrupted_output(genome, download_status["genomes"][genome["name"]].get("status"))
 
         # Status is reloaded from disk at startup, so a previous run's error would
@@ -984,8 +994,13 @@ def _download_genomes():
             success = False
             continue
         discard_archive(genome)
-    
-    finish_download(success)
+
+    if only is None:
+        finish_download(success)
+    else:
+        # Part of the tree: not complete, and the cache and annotation wait for the rest.
+        download_status["in_progress"] = False
+        save_status()
 
 
 def finish_download(success):
@@ -1125,5 +1140,9 @@ if __name__ == "__main__":
     if repinned or os.environ.get('DOWNLOAD_ON_STARTUP', 'true').lower() == 'true':
         print("Scheduling reference genome downloads to start shortly after server startup")
         threading.Thread(target=lambda: schedule_download(10)).start()
+    elif needed_to_start():
+        needed = needed_to_start()
+        print(f"DOWNLOAD_ON_STARTUP is off, but nothing runs without {', '.join(sorted(needed))}: fetching it")
+        threading.Thread(target=lambda: download_genomes(only=needed)).start()
     
     uvicorn.run(app, host='0.0.0.0', port=5050) 

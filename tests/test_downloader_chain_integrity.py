@@ -434,3 +434,41 @@ def test_a_failed_extraction_drops_the_verified_hash(downloader, tmp_path):
 
     assert entry["status"] == "error"
     assert "sha256_verified" not in entry, "/status must not say error and verified"
+
+
+def test_a_run_limited_to_some_items_fetches_only_those(
+    downloader, tmp_path, monkeypatch
+):
+    """With DOWNLOAD_ON_STARTUP=false the downloader still fetches what PharmCAT cannot
+    start without, as PharmCAT itself did before 0.4.8, and nothing else. Such a run
+    does not mark the tree complete: the rest is still to stage."""
+    chain = _chain_only(downloader, tmp_path, monkeypatch)
+    other = {
+        **chain,
+        "name": "hg38_to_hg19_chain",
+        "gz_path": str(tmp_path / "chain" / "other.gz"),
+        "fasta_path": str(tmp_path / "chain" / "other.gz"),
+    }
+    monkeypatch.setattr(downloader, "GENOMES", [chain, other])
+    good = b"chain 1 chr1 10 + 0 10 chr1 10 + 0 10 1\n10\n"
+    monkeypatch.setitem(chain, "sha256", hashlib.sha256(good).hexdigest())
+    _serve(downloader, monkeypatch, good)
+
+    downloader.download_genomes(only={"hg19_to_hg38_chain"})
+
+    assert Path(chain["gz_path"]).read_bytes() == good
+    assert not Path(other["gz_path"]).exists()
+    assert not (tmp_path / ".download_complete").exists()
+    assert downloader.download_status["in_progress"] is False
+
+
+def test_pharmcats_reference_is_what_must_be_staged_to_start(
+    downloader, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(downloader, "REFERENCE_DIR", str(tmp_path))
+    pharmcat = next(g for g in downloader.GENOMES if g["name"] == "pharmcat_grch38")
+    monkeypatch.setitem(pharmcat, "fasta_path", str(tmp_path / "reference.fna.bgz"))
+    assert downloader.needed_to_start() == {"pharmcat_grch38"}
+    (tmp_path / "reference.fna.bgz").write_bytes(b"x")
+    (tmp_path / "reference.fna.bgz.fai").write_bytes(b"x")
+    assert downloader.needed_to_start() == set()

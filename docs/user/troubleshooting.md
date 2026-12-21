@@ -25,9 +25,10 @@ them yourself.
 set `SECRET_KEY` in `.env` to a long random value.
 
 **The app waits, and `pharmcat` is "starting" or "unhealthy".** On first start PharmCAT
-downloads its reference data, usually in 8-15 minutes; the app waits until it is healthy.
-`docker compose logs pharmcat` shows the download. On a slow connection it can take longer
-than the health check allows. Leave it to finish, then `docker compose up -d`.
+waits for the genome downloader to stage its reference data, usually in 8-15 minutes; the
+app waits until PharmCAT is healthy. `docker compose logs genome-downloader` shows the
+download. On a slow connection it can take longer than the health check allows. Leave it to
+finish, then `docker compose up -d`.
 
 **A port is already in use.** The app's port is `BIND_ADDRESS` in `.env`. The other
 services' ports are fixed in `compose.yml`; change one in `compose.override.yml`.

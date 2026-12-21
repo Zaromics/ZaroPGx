@@ -24,18 +24,22 @@ echo "bgzip: $(which bgzip)"
 
 # PharmCAT's GRCh38 (reference.fna.bgz, .fai, .gzi) is staged by the genome downloader
 # at the path config/references.json names, under /reference (read-only here), and
-# checked there against its pin. pharmcat_pipeline looks for it beside itself, so it is
-# linked into /pharmcat. The links are made even while the downloader is still
-# fetching it: they resolve as soon as it is staged.
+# checked there against its pin; it fetches it first, and even with
+# DOWNLOAD_ON_STARTUP=false. pharmcat_pipeline looks for it beside itself, so it is
+# linked into /pharmcat.
 PHARMCAT_FASTA=$(python3 -c 'import sys; sys.path.append("/job-client"); import reference_layout; print(reference_layout.path("pharmcat_grch38", "/reference"))')
 for suffix in "" .fai .gzi; do
     ln -sfn "${PHARMCAT_FASTA}${suffix}" "/pharmcat/reference.fna.bgz${suffix}"
 done
-if [ -f "$PHARMCAT_FASTA" ] && [ -f "${PHARMCAT_FASTA}.gzi" ]; then
-    echo "PharmCAT's reference: $PHARMCAT_FASTA"
-else
-    echo "PharmCAT's reference is not staged yet at $PHARMCAT_FASTA; the genome downloader fetches it"
-fi
+# The API starts only once it is there, so the service is not healthy before it can
+# run a job, and the app, which waits for it, takes no upload PharmCAT cannot genotype.
+waited=0
+until [ -f "$PHARMCAT_FASTA" ] && [ -f "${PHARMCAT_FASTA}.gzi" ]; do
+    [ $((waited % 60)) = 0 ] && echo "Waiting for the genome downloader to stage $PHARMCAT_FASTA (${waited} s)"
+    sleep 5
+    waited=$((waited + 5))
+done
+echo "PharmCAT's reference: $PHARMCAT_FASTA"
 
 # Execute the command to verify it works
 echo "Testing PharmCAT pipeline command:"
