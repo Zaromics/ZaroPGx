@@ -1,7 +1,48 @@
+import logging
+
+import app.services.fhir.recommendation_codes as recommendation_codes
 from app.services.fhir.recommendation_codes import (
+    code_for,
     normalize_recommendation_text,
     plain_text_from_html,
 )
+
+REVIEWED = {
+    "pharmcat_version": "3.5.1",
+    "loinc_version": "2.83",
+    "built": "2026-12-21",
+    "entries": [
+        {
+            "text": "Select alternative drug not predominantly metabolized by CYP2D6 (i.e., granisetron).",
+            "sha256": "unused-in-this-test",
+            "status": "reviewed",
+            "loinc": "LA26421-0",
+            "display": "Consider alternative medication",
+            "rationale": "The sentence says to select an alternative drug.",
+            "recommendation_ids": ["PA166298292"],
+        },
+        {
+            "text": "Avoid use",
+            "sha256": "unused-in-this-test",
+            "status": "rejected",
+            "rationale": "Avoid is not the same instruction as consider an alternative.",
+            "recommendation_ids": ["PA166297580"],
+        },
+    ],
+}
+
+_REVIEWED_ANSWER = {
+    "code": "LA26421-0",
+    "display": "Consider alternative medication",
+}
+
+
+def _refuses(table: dict) -> None:
+    try:
+        code_for("x", table)
+    except ValueError:
+        return
+    raise AssertionError("invalid recommendation code entry accepted")
 
 
 def test_the_key_collapses_whitespace_and_keeps_the_words():
@@ -14,7 +55,8 @@ def test_the_key_collapses_whitespace_and_keeps_the_words():
 
 
 def test_html_becomes_the_plain_sentence_the_report_carries():
-    html = open("tests/fixtures/recommendation_html.html", encoding="utf-8").read()
+    with open("tests/fixtures/recommendation_html.html", encoding="utf-8") as handle:
+        html = handle.read()
     assert plain_text_from_html(html) == (
         '"May alter systemic concentrations." Monitor.'
     )
@@ -24,3 +66,119 @@ def test_a_contained_sentence_is_not_the_same_key():
     assert normalize_recommendation_text("Avoid use") != normalize_recommendation_text(
         "Avoid use if the patient is a child"
     )
+
+
+def test_a_reviewed_sentence_returns_its_loinc_answer():
+    assert (
+        code_for(
+            "Select alternative drug not predominantly metabolized by CYP2D6 (i.e., granisetron).",
+            REVIEWED,
+        )
+        == _REVIEWED_ANSWER
+    )
+
+
+def test_a_rejected_or_unknown_sentence_returns_nothing():
+    assert code_for("Avoid use", REVIEWED) is None
+    assert (
+        code_for("Initiate therapy with recommended starting dose.", REVIEWED) is None
+    )
+
+
+def test_a_reviewed_row_with_a_code_outside_the_five_is_refused():
+    bad = {"entries": [{**REVIEWED["entries"][0], "loinc": "LA99999-9"}]}
+    try:
+        code_for("x", bad)
+    except ValueError:
+        return
+    raise AssertionError("bad code accepted")
+
+
+def test_a_reviewed_row_with_no_code_is_refused():
+    row = {
+        key: value for key, value in REVIEWED["entries"][0].items() if key != "loinc"
+    }
+    _refuses({"entries": [row]})
+
+
+def test_a_rejected_row_that_carries_a_code_is_refused():
+    row = {**REVIEWED["entries"][1], "loinc": "LA26421-0"}
+    _refuses({"entries": [row]})
+
+
+def test_a_status_other_than_reviewed_or_rejected_is_refused():
+    row = {**REVIEWED["entries"][0], "status": "pending"}
+    _refuses({"entries": [row]})
+
+
+def test_a_bad_row_is_refused_before_a_matching_sentence_is_used():
+    bad = {
+        "entries": [
+            REVIEWED["entries"][0],
+            {**REVIEWED["entries"][0], "text": "other", "loinc": "LA99999-9"},
+        ]
+    }
+    try:
+        code_for(REVIEWED["entries"][0]["text"], bad)
+    except ValueError:
+        return
+    raise AssertionError("bad row skipped because another row matched")
+
+
+def test_a_newline_still_matches_the_reviewed_sentence():
+    sentence = REVIEWED["entries"][0]["text"]
+    broken = sentence.replace(" (i.e., ", "\n(i.e., ")
+    assert code_for(broken, REVIEWED) == _REVIEWED_ANSWER
+
+
+def test_a_longer_sentence_that_contains_the_reviewed_one_returns_nothing():
+    assert code_for(REVIEWED["entries"][0]["text"] + " Extra words.", REVIEWED) is None
+
+
+def test_the_shipped_table_has_no_reviewed_row_yet():
+    assert code_for("Avoid use") is None
+
+
+def _assert_unreadable_table_logs_once(caplog) -> None:
+    recommendation_codes._loaded_table.cache_clear()
+    try:
+        with caplog.at_level(logging.WARNING):
+            assert code_for("Avoid use") is None
+            assert code_for("Avoid use") is None
+        assert len(caplog.records) == 1
+    finally:
+        recommendation_codes._loaded_table.cache_clear()
+
+
+def test_a_missing_shipped_file_logs_once_and_returns_nothing(
+    monkeypatch, caplog, tmp_path
+):
+    monkeypatch.setattr(recommendation_codes, "TABLE", tmp_path / "missing.json")
+    _assert_unreadable_table_logs_once(caplog)
+
+
+def test_an_unreadable_shipped_file_logs_once_and_returns_nothing(
+    monkeypatch, caplog, tmp_path
+):
+    broken = tmp_path / "medication_recommendation_codes.json"
+    broken.write_text("{", encoding="utf-8")
+    monkeypatch.setattr(recommendation_codes, "TABLE", broken)
+    _assert_unreadable_table_logs_once(caplog)
+
+
+def test_an_invalid_shipped_entry_raises(monkeypatch, tmp_path):
+    path = tmp_path / "medication_recommendation_codes.json"
+    path.write_text(
+        '{"entries": [{"text": "Avoid use", "status": "reviewed"}]}',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(recommendation_codes, "TABLE", path)
+    recommendation_codes._loaded_table.cache_clear()
+    try:
+        try:
+            code_for("something else")
+        except ValueError:
+            return
+        raise AssertionError("invalid shipped entry accepted")
+    finally:
+        recommendation_codes._loaded_table.cache_clear()
