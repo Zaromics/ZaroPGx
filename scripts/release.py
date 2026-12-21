@@ -82,7 +82,9 @@ class Shell:
         cwd: Optional[Path] = None,
         env: Optional[Dict[str, str]] = None,
         log: Optional[Path] = None,
+        clear: Sequence[str] = (),
     ) -> None:
+        """Run `cmd`, with `env` added to this environment and `clear` taken out."""
         shown = " ".join(f"{k}={v}" for k, v in (env or {}).items())
         line = f"{shown} {shlex.join(cmd)}".strip()
         if self.dry_run:
@@ -94,7 +96,10 @@ class Shell:
             done = subprocess.run(
                 list(cmd),
                 cwd=cwd or REPO,
-                env={**os.environ, **(env or {})},
+                env={
+                    **{k: v for k, v in os.environ.items() if k not in clear},
+                    **(env or {}),
+                },
                 stdout=out,
                 stderr=subprocess.STDOUT if out else None,
                 check=False,
@@ -141,6 +146,15 @@ def bake_targets(shell: Shell) -> List[str]:
         shell.read(["docker", "buildx", "bake", "-f", "docker-bake.hcl", "--print"])
     )
     return list(printed["group"]["default"]["targets"])
+
+
+def bake_variables() -> List[str]:
+    """What docker-bake.hcl reads from the environment. A release builds with its
+    defaults, which name what compose.yml runs (tests/test_downloader_reference_integrity
+    holds them equal), never with whatever this shell exports: PHARMCAT_VERSION=3.4.0
+    left there by a sourced .env would build 3.4.0 into the release's PharmCAT image."""
+    text = (REPO / "docker-bake.hcl").read_text(encoding="utf-8")
+    return re.findall(r'^variable "(\w+)"', text, re.M)
 
 
 def record_path(release: str) -> Path:
@@ -261,6 +275,8 @@ def candidate(shell: Shell, allow_unmerged: bool = False) -> dict:
     # ZAROPGX_COMMIT stamps the app image; without it the app reports "unknown" and
     # cannot say whether the code it serves is the code it was built with.
     env = {"ZAROPGX_TAG": release, "ZAROPGX_COMMIT": commit}
+    clear = bake_variables()
+    since = previous_tag(shell, commit)
     try:
         print(f"Building {release} from {commit[:12]} in {tree}")
         # bake's GitHub Actions cache exists only in Actions.
@@ -282,6 +298,7 @@ def candidate(shell: Shell, allow_unmerged: bool = False) -> dict:
             ],
             cwd=tree,
             env=env,
+            clear=clear,
             log=logs / "bake.log",
         )
         for service in by_hand:
@@ -305,7 +322,28 @@ def candidate(shell: Shell, allow_unmerged: bool = False) -> dict:
                 ],
                 cwd=tree,
                 env=env,
+                clear=clear,
                 log=logs / f"{service.name}.log",
+            )
+        # Each image carries the files this release changed, as they are at the
+        # commit. Run from the tree that was built, whose Dockerfiles and compose.yml
+        # say what each image copies: the checkout may have moved since.
+        if since:
+            shell.change(
+                [
+                    sys.executable,
+                    str(tree / "scripts" / "verify_image_contents.py"),
+                    "--tag",
+                    release,
+                    "--since",
+                    since,
+                    "--until",
+                    commit,
+                    "--rev",
+                    commit,
+                ],
+                cwd=tree,
+                log=logs / "verify-image-contents.log",
             )
     finally:
         shell.change(["git", "worktree", "remove", "--force", str(tree)])
@@ -325,24 +363,6 @@ def candidate(shell: Shell, allow_unmerged: bool = False) -> dict:
             raise ReleaseError(f"{ref} was not built")
         record["images"][service.name] = {"ref": ref, "id": found}
 
-    # Each image carries the files this release changed, as they are at the commit.
-    since = previous_tag(shell, commit)
-    if since:
-        shell.change(
-            [
-                sys.executable,
-                "scripts/verify_image_contents.py",
-                "--tag",
-                release,
-                "--since",
-                since,
-                "--until",
-                commit,
-                "--rev",
-                commit,
-            ],
-            log=logs / "verify-image-contents.log",
-        )
     save_record(release, record)
     print(f"\nCandidate {release} recorded in {record_path(release)}.")
     print(f"Run it: check out {commit[:12]}, then `docker compose up -d`.")
@@ -381,7 +401,23 @@ def tag_and_check(shell: Shell, record: dict, wait: int) -> None:
         shell.change(
             ["git", "tag", "-a", tag, "-m", f"ZaroPGx {record['version']}", commit]
         )
-    if not shell.read(["git", "ls-remote", "--tags", "origin", f"refs/tags/{tag}"]):
+    # The remote tag, peeled to its commit: one pushed earlier from another commit
+    # would have the check below pass for that commit, and the images go out under it.
+    listed = shell.read(
+        ["git", "ls-remote", "origin", f"refs/tags/{tag}", f"refs/tags/{tag}^{{}}"]
+    )
+    refs = dict(reversed(line.split()) for line in listed.splitlines())
+    if f"refs/tags/{tag}^{{}}" in refs:
+        if refs[f"refs/tags/{tag}^{{}}"] != commit:
+            raise ReleaseError(
+                f"origin's {tag} is on {refs[f'refs/tags/{tag}^{{}}'][:12]}, not the "
+                f"candidate's {commit[:12]}"
+            )
+    elif refs:
+        raise ReleaseError(
+            f"origin's {tag} is a lightweight tag; releases use git tag -a"
+        )
+    else:
         shell.change(["git", "push", "origin", tag])
     if shell.dry_run:
         print(f"  would wait for {RELEASE_CHECK} on {tag}")

@@ -91,8 +91,9 @@ git checkout <the candidate's commit>
 docker compose up -d
 ```
 
-Use it as the release will be used. If something needs fixing, fix it on `main` and build
-a new candidate; only the latest is ever published.
+`docker compose up -d`, not `start-docker.sh`: that pulls first, and the candidate is not
+on the registry. Use it as the release will be used. If something needs fixing, fix it on
+`main` and build a new candidate; only the latest is ever published.
 
 **3. Publish it:**
 

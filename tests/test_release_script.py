@@ -41,9 +41,10 @@ class FakeShell(release.Shell):
         self.repodigests = {}
         self.registry = {}
         self.tags = {}
-        self.remote_tags = set()
+        self.remote_tags = {}
         self.check = "success"
         self.ran = []
+        self.cleared = []
         self.would = []
         self.push_changes_digest = False
 
@@ -67,8 +68,11 @@ class FakeShell(release.Shell):
         if cmd[:2] == ["git", "rev-parse"]:
             return self.tags[cmd[2].split("^")[0]]
         if cmd[:2] == ["git", "ls-remote"]:
-            tag = cmd[-1].rsplit("/", 1)[-1]
-            return "x" if tag in self.remote_tags else ""
+            tag = cmd[3].rsplit("/", 1)[-1]
+            if tag not in self.remote_tags:
+                return ""
+            on = self.remote_tags[tag]
+            return f"{'t' * 40}\trefs/tags/{tag}\n{on}\trefs/tags/{tag}^{{}}"
         if cmd[:3] == ["gh", "run", "list"]:
             return json.dumps(
                 [{"status": "completed", "conclusion": self.check, "url": "u"}]
@@ -87,12 +91,13 @@ class FakeShell(release.Shell):
             return cmd[-1].rsplit("/", 1)[-1] in self.tags
         raise AssertionError(f"unexpected check: {cmd}")
 
-    def change(self, cmd, cwd=None, env=None, log=None):
+    def change(self, cmd, cwd=None, env=None, log=None, clear=()):
         cmd = list(cmd)
         if self.dry_run:
             self.would.append(cmd)
             return
         self.ran.append((cmd, dict(env or {})))
+        self.cleared.append(list(clear))
         if "bake" in cmd:
             for name in BAKED:
                 self.ids[f"zaromicsresearch/zaropgx-{name}:{VERSION}"] = (
@@ -110,7 +115,7 @@ class FakeShell(release.Shell):
         elif cmd[:2] == ["git", "tag"]:
             self.tags[cmd[3]] = cmd[-1]
         elif cmd[:2] == ["git", "push"]:
-            self.remote_tags.add(cmd[-1])
+            self.remote_tags[cmd[-1]] = self.tags[cmd[-1]]
 
 
 @pytest.fixture(autouse=True)
@@ -220,6 +225,43 @@ def test_a_tag_on_another_commit_is_refused():
     with pytest.raises(release.ReleaseError, match="not the candidate's"):
         release.publish(shell)
     assert shell.ran == []
+
+
+def test_a_tag_on_origin_on_another_commit_is_refused():
+    """No local tag, but origin has one from an earlier attempt: the release check
+    would pass for that commit, and the images would go out under it."""
+    shell = _candidate()
+    shell.remote_tags[f"v{VERSION}"] = "e" * 40
+    with pytest.raises(release.ReleaseError, match="origin's"):
+        release.publish(shell)
+    assert not _runs(shell, "docker", "push")
+
+
+def test_the_build_ignores_versions_this_shell_exports():
+    """PHARMCAT_VERSION=3.4.0 exported by a sourced .env would otherwise build 3.4.0
+    into the release's PharmCAT image."""
+    shell = _candidate()
+    builds = [i for i, (c, _) in enumerate(shell.ran) if "bake" in c or "-t" in c]
+    assert builds
+    for i in builds:
+        assert {"PHARMCAT_VERSION", "ZAROPGX_TAG", "ZAROPGX_COMMIT"} <= set(
+            shell.cleared[i]
+        )
+
+
+def test_the_contents_check_runs_from_the_tree_that_was_built():
+    shell = _candidate()
+    (verify,) = [
+        c for c, _ in shell.ran if any("verify_image_contents" in p for p in c)
+    ]
+    script = Path(verify[1])
+    assert script.parts[-3:] == (VERSION, "scripts", "verify_image_contents.py")
+    removed = next(
+        i
+        for i, (c, _) in enumerate(shell.ran)
+        if c[:3] == ["git", "worktree", "remove"]
+    )
+    assert [c for c, _ in shell.ran].index(verify) < removed
 
 
 def test_a_failed_release_check_stops_before_any_image_is_pushed():

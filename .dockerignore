@@ -79,3 +79,5 @@ data/
 # The FHIR server's IG packages: compose.yml mounts them into fhir-server; the app
 # does not read them.
 docker/fhir-server/packages/
+# scripts/release.py: candidate records, logs and the production template (names its host)
+.release/
