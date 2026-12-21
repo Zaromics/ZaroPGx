@@ -105,6 +105,45 @@ def test_a_hard_link_already_in_place_becomes_a_link(tmp_path):
     assert new.read_text() == "hg38"
 
 
+def test_a_filesystem_without_links_still_moves_every_file(tmp_path, monkeypatch):
+    """Windows installs bind-mount reference/ from NTFS, where a link may not be
+    creatable. One failed link stopped the whole move after its rename, and every file
+    not yet moved was then downloaded again to its new place."""
+    top = _old_tree(tmp_path)
+
+    def refuse(self, target, target_is_directory=False):
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(Path, "symlink_to", refuse)
+    report = layout.migrate(top)
+
+    assert (top / "GRCh38/ucsc/hg38.fasta").read_text() == "hg38"
+    assert (top / "liftover/hg38ToHg19.over.chain.gz").read_text() == "reverse chain"
+    assert (top / "cram-cache/ab/cd/abcdef").read_text() == "a cached sequence"
+    assert not (top / "hg38/Homo_sapiens_assembly38.fasta").exists()
+    assert report["moved"] and all("no link" in line for line in report["moved"])
+
+
+def test_a_file_that_cannot_be_moved_leaves_the_rest_moving(tmp_path, monkeypatch):
+    top = _old_tree(tmp_path)
+    real = os.rename
+
+    def busy(src, dst):
+        if str(src).endswith("ucsc.hg19.fasta"):
+            raise OSError(16, "Device or resource busy")
+        real(src, dst)
+
+    monkeypatch.setattr(layout.os, "rename", busy)
+    report = layout.migrate(top)
+
+    assert (top / "hg19/ucsc.hg19.fasta").read_text() == "hg19"
+    assert not (top / "GRCh37/ucsc/hg19.fasta").exists()
+    assert (top / "GRCh38/ucsc/hg38.fasta").read_text() == "hg38"
+    assert any(
+        "hg19/ucsc.hg19.fasta" in line and "busy" in line for line in report["kept"]
+    )
+
+
 def test_a_fresh_tree_is_left_alone(tmp_path):
     assert layout.migrate(tmp_path) == {"moved": [], "kept": []}
     assert list(tmp_path.iterdir()) == []
@@ -176,19 +215,28 @@ def _code_files():
 def test_code_names_no_path_outside_the_manifest():
     """A path under reference/ written into code starts at a folder the manifest owns.
 
-    0.4.7's names (hg38/, pypgx/, chain/, ref_cache/ ...) were spread over seven
-    services and four scripts; the manifest replaced them, and this keeps them gone.
+    0.4.7's names (hg38/, pypgx/, chain/, ref_cache/ ...) were spread over five
+    services, five scripts and compose.yml; the manifest replaced them, and this keeps
+    them gone. A former folder is caught however the root is spelled: `reference/hg38`,
+    `{reference}/ref_cache`, `${REFERENCE}/chain`.
     """
-    owned = {spec["path"].split("/")[0] for spec in layout.entries().values()}
+    entries = layout.entries().values()
+    owned = {spec["path"].split("/")[0] for spec in entries}
     allowed = owned | TREE_FILES
+    former = {
+        was.split("/")[0] for spec in entries for was in spec.get("was", [])
+    } - owned
+    after_a_root = re.compile(
+        r"(?:\}|reference)/(" + "|".join(sorted(map(re.escape, former))) + r")/"
+    )
     found = []
     for path in _code_files():
         if path.name == "reference_layout.py":
             continue
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            for top in REFERENCE_PATH.findall(line):
-                if top not in allowed:
-                    found.append(f"{path.relative_to(REPO)}:{number}: reference/{top}")
+            tops = [t for t in REFERENCE_PATH.findall(line) if t not in allowed]
+            tops += after_a_root.findall(line)
+            found += [f"{path.relative_to(REPO)}:{number}: {top}/" for top in tops]
     assert not found, "paths the manifest does not own:\n" + "\n".join(found)
 
 

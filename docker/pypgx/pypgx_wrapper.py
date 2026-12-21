@@ -2988,9 +2988,9 @@ def genotype_pharmcat_positions(
     positions = str(positions or PHARMCAT_POSITIONS_VCF)
     if not os.path.exists(positions):
         raise FileNotFoundError(
-            f"PharmCAT's position list is not staged at {positions}. It ships in the "
-            "pharmcat image at /pharmcat/pharmcat_positions.vcf and must be copied to "
-            "reference/pharmcat/ on every PharmCAT upgrade."
+            f"PharmCAT's position list is not staged at {positions}. Restart "
+            "genome-downloader: it fetches the list for this release's PharmCAT when "
+            "it is missing."
         )
     # PharmCAT's genes for each record are its INFO PX (one each in 3.4.0); the one
     # position of interest outside every allele definition (POI, rs12777823) has none.

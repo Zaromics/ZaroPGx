@@ -326,15 +326,13 @@ LIFTOVER_CHAIN_SHA256 = CHAIN_SHA256
 # the FASTAs and the chain above, for the same reason: staged once, visible to every
 # recreation of this container.
 #
-# THIS FILE MUST BE RE-STAGED ON EVERY PHARMCAT BUMP. It is the matcher's own
-# definition of which positions matter, and it changes between releases; a stale copy
-# means the hom-ref calls are emitted at last release's positions while PharmCAT
-# genotypes this release's, and the difference shows up as no-calls nobody ordered
-# rather than as an error. genome-downloader fetches it (docker/genome-downloader/downloader_api.py,
-# pinned to PHARMCAT_VERSION), but only on a reference tree that has not already been
-# marked complete -- see that module's `.download_complete` short-circuit. The
-# authoritative copy for a running stack is the one inside the pgx_pharmcat image at
-# /pharmcat/pharmcat_positions.vcf.
+# It is the matcher's own definition of which positions matter, and it changes between
+# releases: a stale copy means the hom-ref calls are emitted at last release's positions
+# while PharmCAT genotypes this release's, and the difference shows up as no-calls
+# nobody ordered rather than as an error. So it is checked against the pin of the
+# release compose.yml names (PHARMCAT_POSITIONS_PIN, below), and genome-downloader
+# keeps it current: at startup a list that fails that pin is removed, and a missing one
+# is fetched (its backfill_missing).
 #
 # Deliberately the plain `.vcf`, not `pharmcat_positions.vcf.bgz`: GATK reads an
 # uncompressed VCF as an interval list without needing a tabix index alongside it, and
@@ -3252,6 +3250,21 @@ def align_engine():
     return ALIGN_DEFAULT_ENGINE
 
 
+def _old_align_name_note():
+    """When the folder holds the reference under its name before 0.4.8, say so: the
+    files are there, and the script renames them rather than building them again."""
+    old = os.path.join(
+        os.path.dirname(ALIGN_REFERENCE_FASTA),
+        os.path.basename(reference_layout.entry("grch38_align")["was"][0]),
+    )
+    if not os.path.exists(old):
+        return ""
+    return (
+        f" The folder holds it as {os.path.basename(old)}, its name before 0.4.8; "
+        "the script renames it, without building the index again."
+    )
+
+
 def missing_align_index(engine):
     """The index files `engine` needs that are not there, or [] when it can run."""
     if engine == "spark":
@@ -3767,6 +3780,7 @@ async def align_fastq(
                     f"The alignment reference is not present at {ALIGN_REFERENCE_FASTA}. "
                     "It is a host-side bind mount rather than part of this image, and "
                     "must be built before this lane can run: scripts/build-align-index.sh."
+                    + _old_align_name_note()
                 ),
             )
         engine = align_engine()
@@ -7013,9 +7027,8 @@ async def gvcf_to_vcf(
             )
 
         # The prerequisite that is easiest to be missing, so it gets the loudest 400.
-        # This is not a file the image ships: it is staged under the /reference bind
-        # mount, and a reference tree populated before genome-downloader learned about
-        # it will not have it (that module short-circuits on /reference/.download_complete).
+        # This is not a file the image ships: genome-downloader stages it under the
+        # /reference bind mount, and fetches it at startup when it is missing.
         if not os.path.exists(PHARMCAT_POSITIONS_PATH):
             raise HTTPException(
                 status_code=400,
@@ -7023,11 +7036,8 @@ async def gvcf_to_vcf(
                     f"PharmCAT's position list is not present at "
                     f"{PHARMCAT_POSITIONS_PATH}. It is the interval list this "
                     "conversion emits reference calls over, so there is nothing to "
-                    "genotype against without it. Stage it there -- it ships inside "
-                    "the pgx_pharmcat image at /pharmcat/pharmcat_positions.vcf, and "
-                    "genome-downloader fetches it for the pinned PharmCAT version on a "
-                    "reference tree that is not already marked complete. It must be "
-                    "re-staged on every PharmCAT version bump."
+                    "genotype against without it. Restart genome-downloader: it "
+                    "fetches the list for this release's PharmCAT when it is missing."
                 ),
             )
 
@@ -7044,10 +7054,8 @@ async def gvcf_to_vcf(
                     f"PharmCAT's position list at {PHARMCAT_POSITIONS_PATH} carries no "
                     "variant records, so it is not a usable interval list -- most "
                     "likely a failed download left an error document at that path. "
-                    "Re-stage it: "
-                    "it ships inside the pgx_pharmcat image at "
-                    "/pharmcat/pharmcat_positions.vcf. It must be re-staged on every "
-                    "PharmCAT version bump."
+                    "Restart genome-downloader: its startup check removes a list that "
+                    "fails its pin, and fetches it again."
                 ),
             )
         # Usable is not the same as right: checked against its pin, cached per file

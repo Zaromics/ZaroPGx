@@ -128,24 +128,39 @@ def migrate(base: Optional[os.PathLike] = None) -> Dict[str, List[str]]:
             if new.exists() or new.is_symlink():
                 if new.exists() and os.path.samefile(old, new):
                     old.unlink()
-                    old.symlink_to(os.path.relpath(new, old.parent))
-                    report["moved"].append(f"{rel_old} -> {rel_new} (the same file)")
+                    report["moved"].append(
+                        f"{rel_old} -> {rel_new} (the same file)" + _link(old, new)
+                    )
                 else:
                     report["kept"].append(f"{rel_old}: {rel_new} already holds another")
                 continue
-            new.parent.mkdir(parents=True, exist_ok=True)
+            # One file at a time: a file that cannot move is left and named, and the
+            # rest still move. Stopping instead would leave every file after it at its
+            # old name, where the services no longer look, to be downloaded again.
             try:
+                new.parent.mkdir(parents=True, exist_ok=True)
                 os.rename(old, new)
             except OSError as exc:
-                if exc.errno == errno.EXDEV:
-                    report["kept"].append(
-                        f"{rel_old}: on another filesystem; move it to {rel_new} by hand"
-                    )
-                    continue
-                raise
-            old.symlink_to(os.path.relpath(new, old.parent))
-            report["moved"].append(f"{rel_old} -> {rel_new}")
+                why = (
+                    "on another filesystem"
+                    if exc.errno == errno.EXDEV
+                    else exc.strerror or str(exc)
+                )
+                report["kept"].append(f"{rel_old}: {why}; move it to {rel_new} by hand")
+                continue
+            report["moved"].append(f"{rel_old} -> {rel_new}" + _link(old, new))
     return report
+
+
+def _link(old: Path, new: Path) -> str:
+    """A relative link at the old name, so a release before this layout still finds
+    the file. Some filesystems refuse links (an NTFS bind mount may); the move stands,
+    and only that rollback is lost, which the returned note says."""
+    try:
+        old.symlink_to(os.path.relpath(new, old.parent))
+        return ""
+    except OSError as exc:
+        return f" (no link left at the old name: {exc.strerror or exc})"
 
 
 def readme() -> str:

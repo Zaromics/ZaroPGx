@@ -859,11 +859,9 @@ def test_a_no_call_row_is_not_counted_as_coverage(client, tools):
 def test_a_missing_position_list_is_a_400_that_names_the_path(
     client, tools, gatk_api, monkeypatch, tmp_path
 ):
-    """It is staged under the /reference bind mount, not shipped in the image, and a
-    long-lived deployment will not have it: genome-downloader short-circuits on
-    /reference/.download_complete. Verified absent on the maintainer's own machine.
-    Without it there is nothing to emit reference calls over, so the run must stop here
-    rather than genotype against nothing."""
+    """It is staged under the /reference bind mount by genome-downloader, not shipped
+    in the image. Without it there is nothing to emit reference calls over, so the run
+    must stop here rather than genotype against nothing."""
     missing = str(tmp_path / "pharmcat" / "pharmcat_positions.vcf")
     monkeypatch.setattr(gatk_api, "PHARMCAT_POSITIONS_PATH", missing)
 
@@ -872,8 +870,7 @@ def test_a_missing_position_list_is_a_400_that_names_the_path(
     assert resp.status_code == 400, resp.text
     detail = resp.json()["detail"]
     assert missing in detail, "the operator must be told which path to stage"
-    assert "pgx_pharmcat" in detail, "and where a correct copy already exists"
-    assert "re-staged on every PharmCAT" in detail
+    assert "restart genome-downloader" in detail.lower(), "and what puts it there"
     assert tools.argvs() == [], "nothing may run before the prerequisite is checked"
 
 
@@ -898,7 +895,7 @@ def test_a_position_list_that_is_present_but_unusable_is_a_400(
     assert resp.status_code == 400, resp.text
     detail = resp.json()["detail"]
     assert "no variant records" in detail
-    assert "pgx_pharmcat" in detail, "the operator needs somewhere to get a good copy"
+    assert "restart genome-downloader" in detail.lower(), "and what replaces it"
     assert tools.argvs() == [], "nothing may run against an unusable interval list"
 
 

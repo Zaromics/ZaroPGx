@@ -36,17 +36,20 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 IMAGE="${ZAROPGX_ALIGN_IMAGE:-zaromicsresearch/zaropgx-gatk-api:0.4.7}"
 DOCKER="${DOCKER:-docker}"
 
-# A path from config/references.json: with the host's python3, or the image's.
-manifest_path() {
-  local read='import json, sys; print(json.load(open(sys.argv[1]))["entries"][sys.argv[2]]["path"])'
+# A field of config/references.json (an entry's "path", or its first former name,
+# "was"): with the host's python3, or the image's.
+manifest_field() {
+  local read='import json, sys; v = json.load(open(sys.argv[1]))["entries"][sys.argv[2]][sys.argv[3]]; print(v[0] if isinstance(v, list) else v)'
   if command -v python3 >/dev/null 2>&1; then
-    python3 -c "$read" "$ROOT/config/references.json" "$1"
+    python3 -c "$read" "$ROOT/config/references.json" "$1" "$2"
   else
     $DOCKER run --rm -v "$ROOT/config:/cfg:ro" --entrypoint python3 "$IMAGE" \
-      -c "$read" /cfg/references.json "$1"
+      -c "$read" /cfg/references.json "$1" "$2"
   fi
 }
+manifest_path() { manifest_field "$1" path; }
 ALIGN_REL="$(manifest_path grch38_align)"
+OLD_REL="$(manifest_field grch38_align was)"
 
 OUT_DIR="${1:-${ZAROPGX_ALIGN_REFERENCE:-$ROOT/reference/$(dirname "$ALIGN_REL")}}"
 SOURCE_FASTA="${2:-$ROOT/reference/$(manifest_path hg38)}"
@@ -76,6 +79,30 @@ fi
 
 mkdir -p "$OUT_DIR"
 ABS_OUT="$(cd "$OUT_DIR" && pwd)"
+
+# Before 0.4.8 the files were named pypgx_grch38.*. Under reference/ the genome
+# downloader moves them on its first start; in a folder of its own
+# (ZAROPGX_ALIGN_REFERENCE) they are renamed here, a link left at each old name so
+# 0.4.7 still finds them. Either way the index is not built again.
+OLD_STEM="$(basename "$OLD_REL" .fasta)"
+NEW_STEM="$(basename "$TARGET" .fasta)"
+IN_TREE_OLD="$ROOT/reference/$OLD_REL"
+if [ ! -e "$TARGET" ] && [ -f "$IN_TREE_OLD" ] && [ ! -L "$IN_TREE_OLD" ] \
+   && [ "$ABS_OUT" = "$(cd "$ROOT/reference" && pwd)/$(dirname "$ALIGN_REL")" ]; then
+  echo "reference/$(dirname "$OLD_REL")/ holds the alignment reference under its 0.4.7 name."
+  echo "Start the stack: the genome downloader moves it to $(dirname "$ALIGN_REL")/, index and all."
+  exit 0
+fi
+if [ ! -e "$TARGET" ] && [ -f "$OUT_DIR/$OLD_STEM.fasta" ]; then
+  echo "==> Renaming $OUT_DIR/$OLD_STEM.* to $NEW_STEM.* (their 0.4.7 names)"
+  for old in "$OUT_DIR/$OLD_STEM".*; do
+    [ -L "$old" ] && continue
+    new="$OUT_DIR/$NEW_STEM.${old##*/$OLD_STEM.}"
+    [ -e "$new" ] && continue
+    mv "$old" "$new"
+    ln -s "$(basename "$new")" "$old" || echo "    (no link left at $old)"
+  done
+fi
 
 if [ -f "$INDEX_FILE" ]; then
   echo "The $ENGINE index is already present ($INDEX_FILE) -- nothing to do."
