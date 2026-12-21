@@ -339,7 +339,7 @@ def _data_lines(vcf_path):
 def test_chain_path_constant_resolves_under_the_reference_mount(gatk_api):
     chain = gatk_api.LIFTOVER_CHAIN_PATHS[("GRCh37", "GRCh38")]
     assert chain.startswith(gatk_api.REFERENCE_DIR)
-    assert chain.replace(os.sep, "/").endswith("chain/hg19ToHg38.over.chain.gz")
+    assert chain.replace(os.sep, "/").endswith("liftover/hg19ToHg38.over.chain.gz")
 
 
 def test_source_build_allowlist_accepts_both_spellings(gatk_api):
@@ -409,7 +409,7 @@ def test_the_chain_pin_is_the_one_genome_downloader_uses(gatk_api):
     source = (
         REPO_ROOT / "docker" / "genome-downloader" / "downloader_api.py"
     ).read_text(encoding="utf-8")
-    assert f'"{CHAIN_SHA256}"' in source
+    assert "reference_layout.sha256(" in source  # the manifest's pin, as CHAIN_SHA256
     dockerfile = (REPO_ROOT / "docker" / "gatk-api" / "Dockerfile.gatk-api").read_text(
         encoding="utf-8"
     )

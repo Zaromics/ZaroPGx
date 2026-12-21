@@ -17,6 +17,10 @@ SERVICES=(db app pharmcat nextflow pypgx gatk-api genome-downloader zarohla krok
 # exactly what this bakes. Neither is read from the environment or .env.e2e.
 unset ZAROPGX_TAG PHARMCAT_VERSION
 
+# PharmCAT's GRCh38, which every lane's PharmCAT step reads. The genome downloader does
+# not run downloads in this stack (compose.e2e.yml), so it is staged here when missing.
+python3 "$ROOT/scripts/stage-pharmcat-reference.py"
+
 if [[ "${CI:-}" == "true" ]]; then
   export BUILDX_NO_DEFAULT_ATTESTATIONS=1
   # Prefer builder from docker/setup-buildx-action; create only if none is usable.

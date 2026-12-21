@@ -1,0 +1,238 @@
+{
+  "about": "Every file and folder under reference/ (mounted at /reference): where it lives, which build it belongs to, where it comes from and its pinned SHA-256, and which services read it. app/utils/reference_layout.py reads this; nothing else names a path under reference/. 'was' is where 0.4.7 and earlier kept it: the genome downloader moves an old tree here on its first start and leaves a link at each old name, so an earlier release still finds its files. grch38/ (0.4.7's alias for hg38) is left as it was, for the same reason.",
+  "layout": 1,
+  "entries": {
+    "hg38": {
+      "path": "GRCh38/ucsc/hg38.fasta",
+      "companions": [
+        "{path}.fai",
+        "{stem}.dict"
+      ],
+      "build": "GRCh38",
+      "what": "UCSC hg38, the GRCh38 alignments and VCFs are checked and genotyped against",
+      "source": {
+        "url": "http://hgdownload.cse.ucsc.edu/goldenPath/hg38/bigZips/hg38.fa.gz",
+        "sha256": "c1dd87068c254eb53d944f71e51d1311964fce8de24d6fc0effc9c61c01527d4",
+        "pinned_from": "UCSC hg38.fa.gz, 983,659,424 bytes, Last-Modified 2014-01-16. MD5 1c9dcaddfa41027f17cd8f7a82c7293b: goldenPath/hg38/bigZips/md5sum.txt, and the same line in the Internet Archive's 2023 and 2026 captures."
+      },
+      "readers": [
+        "genome-downloader",
+        "gatk-api",
+        "pypgx",
+        "mtdna",
+        "app"
+      ],
+      "was": [
+        "hg38/Homo_sapiens_assembly38.fasta"
+      ]
+    },
+    "grch38_align": {
+      "path": "GRCh38/align/grch38_align.fasta",
+      "companions": [
+        "{path}.fai",
+        "{stem}.dict",
+        "{path}.amb",
+        "{path}.ann",
+        "{path}.bwt",
+        "{path}.pac",
+        "{path}.sa",
+        "{path}.img"
+      ],
+      "build": "GRCh38",
+      "what": "GRCh38's main chromosomes plus chr22_KI270879v1_alt (GSTT1), the reference reads are aligned to, with each aligner's index",
+      "source": {
+        "built_by": "scripts/build-align-index.sh, from hg38"
+      },
+      "readers": [
+        "gatk-api"
+      ],
+      "was": [
+        "pypgx/pypgx_grch38.fasta"
+      ]
+    },
+    "pharmcat_grch38": {
+      "path": "GRCh38/pharmcat/reference.fna.bgz",
+      "companions": [
+        "{path}.fai",
+        "{path}.gzi"
+      ],
+      "build": "GRCh38",
+      "what": "the GRCh38 PharmCAT publishes and normalizes VCFs against",
+      "source": {
+        "url": "https://zenodo.org/record/7288118/files/GRCh38_reference_fasta.tar",
+        "sha256": "7aeb9c9b7ddb262aab32fe97a48317a4a54d97680dea27b81af4561cf502f839",
+        "pinned_from": "Zenodo record 7288118 (PharmCAT's GRCh38 reference, created 2022-11-04), GRCh38_reference_fasta.tar, 882,785,724 bytes. MD5 a4047175ae90e2df36900f039f1cf260: the file's checksum in Zenodo's API."
+      },
+      "readers": [
+        "genome-downloader",
+        "pharmcat"
+      ],
+      "was": [
+        "pharmcat/reference.fna.bgz"
+      ]
+    },
+    "hg19": {
+      "path": "GRCh37/ucsc/hg19.fasta",
+      "companions": [
+        "{path}.fai",
+        "{stem}.dict"
+      ],
+      "build": "GRCh37",
+      "what": "UCSC hg19: GRCh37 with chromosomes named chr1, chr2, ...",
+      "source": {
+        "url": "http://hgdownload.cse.ucsc.edu/goldenPath/hg19/bigZips/hg19.fa.gz",
+        "sha256": "ac73947d38df63ccb00724520a5c31d880c1ca423702ca7ccb7e6c2182a362d9",
+        "pinned_from": "UCSC hg19.fa.gz, 948,731,419 bytes, Last-Modified 2018-08-21. MD5 806c02398f5ac5da8ffd6da2d1d5d1a9: goldenPath/hg19/bigZips/md5sum.txt, and the same line in the Internet Archive's 2023 and 2026 captures of it, fetched over https."
+      },
+      "readers": [
+        "genome-downloader",
+        "gatk-api",
+        "app"
+      ],
+      "was": [
+        "hg19/ucsc.hg19.fasta"
+      ]
+    },
+    "grch37": {
+      "path": "GRCh37/1000g/human_g1k_v37.fasta",
+      "companions": [
+        "{path}.fai",
+        "{stem}.dict"
+      ],
+      "build": "GRCh37",
+      "what": "1000 Genomes b37: GRCh37 with chromosomes named 1, 2, ...",
+      "source": {
+        "url": "https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/technical/reference/human_g1k_v37.fasta.gz",
+        "sha256": "8b6c538abf0dd92d3f3020f36cc1dd67ce004ffa421c2781205f1eb690bdb442",
+        "pinned_from": "1000 Genomes human_g1k_v37.fasta.gz, 892,331,003 bytes, 2011-07-12. MD5 45f81df94f0408d082363e34a081ed81: the FTP site's own list of every file and its MD5, vol1/ftp/current.tree (https). Hashed from NCBI's mirror of the tree (ftp-trace.ncbi.nih.gov/1000genomes/ftp), whose copy has that MD5."
+      },
+      "readers": [
+        "genome-downloader",
+        "gatk-api",
+        "pypgx",
+        "mtdna",
+        "app"
+      ],
+      "was": [
+        "grch37/human_g1k_v37.fasta"
+      ]
+    },
+    "hg19_to_hg38_chain": {
+      "path": "liftover/hg19ToHg38.over.chain.gz",
+      "what": "UCSC's GRCh37 to GRCh38 liftover chain",
+      "source": {
+        "url": "http://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/hg19ToHg38.over.chain.gz",
+        "sha256": "5c0598e500ceb5a78c73086929e8ef993aec309bcafb595139b53d440b125a1d",
+        "pinned_from": "UCSC hg19ToHg38.over.chain.gz: see its entry in docker/genome-downloader/downloader_api.py."
+      },
+      "readers": [
+        "genome-downloader",
+        "gatk-api",
+        "mtdna"
+      ],
+      "was": [
+        "chain/hg19ToHg38.over.chain.gz"
+      ]
+    },
+    "hg38_to_hg19_chain": {
+      "path": "liftover/hg38ToHg19.over.chain.gz",
+      "what": "UCSC's GRCh38 to GRCh37 liftover chain",
+      "source": {
+        "url": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/liftOver/hg38ToHg19.over.chain.gz",
+        "sha256": "14a712e8e147d9fc8e9d87d51977b46f6f8ddb93efbe5d0843d86b6205f587b1",
+        "pinned_from": "UCSC hg38ToHg19.over.chain.gz, 1,246,411 bytes. Needed to express PharmCAT's GRCh38-only position list in GRCh37 coordinates, which is what lets a GRCh37 gVCF be genotyped at all."
+      },
+      "readers": [
+        "genome-downloader",
+        "gatk-api"
+      ],
+      "was": [
+        "chain/hg38ToHg19.over.chain.gz"
+      ]
+    },
+    "pharmcat_positions": {
+      "path": "pharmcat/pharmcat_positions.vcf",
+      "what": "PharmCAT's position list: the GRCh38 positions its matcher reads",
+      "source": {
+        "url": "https://github.com/PharmGKB/PharmCAT/releases/download/v{pharmcat}/pharmcat_positions_{pharmcat}.vcf",
+        "sha256_by_pharmcat": {
+          "3.4.0": "63f49b9004b6a5ca921deebe8ec59f8e45f6990543e07b7890c0d6201f5e69fc",
+          "3.5.1": "4f2d3a65986dc34cf1cd420ae534e9ec48f88979dbb713e7ed2bb96e47ff0fd3"
+        },
+        "pinned_from": "3.4.0: release asset pharmcat_positions_3.4.0.vcf, 64,934 bytes, the asset digest GitHub publishes (release of 2026-07-14). 3.5.1: release asset pharmcat_positions_3.5.1.vcf, 65,480 bytes, GitHub's asset digest (release of 2026-12-18); 1,236 positions, 3.4.0's 1,226 unchanged plus 8 for CYP2C19 *43-*52 and 2 for APOE. A release with no pin is fetched unpinned."
+      },
+      "readers": [
+        "genome-downloader",
+        "gatk-api",
+        "pypgx",
+        "app"
+      ]
+    },
+    "pharmcat_regions": {
+      "path": "pharmcat/pharmcat_regions.bed",
+      "what": "PharmCAT's regions BED",
+      "source": {
+        "url": "https://github.com/PharmGKB/PharmCAT/raw/v{pharmcat}/pharmcat_regions.bed",
+        "sha256_by_pharmcat": {
+          "3.4.0": "9755c524125481c6140e9996e9569b8fb01544322ee704e854f2f7c6eaf4e14a",
+          "3.5.1": "eaabd6b3c77b2896206071483be9365941a50b03509e1b53a31cc55c5e36b09f"
+        },
+        "pinned_from": "pharmcat_regions.bed at the release's tag, not a release asset: 3.4.0's blob 00edabc9, 756 bytes; 3.5.1's is 3.4.0's plus one line for APOE."
+      },
+      "readers": [
+        "genome-downloader"
+      ]
+    },
+    "annotation": {
+      "path": "annotation",
+      "kind": "directory",
+      "what": "the variant annotation the genome downloader builds (docker/genome-downloader/annotation_bundle.py)",
+      "readers": [
+        "genome-downloader",
+        "pypgx",
+        "app"
+      ]
+    },
+    "annotation_cache": {
+      "path": "annotation-cache",
+      "kind": "directory",
+      "what": "the annotation's source files while it is built; removed after",
+      "readers": [
+        "genome-downloader"
+      ]
+    },
+    "cram_cache": {
+      "path": "cram-cache",
+      "kind": "directory",
+      "what": "sequences by MD5 (samtools REF_PATH), so a CRAM made against any staged GRCh38 decodes exactly",
+      "readers": [
+        "genome-downloader",
+        "gatk-api",
+        "pypgx",
+        "zarohla",
+        "mtdna",
+        "app"
+      ],
+      "was": [
+        "ref_cache"
+      ]
+    },
+    "cram_cache_1kg_analysis_set": {
+      "path": "cram-cache-sources/GRCh38_full_analysis_set_plus_decoy_hla.fa",
+      "build": "GRCh38",
+      "what": "the 1000 Genomes GRCh38 analysis set, fetched only to fill cram-cache; removed after",
+      "source": {
+        "url": "https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/technical/reference/GRCh38_reference_genome/GRCh38_full_analysis_set_plus_decoy_hla.fa",
+        "sha256": "3b103f4742abfd54938fb0333e19ad067635c8eb86f1dbf0ce44b165c4292b50",
+        "pinned_from": "1000 Genomes GRCh38_full_analysis_set_plus_decoy_hla.fa, 3,263,683,042 bytes, 2015-03-09. MD5 64b32de2fc934679c16e83a2bc072064: vol1/ftp/current.tree; hashed from NCBI's mirror, as for GRCh37."
+      },
+      "readers": [
+        "genome-downloader"
+      ],
+      "was": [
+        "ref_cache_sources/GRCh38_full_analysis_set_plus_decoy_hla.fa"
+      ]
+    }
+  },
+  "pins": "Each SHA-256 was taken from a full download whose MD5 matched the provider's own published checksum ('pinned_from'). Derived files (the gunzipped FASTAs, their indexes, the CRAM cache) are not pinned: they are made from these."
+}

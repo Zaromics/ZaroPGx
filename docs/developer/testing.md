@@ -63,7 +63,7 @@ ZAROPGX_E2E_REFERENCE=1 uv run pytest -m e2e -rs --zaropgx-e2e
 
 The reference lanes need a populated `./reference` (the genome downloader's). Each test also
 checks that every report link the job returns resolves. FASTQ and mtDNA have no end-to-end
-test here: alignment needs the `.img` index and minutes of CPU, and mtDNA is switched off
+test here: alignment needs the aligner's index and minutes of CPU, and mtDNA is switched off
 in the e2e stack.
 
 `test_ui_smoke` uses the page the way a person does: it opens every stage's popup in the
@@ -73,9 +73,9 @@ requires the progress bar to move and finish at 100, and fetches every link the 
 page offers. It needs Playwright's Chromium (`uv run playwright install chromium`); on
 failure it saves a screenshot to `e2e-logs/ui/failure.png`.
 
-PharmCAT downloads its 844 MB GRCh38 reference on first start, into a volume the harness
-deletes on success. To skip the download, point `E2E_PHARMCAT_REFERENCE` at a directory that
-holds `reference.fna.bgz` and its `.fai` and `.gzi`.
+PharmCAT reads its 844 MB GRCh38 reference from `reference/GRCh38/pharmcat/`. The harness
+stages it from Zenodo when it is missing, checked against its pin
+(`scripts/stage-pharmcat-reference.py`); CI keeps it in its Actions cache.
 
 ## CI
 

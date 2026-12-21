@@ -157,7 +157,7 @@ def pileup(
                 "-v",
                 f"{reference}:{reference}:ro",
                 "-e",
-                f"REF_PATH={reference}/ref_cache/%2s/%2s/%s",
+                f"REF_PATH={reference}/cram-cache/%2s/%2s/%s",
             ]
         command += ["--entrypoint", "bash", image, "-c", shell]
     else:

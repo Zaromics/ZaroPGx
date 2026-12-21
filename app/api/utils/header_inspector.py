@@ -73,14 +73,14 @@ DEFAULT_TIMEOUT_SEC = int(os.getenv("MAX_HEADER_PARSE_TIMEOUT_SEC", str(300)))
 # docker/gatk-api/gatk_api.py (SQ_LENGTH_ASSEMBLIES) -- that service is a
 # separate image and cannot import from the app, so the values are duplicated
 # deliberately. They were read out of the sequence dictionaries this deployment
-# ships (reference/hg38/Homo_sapiens_assembly38.dict, reference/hg19/ucsc.hg19.dict,
-# reference/grch37/human_g1k_v37.dict); reference/ is gitignored, so no test can
+# ships (reference/GRCh38/ucsc/hg38.dict, reference/GRCh37/ucsc/hg19.dict,
+# reference/GRCh37/1000g/human_g1k_v37.dict); reference/ is gitignored, so no test can
 # pin them -- re-read the dictionaries if you touch this table.
 #
 # Re-read 2026-08-29 when the PGx chromosomes were added: all three dictionaries
 # confirmed, the four pre-existing entries included. Two properties were checked
 # rather than assumed, and both are what make one entry per (name, length) sound:
-# ucsc.hg19 and human_g1k_v37 give every chromosome here the SAME length (so one
+# UCSC hg19 and human_g1k_v37 give every chromosome here the SAME length (so one
 # GRCh37 row serves both spellings), and no length is shared between GRCh38 and
 # GRCh37 (so a match is decisive rather than merely suggestive).
 #

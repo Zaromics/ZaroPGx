@@ -49,6 +49,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from app.reports.marks import CAUTION_SVG
+from app.utils import reference_layout
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +59,7 @@ Key = Tuple[str, int, str, str]
 #: own ``reference/annotation`` is it. ANNOTATION_DIR overrides, as in the pipeline.
 DEFAULT_BUNDLE = Path(
     os.getenv("ANNOTATION_DIR")
-    or (Path(os.getenv("REFERENCE_DIR", "reference")) / "annotation")
+    or reference_layout.path("annotation", os.getenv("REFERENCE_DIR", "reference"))
 )
 
 GNOMAD_FILE = "gnomad.tsv.gz"

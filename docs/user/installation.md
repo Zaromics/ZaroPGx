@@ -89,10 +89,10 @@ To build the images from source, `docker compose up -d --build`. They are still 
 
 ## First start
 
-PharmCAT downloads its GRCh38 reference data (about 8-15 minutes), and the genome
-downloader stages the reference genomes (3.7 GB of downloads) and then builds the CRAM
-reference cache (another 3.2 GB). The app waits for PharmCAT to be healthy before it starts,
-not for the genome downloader. **Run Demo** works once the downloader has finished: its
+The genome downloader stages PharmCAT's GRCh38 reference data first (883 MB, usually
+8-15 minutes), then the reference genomes (3.7 GB of downloads), and then builds the CRAM
+reference cache (another 3.2 GB). PharmCAT starts once its reference is staged, and the app
+waits for PharmCAT, not for the rest. **Run Demo** works once the downloader has finished: its
 input is a CRAM that decodes only against the cache, and until then the page says so. To
 see where the downloader is, `docker compose logs genome-downloader`, or
 `curl http://127.0.0.1:5050/status`: Run Demo needs
@@ -143,7 +143,7 @@ HAPI updates its database schema on first start and cannot go back, so back up f
 
 ```bash
 docker compose down          # stop; keeps the database and downloaded data
-docker compose down -v       # also deletes the database and PharmCAT's reference volume
+docker compose down -v       # also deletes the database volume
 ```
 
 Uploads and reports are under `data/`, reference genomes under `reference/`; delete their

@@ -213,8 +213,8 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    os.environ.setdefault("REF_PATH", f"{args.reference}/ref_cache/%2s/%2s/%s")
-    os.environ.setdefault("REF_CACHE", f"{args.reference}/ref_cache/%2s/%2s/%s")
+    os.environ.setdefault("REF_PATH", f"{args.reference}/cram-cache/%2s/%2s/%s")
+    os.environ.setdefault("REF_CACHE", f"{args.reference}/cram-cache/%2s/%2s/%s")
 
     with args.calls.open(encoding="utf-8") as handle:
         rows = [

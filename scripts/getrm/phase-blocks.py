@@ -14,13 +14,13 @@ phased from the reads, two in different blocks cannot.
 
 Usage:
   scripts/getrm/phase-blocks.py CRAM chr19:15879400-15897800 \\
-      --reference reference/grch38/Homo_sapiens_assembly38.fasta \\
+      --reference reference/GRCh38/ucsc/hg38.fasta \\
       --mark '15879621=CYP4F2 *4' --mark '15897578=CYP4F2 *4'
 
   # samtools and bcftools from a container instead of PATH (the stack's gatk-api
   # image has both, with the reference at /reference):
   scripts/getrm/phase-blocks.py /tmp/x.cram chr22:42126000-42131500 \\
-      --reference /reference/grch38/Homo_sapiens_assembly38.fasta --docker pgx_gatk_api
+      --reference /reference/GRCh38/ucsc/hg38.fasta --docker pgx_gatk_api
 
 What it found, 2026-10-27, on the 1000 Genomes 30x cuts (2x150, median fragment
 415-429 bp):

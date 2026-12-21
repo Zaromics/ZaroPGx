@@ -56,9 +56,19 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
+import sys
+
+sys.path.append("/job-client")
+try:
+    import reference_layout  # noqa: E402  # pyright: ignore[reportMissingImports]
+except ModuleNotFoundError:  # pragma: no cover - the out-of-container path (tests)
+    from app.utils import reference_layout  # noqa: E402
+
 REFERENCE_DIR = Path(os.getenv("REFERENCE_DIR", "/reference"))
-ANNOTATION_DIR = Path(os.getenv("ANNOTATION_DIR", str(REFERENCE_DIR / "annotation")))
-PHARMCAT_POSITIONS_VCF = REFERENCE_DIR / "pharmcat" / "pharmcat_positions.vcf"
+ANNOTATION_DIR = Path(
+    os.getenv("ANNOTATION_DIR", str(reference_layout.path("annotation", REFERENCE_DIR)))
+)
+PHARMCAT_POSITIONS_VCF = reference_layout.path("pharmcat_positions", REFERENCE_DIR)
 
 RARE = 0.01
 AM_LIKELY_PATHOGENIC = 0.564
@@ -145,7 +155,7 @@ PLAIN_ALLELES = re.compile(r"[ACGTNacgtn*.]+(,[ACGTNacgtn*.]+)*")
 
 def uppercase_alleles(line: str) -> str:
     """A VCF line with its REF and ALT in capitals. bcftools against a soft-masked
-    FASTA (PyPGx's create-input-vcf, on pypgx_grch38.fasta) writes an indel in a
+    FASTA (PyPGx's create-input-vcf, on grch38_align.fasta) writes an indel in a
     masked stretch in lower case, chr15 74747271 at>a (CYP1A2 -2467delT), and every
     table here (PharmCAT's and PyPGx's alleles, gnomAD, ClinVar, AlphaMissense)
     writes capitals: compared as written, a listed indel came out unlisted, and its
@@ -736,7 +746,7 @@ def main() -> None:
 
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("vcf", type=Path)
-    ap.add_argument("--fasta", type=Path, default=REFERENCE_DIR / "grch38" / "Homo_sapiens_assembly38.fasta")
+    ap.add_argument("--fasta", type=Path, default=reference_layout.path("hg38", REFERENCE_DIR))
     ap.add_argument("--bundle", type=Path, default=ANNOTATION_DIR)
     ap.add_argument("--work", type=Path, default=Path("/tmp/unlisted"))
     ap.add_argument("--out", type=Path)

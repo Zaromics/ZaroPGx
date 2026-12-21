@@ -289,6 +289,28 @@ def test_align_fastq_refuses_when_the_reference_is_absent(client):
     assert "build-align-index.sh" in detail, "the refusal must name the way out"
 
 
+def test_the_refusal_names_a_reference_kept_under_its_old_name(
+    client, gatk_api, tmp_path, monkeypatch
+):
+    """A folder of its own (ZAROPGX_ALIGN_REFERENCE) is out of the genome downloader's
+    reach, so after 0.4.8 it still holds pypgx_grch38.fasta. The index is there: the
+    refusal says so, and that the script renames it rather than rebuilding it."""
+    folder = tmp_path / "align"
+    folder.mkdir()
+    (folder / "pypgx_grch38.fasta").write_text(">chr1\nA\n")
+    monkeypatch.setattr(
+        gatk_api, "ALIGN_REFERENCE_FASTA", str(folder / "grch38_align.fasta")
+    )
+    resp = client.post(
+        "/align-fastq",
+        files={"file": ("sample.fastq", ILLUMINA_FASTQ, "text/plain")},
+        data={"reference_genome": "hg38"},
+    )
+    assert resp.status_code == 503, resp.text
+    detail = resp.json()["detail"]
+    assert "pypgx_grch38.fasta" in detail and "renames it" in detail
+
+
 def test_align_fastq_leaves_no_bam_behind(client, gatk_api, reference_fasta):
     """The original defect: a ~21-byte ASCII placeholder written into a `.bam` and
     reported as success. Takes `reference_fasta` deliberately, so the test cannot

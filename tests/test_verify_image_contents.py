@@ -200,15 +200,19 @@ def test_every_published_service_is_checked(verify):
 
 
 def test_a_service_builds_from_its_own_context(verify):
-    """genome-downloader builds from docker/genome-downloader, so its `COPY . /app/`
-    carries that directory and nothing else. Read as the repository root, every file in
-    it reports missing and the release looks broken."""
-    downloader = next(s for s in verify.services() if s.name == "genome-downloader")
+    """A service built from a folder of its own sees that folder and nothing else.
+    genome-downloader did until 0.4.8: its `COPY . /app/` carried
+    docker/genome-downloader, and read as the repository root every file in it reported
+    missing and the release looked broken. It builds from the root now, for the
+    reference manifest; the rule still holds for a service that does not."""
+    own = verify.Service("example", "docker/genome-downloader", "Dockerfile.downloader")
 
-    assert downloader.inside("docker/genome-downloader/downloader_api.py") == (
-        "downloader_api.py"
+    assert (
+        own.inside("docker/genome-downloader/downloader_api.py") == "downloader_api.py"
     )
-    assert downloader.inside("app/reports/generator.py") is None
+    assert own.inside("app/reports/generator.py") is None
+    downloader = next(s for s in verify.services() if s.name == "genome-downloader")
+    assert downloader.inside("config/references.json") == "config/references.json"
 
 
 def test_the_repository_root_services_see_the_whole_tree(verify):

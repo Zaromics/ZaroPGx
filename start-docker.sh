@@ -306,6 +306,25 @@ check_stack_idle() {
     fi
 }
 
+# ZAROPGX_ALIGN_REFERENCE names a folder mounted over reference/GRCh38/align. Set to a
+# folder inside reference/ (0.4.7's default was ./reference/pypgx), the genome
+# downloader moves its files to their new place and the mount then shows only the links
+# it left, which point nowhere from there.
+require_align_reference_outside_the_tree() {
+    local set rel
+    set="$(sed -n 's/^ZAROPGX_ALIGN_REFERENCE=//p' .env 2>/dev/null | tail -n 1 | tr -d "\"'\r ")"
+    case "$set" in
+        "$PWD"/reference/*) rel="${set#"$PWD"/reference/}" ;;
+        ./reference/*|reference/*) rel="${set#*reference/}" ;;
+        *) return 0 ;;
+    esac
+    [ "${rel%/}" = "GRCh38/align" ] && return 0
+    echo "ZAROPGX_ALIGN_REFERENCE=$set is inside reference/, which the genome downloader lays out:"
+    echo "   it moves that folder's files to reference/GRCh38/align, the default. Remove the line"
+    echo "   from .env and run this again."
+    exit 1
+}
+
 # compose.yml names HAPI FHIR's image. Before 0.4.8, HAPI_FHIR_TAG in .env held it
 # back; nothing reads that now. A newer HAPI updates its database schema on its first
 # start, and that cannot be undone, so HAPI does not move without the operator's say.
@@ -329,6 +348,7 @@ require_compose_v2
 require_published_image_arch
 check_stack_idle
 require_hapi_not_held_back
+require_align_reference_outside_the_tree
 if ! docker compose down --remove-orphans; then
     echo "docker compose down failed."
     exit 1

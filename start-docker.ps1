@@ -1239,6 +1239,27 @@ if ($running -contains "app") {
     }
 }
 
+# ZAROPGX_ALIGN_REFERENCE names a folder mounted over reference/GRCh38/align. Set to a
+# folder inside reference/ (0.4.7's default was ./reference/pypgx), the genome
+# downloader moves its files to their new place and the mount then shows only the links
+# it left, which point nowhere from there.
+function Test-AlignReferenceOutsideTheTree {
+    if (-not (Test-Path ".env")) { return $true }
+    $line = Get-Content ".env" | Where-Object { $_ -match '^ZAROPGX_ALIGN_REFERENCE=' } | Select-Object -Last 1
+    if (-not $line) { return $true }
+    $set = ($line -replace '^ZAROPGX_ALIGN_REFERENCE=', '').Trim().Trim('"').Trim("'")
+    $normal = $set -replace '\\', '/'
+    $root = ((Get-Location).Path -replace '\\', '/') + '/reference/'
+    if ($normal.StartsWith($root)) { $rel = $normal.Substring($root.Length) }
+    elseif ($normal -match '^(\./)?reference/(.*)$') { $rel = $Matches[2] }
+    else { return $true }
+    if ($rel.TrimEnd('/') -eq 'GRCh38/align') { return $true }
+    Write-Host "  ZAROPGX_ALIGN_REFERENCE=$set is inside reference/, which the genome downloader lays out:" -ForegroundColor Yellow
+    Write-Host "  it moves that folder's files to reference/GRCh38/align, the default. Remove the line" -ForegroundColor Yellow
+    Write-Host "  from .env and run this again." -ForegroundColor Yellow
+    return $false
+}
+
 # compose.yml names HAPI FHIR's image. Before 0.4.8, HAPI_FHIR_TAG in .env held it
 # back; nothing reads that now. A newer HAPI updates its database schema on its first
 # start, and that cannot be undone, so HAPI does not move without the operator's say.
@@ -1259,6 +1280,10 @@ function Test-HapiNotHeldBack {
     return $false
 }
 
+if (-not (Test-AlignReferenceOutsideTheTree)) {
+    if ($didPush) { Pop-Location }
+    exit 1
+}
 if (-not (Test-HapiNotHeldBack)) {
     if ($didPush) { Pop-Location }
     exit 1

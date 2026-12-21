@@ -25,6 +25,14 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import annotation_bundle  # noqa: E402
 
+# Where everything under /reference lives, and every pin: config/references.json, which
+# the image copies into /job-client beside its reader (the tests read the checkout's).
+sys.path.append("/job-client")
+try:
+    import reference_layout  # noqa: E402  # pyright: ignore[reportMissingImports]
+except ModuleNotFoundError:  # pragma: no cover - the out-of-container path
+    from app.utils import reference_layout  # noqa: E402
+
 app = FastAPI(title="Genome Downloader API", version="0.4.7", description="REST API wrapper around genome downloader for the ZaroPGx pipeline")
 
 # The PharmCAT release whose artefacts this service stages. Must track compose.yml's
@@ -33,62 +41,31 @@ app = FastAPI(title="Genome Downloader API", version="0.4.7", description="REST 
 # Defaulted rather than required so a bare `python downloader_api.py` still runs.
 PHARMCAT_VERSION = os.environ.get("PHARMCAT_VERSION", "3.5.1")
 
-# The SHA-256 of every download whose content is fixed, checked while it streams
-# and before it moves into place (download_file); one that does not match is
-# discarded and its status says why. Each was taken from a full download whose MD5
-# matched the provider's own published checksum, given beside it with its source.
-# All the files predate 0.3.2 (2026-09-28), so what earlier installs fetched is
-# these same bytes. Derived files (the gunzipped FASTAs, their .fai, the CRAM
-# reference cache) are not pinned: they are made from these.
+# The SHA-256 of every download whose content is fixed, checked while it streams and
+# before it moves into place (download_file); one that does not match is discarded and
+# its status says why. The pins and where each was taken from are in
+# config/references.json ("source"); these are the downloader's views of them.
 REFERENCE_SHA256 = {
-    # UCSC hg19.fa.gz, 948,731,419 bytes, Last-Modified 2018-08-21. MD5
-    # 806c02398f5ac5da8ffd6da2d1d5d1a9: goldenPath/hg19/bigZips/md5sum.txt, and
-    # the same line in the Internet Archive's 2023 and 2026 captures of it,
-    # fetched over https.
-    "hg19": "ac73947d38df63ccb00724520a5c31d880c1ca423702ca7ccb7e6c2182a362d9",
-    # UCSC hg38.fa.gz, 983,659,424 bytes, Last-Modified 2014-01-16. MD5
-    # 1c9dcaddfa41027f17cd8f7a82c7293b: goldenPath/hg38/bigZips/md5sum.txt, and
-    # the same line in the Internet Archive's 2023 and 2026 captures.
-    "hg38": "c1dd87068c254eb53d944f71e51d1311964fce8de24d6fc0effc9c61c01527d4",
-    # 1000 Genomes human_g1k_v37.fasta.gz, 892,331,003 bytes, 2011-07-12. MD5
-    # 45f81df94f0408d082363e34a081ed81: the FTP site's own list of every file and
-    # its MD5, vol1/ftp/current.tree (https). Hashed from NCBI's mirror of the tree
-    # (ftp-trace.ncbi.nih.gov/1000genomes/ftp), whose copy has that MD5.
-    "grch37": "8b6c538abf0dd92d3f3020f36cc1dd67ce004ffa421c2781205f1eb690bdb442",
-    # Zenodo record 7288118 (PharmCAT's GRCh38 reference, created 2022-11-04),
-    # GRCh38_reference_fasta.tar, 882,785,724 bytes. MD5
-    # a4047175ae90e2df36900f039f1cf260: the file's checksum in Zenodo's API.
-    # docker/pharmcat/start.sh checks the same pin.
-    "pharmcat_grch38": "7aeb9c9b7ddb262aab32fe97a48317a4a54d97680dea27b81af4561cf502f839",
-    # UCSC hg19ToHg38.over.chain.gz: see its GENOMES entry.
-    "hg19_to_hg38_chain": "5c0598e500ceb5a78c73086929e8ef993aec309bcafb595139b53d440b125a1d",
-    # UCSC hg38ToHg19.over.chain.gz, 1,246,411 bytes: see its GENOMES entry. Needed to
-    # express PharmCAT's GRCh38-only position list in GRCh37 coordinates, which is what
-    # lets a GRCh37 gVCF be genotyped at all.
-    "hg38_to_hg19_chain": "14a712e8e147d9fc8e9d87d51977b46f6f8ddb93efbe5d0843d86b6205f587b1",
-    # 1000 Genomes GRCh38_full_analysis_set_plus_decoy_hla.fa (the CRAM cache's
-    # source), 3,263,683,042 bytes, 2015-03-09. MD5 64b32de2fc934679c16e83a2bc072064:
-    # vol1/ftp/current.tree; hashed from NCBI's mirror, as for GRCh37.
-    "ref_cache_1kg_analysis_set": "3b103f4742abfd54938fb0333e19ad067635c8eb86f1dbf0ce44b165c4292b50",
+    name: reference_layout.sha256(name)
+    for name in (
+        "hg19",
+        "hg38",
+        "grch37",
+        "pharmcat_grch38",
+        "hg19_to_hg38_chain",
+        "hg38_to_hg19_chain",
+    )
 }
+REFERENCE_SHA256["ref_cache_1kg_analysis_set"] = reference_layout.sha256(
+    "cram_cache_1kg_analysis_set"
+)
 # PharmCAT's files, per release: a release with no entry is fetched unpinned.
 PHARMCAT_SHA256 = {
-    "3.4.0": {
-        # Release asset pharmcat_positions_3.4.0.vcf, 64,934 bytes: the SHA-256 is
-        # the asset digest GitHub publishes for it (release of 2026-07-14).
-        "pharmcat_positions": "63f49b9004b6a5ca921deebe8ec59f8e45f6990543e07b7890c0d6201f5e69fc",
-        # pharmcat_regions.bed at tag v3.4.0 (blob 00edabc9), 756 bytes. Not a
-        # release asset: the file as the tag holds it.
-        "pharmcat_regions": "9755c524125481c6140e9996e9569b8fb01544322ee704e854f2f7c6eaf4e14a",
-    },
-    "3.5.1": {
-        # Release asset pharmcat_positions_3.5.1.vcf, 65,480 bytes: GitHub's asset digest
-        # (release of 2026-12-18). 1,236 positions: 3.4.0's 1,226 unchanged, plus 8 for
-        # CYP2C19 *43-*52 and 2 for APOE.
-        "pharmcat_positions": "4f2d3a65986dc34cf1cd420ae534e9ec48f88979dbb713e7ed2bb96e47ff0fd3",
-        # pharmcat_regions.bed at tag v3.5.1: 3.4.0's, plus one line for APOE.
-        "pharmcat_regions": "eaabd6b3c77b2896206071483be9365941a50b03509e1b53a31cc55c5e36b09f",
-    },
+    release: {
+        "pharmcat_positions": pin,
+        "pharmcat_regions": reference_layout.pins_by_pharmcat("pharmcat_regions")[release],
+    }
+    for release, pin in reference_layout.pins_by_pharmcat("pharmcat_positions").items()
 }
 
 # Global variable to track download progress
@@ -121,6 +98,11 @@ REFERENCE_DIR = '/reference'
 STATUS_FILE = '/reference/download_status.json'
 # Written once every genome above is staged; the reference cache keeps its own markers.
 DOWNLOAD_COMPLETE_FLAG = '/reference/.download_complete'
+
+
+def ref(key):
+    """The manifest entry's path under this service's /reference."""
+    return str(reference_layout.path(key, REFERENCE_DIR))
 
 def save_status():
     """Save the current status to a file.
@@ -203,7 +185,7 @@ def discard_interrupted_output(genome, prior_status):
             print(f"Discarding {path}: the previous run stopped while {prior_status}")
             os.remove(path)
 
-REF_CACHE_DIR = "/reference/ref_cache"
+REF_CACHE_DIR = ref("cram_cache")
 # Off where no CRAM is decoded and the 3.2 GB download and 5.3 GB cache would only
 # cost disk: compose.e2e.yml (CI runs the VCF lane alone). Without the cache a CRAM
 # still decodes against the staged FASTA when its MD5s match it.
@@ -213,8 +195,8 @@ REF_CACHE_ENABLED = os.environ.get("REF_CACHE_ENABLED", "true").lower() == "true
 # 3 MB kept. Off where no report needs it (compose.e2e.yml); a run then reports
 # that the check did not run. The sources go once the bundle is built.
 ANNOTATION_ENABLED = os.environ.get("ANNOTATION_ENABLED", "true").lower() == "true"
-ANNOTATION_DIR = os.path.join(REFERENCE_DIR, "annotation")
-ANNOTATION_CACHE = os.path.join(REFERENCE_DIR, "annotation-cache")
+ANNOTATION_DIR = ref("annotation")
+ANNOTATION_CACHE = ref("annotation_cache")
 
 
 def annotation_pending():
@@ -253,17 +235,14 @@ def build_annotation():
 REF_CACHE_SOURCES = [
     {
         "name": "ref_cache_ucsc_hg38",
-        "fasta_path": "/reference/hg38/Homo_sapiens_assembly38.fasta",
+        "fasta_path": ref("hg38"),
     },
     {
         "name": "ref_cache_1kg_analysis_set",
-        "url": (
-            "https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/technical/reference/"
-            "GRCh38_reference_genome/GRCh38_full_analysis_set_plus_decoy_hla.fa"
-        ),
+        "url": reference_layout.source_url("cram_cache_1kg_analysis_set"),
         "what": "the 1000 Genomes GRCh38 analysis set",
         "sha256": REFERENCE_SHA256["ref_cache_1kg_analysis_set"],
-        "fasta_path": "/reference/ref_cache_sources/GRCh38_full_analysis_set_plus_decoy_hla.fa",
+        "fasta_path": ref("cram_cache_1kg_analysis_set"),
         "remove_after": True,
     },
 ]
@@ -733,45 +712,21 @@ def index_genome(fasta_path, genome_name):
         return False
 
 
-# Everything the downloader stages, in order.
+# Everything the downloader stages, in order. PharmCAT's files first: a VCF job runs on
+# them alone (its check for variants outside the allele definitions reports itself not
+# run until the rest and the annotation are staged), and the genomes behind are 2.5 GB.
 GENOMES = [
-    {
-        "name": "hg19",
-        "what": "the hg19 FASTA",
-        "url": "http://hgdownload.cse.ucsc.edu/goldenPath/hg19/bigZips/hg19.fa.gz",
-        "sha256": REFERENCE_SHA256["hg19"],
-        "gz_path": "/reference/hg19/ucsc.hg19.fasta.gz",
-        "fasta_path": "/reference/hg19/ucsc.hg19.fasta"
-    },
-    {
-        "name": "hg38",
-        "what": "the hg38 FASTA",
-        "url": "http://hgdownload.cse.ucsc.edu/goldenPath/hg38/bigZips/hg38.fa.gz",
-        "sha256": REFERENCE_SHA256["hg38"],
-        "gz_path": "/reference/hg38/Homo_sapiens_assembly38.fasta.gz",
-        "fasta_path": "/reference/hg38/Homo_sapiens_assembly38.fasta"
-    },
-    {
-        "name": "grch37",
-        # https, not ftp: requests has no FTP adapter, so the ftp:// URL failed on
-        # every install. EBI serves the same tree over HTTPS.
-        "what": "the GRCh37 FASTA",
-        "url": "https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/technical/reference/human_g1k_v37.fasta.gz",
-        "sha256": REFERENCE_SHA256["grch37"],
-        "gz_path": "/reference/grch37/human_g1k_v37.fasta.gz",
-        "fasta_path": "/reference/grch37/human_g1k_v37.fasta"
-    },
     {
         "name": "pharmcat_grch38",
         "what": "PharmCAT's GRCh38 reference",
-        "url": "https://zenodo.org/record/7288118/files/GRCh38_reference_fasta.tar",
+        "url": reference_layout.source_url("pharmcat_grch38"),
         "sha256": REFERENCE_SHA256["pharmcat_grch38"],
-        "gz_path": "/reference/pharmcat/GRCh38_reference_fasta.tar",
+        "gz_path": os.path.join(os.path.dirname(ref("pharmcat_grch38")), "GRCh38_reference_fasta.tar"),
         # The file the tarball actually contains. It ships its own .fai/.gzi, so
         # the ".fai exists" skip check below works and no indexing step runs.
         # (This used to name a path the tarball never creates, so indexing it
         # failed on every host and .download_complete was never written.)
-        "fasta_path": "/reference/pharmcat/reference.fna.bgz",
+        "fasta_path": ref("pharmcat_grch38"),
         "is_tar": True
     },
     {
@@ -791,23 +746,15 @@ GENOMES = [
         # (pharmcat_positions_3.4.0.vcf), which is why the URL and the destination
         # differ here where they match everywhere else in this list.
         #
-        # RE-STAGE THIS ON EVERY PHARMCAT BUMP. Bumping PHARMCAT_VERSION alone is
-        # not enough on an existing deployment: download_genomes() is short-
-        # circuited by /reference/.download_complete (see schedule_download), so a
-        # reference tree populated before this entry existed -- or before the bump
-        # -- keeps whatever it already has, or nothing. Delete
-        # /reference/.download_complete to force a re-fetch, or copy the file out
-        # of the pgx_pharmcat image, where it lives at
-        # /pharmcat/pharmcat_positions.vcf.
+        # A PharmCAT bump re-stages it on its own: the startup check removes a list
+        # that fails this release's pin, and backfill_missing fetches it again
+        # (seen moving a 3.4.0 tree to 3.5.1's list, 2026-12-20).
         "name": "pharmcat_positions",
-        "url": (
-            f"https://github.com/PharmGKB/PharmCAT/releases/download/"
-            f"v{PHARMCAT_VERSION}/pharmcat_positions_{PHARMCAT_VERSION}.vcf"
-        ),
+        "url": reference_layout.source_url("pharmcat_positions", PHARMCAT_VERSION),
         "what": "PharmCAT's positions VCF",
         "sha256": PHARMCAT_SHA256.get(PHARMCAT_VERSION, {}).get("pharmcat_positions"),
-        "gz_path": "/reference/pharmcat/pharmcat_positions.vcf",
-        "fasta_path": "/reference/pharmcat/pharmcat_positions.vcf",
+        "gz_path": ref("pharmcat_positions"),
+        "fasta_path": ref("pharmcat_positions"),
         "is_vcf": True
     },
     {
@@ -815,11 +762,37 @@ GENOMES = [
         # `development` branch it used to come from (the same 756 bytes today).
         "name": "pharmcat_regions",
         "what": "PharmCAT's regions BED",
-        "url": f"https://github.com/PharmGKB/PharmCAT/raw/v{PHARMCAT_VERSION}/pharmcat_regions.bed",
+        "url": reference_layout.source_url("pharmcat_regions", PHARMCAT_VERSION),
         "sha256": PHARMCAT_SHA256.get(PHARMCAT_VERSION, {}).get("pharmcat_regions"),
-        "gz_path": "/reference/pharmcat/pharmcat_regions.bed",
-        "fasta_path": "/reference/pharmcat/pharmcat_regions.bed",
+        "gz_path": ref("pharmcat_regions"),
+        "fasta_path": ref("pharmcat_regions"),
         "is_bed": True
+    },
+    {
+        "name": "hg19",
+        "what": "the hg19 FASTA",
+        "url": reference_layout.source_url("hg19"),
+        "sha256": REFERENCE_SHA256["hg19"],
+        "gz_path": ref("hg19") + ".gz",
+        "fasta_path": ref("hg19"),
+    },
+    {
+        "name": "hg38",
+        "what": "the hg38 FASTA",
+        "url": reference_layout.source_url("hg38"),
+        "sha256": REFERENCE_SHA256["hg38"],
+        "gz_path": ref("hg38") + ".gz",
+        "fasta_path": ref("hg38"),
+    },
+    {
+        "name": "grch37",
+        # https, not ftp: requests has no FTP adapter, so the ftp:// URL failed on
+        # every install. EBI serves the same tree over HTTPS.
+        "what": "the GRCh37 FASTA",
+        "url": reference_layout.source_url("grch37"),
+        "sha256": REFERENCE_SHA256["grch37"],
+        "gz_path": ref("grch37") + ".gz",
+        "fasta_path": ref("grch37"),
     },
     {
         # UCSC hg19 -> hg38 liftover chain, consumed by gatk-api's /liftover-vcf
@@ -844,10 +817,10 @@ GENOMES = [
         # http host, so it is not an independent check.
         "name": "hg19_to_hg38_chain",
         "what": "the liftover chain",
-        "url": "http://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/hg19ToHg38.over.chain.gz",
+        "url": reference_layout.source_url("hg19_to_hg38_chain"),
         "sha256": REFERENCE_SHA256["hg19_to_hg38_chain"],
-        "gz_path": "/reference/chain/hg19ToHg38.over.chain.gz",
-        "fasta_path": "/reference/chain/hg19ToHg38.over.chain.gz",
+        "gz_path": ref("hg19_to_hg38_chain"),
+        "fasta_path": ref("hg19_to_hg38_chain"),
         "is_chain": True
     },
     {
@@ -875,10 +848,10 @@ GENOMES = [
         # the pinned SHA-256 is still what integrity rests on.
         "name": "hg38_to_hg19_chain",
         "what": "the reverse liftover chain",
-        "url": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/liftOver/hg38ToHg19.over.chain.gz",
+        "url": reference_layout.source_url("hg38_to_hg19_chain"),
         "sha256": REFERENCE_SHA256["hg38_to_hg19_chain"],
-        "gz_path": "/reference/chain/hg38ToHg19.over.chain.gz",
-        "fasta_path": "/reference/chain/hg38ToHg19.over.chain.gz",
+        "gz_path": ref("hg38_to_hg19_chain"),
+        "fasta_path": ref("hg38_to_hg19_chain"),
         "is_chain": True
     }
 ]
@@ -910,19 +883,72 @@ def sweep_archives(complete_flag='/reference/.download_complete'):
         discard_archive(genome)
 
 
-def download_genomes():
-    """Main function to download and process all genomes. One run at a time: a
-    call while another runs returns at once."""
+#: What a service cannot start without: PharmCAT waits for its GRCh38 (its start.sh),
+#: and everything waits for PharmCAT. Fetched even with DOWNLOAD_ON_STARTUP=false, as
+#: PharmCAT fetched it itself until 0.4.8.
+NEEDED_TO_START = ("pharmcat_grch38",)
+
+
+def needed_to_start():
+    """The items of NEEDED_TO_START that are not staged."""
+    return {
+        g["name"]
+        for g in GENOMES
+        if g["name"] in NEEDED_TO_START and not os.path.exists(staged_output(g))
+    }
+
+
+#: A failed fetch of NEEDED_TO_START is tried again after 5 minutes, then 15, 45 and
+#: 135: four more rounds over about 3.3 hours, each up to 1 + len(RETRY_DELAYS)
+#: downloads. A failure that outlasts them (a proxy that rewrites downloads fails the
+#: pin every time) is left on /status; restarting the downloader tries again.
+NEEDED_RETRY_SECONDS = 300
+NEEDED_ROUNDS = 5
+
+
+def keep_fetching_needed(first_delay=0):
+    """Fetch NEEDED_TO_START until it is staged: now, and again every few minutes.
+    PharmCAT waits for it, and the app for PharmCAT, so a fetch that failed (Zenodo
+    throttles) must not leave the stack waiting on a run that has ended. A full run in
+    progress holds the lock; this then waits for its next turn."""
+    time.sleep(first_delay)
+    wait = NEEDED_RETRY_SECONDS
+    round_ = 0
+    while round_ < NEEDED_ROUNDS:
+        if not needed_to_start():
+            return
+        # A run in progress (the full one, still on the genomes) is not a round: it
+        # holds the lock, and the item waits for it to finish.
+        if not download_genomes(only=needed_to_start()):
+            time.sleep(NEEDED_RETRY_SECONDS)
+            continue
+        round_ += 1
+        if not needed_to_start():
+            return
+        missing = ", ".join(sorted(needed_to_start()))
+        if round_ == NEEDED_ROUNDS:
+            print(f"Not staged after {round_} rounds: {missing}. Its error is on /status; "
+                  "restart genome-downloader to try again.")
+            return
+        print(f"Not staged yet: {missing}; trying again in {wait // 60} minutes")
+        time.sleep(wait)
+        wait *= 3
+
+
+def download_genomes(only=None):
+    """Main function to download and process all genomes, or just the names in
+    `only`. One run at a time: a call while another runs returns False at once."""
     if not _download_lock.acquire(blocking=False):
         print("A download run is already in progress; not starting another.")
-        return
+        return False
     try:
-        _download_genomes()
+        _download_genomes(only)
     finally:
         _download_lock.release()
+    return True
 
 
-def _download_genomes():
+def _download_genomes(only=None):
     download_status["in_progress"] = True
     # Set again below only for what this run verifies, so /status never pairs a
     # previous run's sha256_verified with this run's error.
@@ -930,12 +956,12 @@ def _download_genomes():
         entry.pop("sha256_verified", None)
     save_status()
     
-    for dir_name in ["hg19", "hg38", "grch37", "grch38", "pharmcat", "chain"]:
-        os.makedirs(os.path.join(REFERENCE_DIR, dir_name), exist_ok=True)
+    for genome in GENOMES:
+        os.makedirs(os.path.dirname(genome["fasta_path"]), exist_ok=True)
 
     success = True
-    
-    for genome in GENOMES:
+
+    for genome in [g for g in GENOMES if only is None or g["name"] in only]:
         discard_interrupted_output(genome, download_status["genomes"][genome["name"]].get("status"))
 
         # Status is reloaded from disk at startup, so a previous run's error would
@@ -1007,19 +1033,13 @@ def _download_genomes():
             success = False
             continue
         discard_archive(genome)
-    
-    if success:
-        try:
-            grch38 = os.path.join(REFERENCE_DIR, "grch38", "Homo_sapiens_assembly38.fasta")
-            if not os.path.exists(grch38):
-                os.symlink(
-                    os.path.join(REFERENCE_DIR, "hg38", "Homo_sapiens_assembly38.fasta"),
-                    grch38,
-                )
-        except Exception as e:
-            print(f"Error creating symlink: {str(e)}")
-    
-    finish_download(success)
+
+    if only is None:
+        finish_download(success)
+    else:
+        # Part of the tree: not complete, and the cache and annotation wait for the rest.
+        download_status["in_progress"] = False
+        save_status()
 
 
 def finish_download(success):
@@ -1116,7 +1136,27 @@ def start_download():
         return {"status": "started"}
     return {"status": "already_running" if download_status["in_progress"] else "already_completed"}
 
+def adopt_layout():
+    """Move a reference tree laid out as 0.4.7 and earlier did (hg38/, pypgx/, chain/,
+    ref_cache/ ...) into config/references.json's, then write reference/README.md from
+    it. Renames only; see reference_layout.migrate. Never fatal: a tree it cannot move
+    is left as it was and named, and the files are then fetched again where they now
+    belong."""
+    report = reference_layout.migrate(REFERENCE_DIR)
+    for line in report["moved"]:
+        print(f"Reference layout: moved {line}")
+    for line in report["kept"]:
+        print(f"Reference layout: left {line}")
+    with open(os.path.join(REFERENCE_DIR, "README.md"), "w") as handle:
+        handle.write(reference_layout.readme())
+
+
 if __name__ == "__main__":
+    try:
+        adopt_layout()
+    except OSError as e:
+        print(f"Moving the reference tree to its new layout failed: {e}")
+
     load_saved_status()
 
     sweep_archives()
@@ -1139,5 +1179,13 @@ if __name__ == "__main__":
     if repinned or os.environ.get('DOWNLOAD_ON_STARTUP', 'true').lower() == 'true':
         print("Scheduling reference genome downloads to start shortly after server startup")
         threading.Thread(target=lambda: schedule_download(10)).start()
+        # The run above fetches it first; this tries again only if that failed.
+        threading.Thread(
+            target=lambda: keep_fetching_needed(NEEDED_RETRY_SECONDS), daemon=True
+        ).start()
+    elif needed_to_start():
+        print(f"DOWNLOAD_ON_STARTUP is off, but nothing runs without "
+              f"{', '.join(sorted(needed_to_start()))}: fetching it")
+        threading.Thread(target=keep_fetching_needed, daemon=True).start()
     
     uvicorn.run(app, host='0.0.0.0', port=5050) 

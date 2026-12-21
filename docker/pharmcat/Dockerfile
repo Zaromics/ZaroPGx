@@ -134,20 +134,6 @@ RUN if [ -f "/pharmcat/pipeline/pharmcat_vcf_preprocessor" ]; then \
         echo "Warning: pharmcat_regions.bed not found"; \
     fi
 
-# Copy reference genome files to pipeline directory where PharmCAT expects them
-RUN if [ -f "/pharmcat/reference.fna.bgz" ]; then \
-        cp /pharmcat/reference.fna.bgz /pharmcat/pipeline/; \
-        echo "Reference genome copied to pipeline directory"; \
-    else \
-        echo "Warning: reference.fna.bgz not found"; \
-    fi && \
-    if [ -f "/pharmcat/reference.fna.bgz.gzi" ]; then \
-        cp /pharmcat/reference.fna.bgz.gzi /pharmcat/pipeline/; \
-        echo "Reference genome index copied to pipeline directory"; \
-    else \
-        echo "Warning: reference.fna.bgz.gzi not found"; \
-    fi
-
 # Set permissions for files that exist
 RUN chmod 755 /pharmcat/pharmcat.jar && \
     if [ -f "/pharmcat/pharmcat_vcf_preprocessor" ]; then chmod 755 /pharmcat/pharmcat_vcf_preprocessor; fi && \
@@ -195,6 +181,7 @@ COPY docker/pharmcat/pharmcat.py /app/
 COPY docker/pharmcat/definitions.py /app/
 COPY docker/pharmcat/start.sh /start.sh
 COPY app/utils/job_client.py /job-client/
+COPY app/utils/reference_layout.py config/references.json /job-client/
 COPY app/utils/allele_translate.py /lexicon-lib/allele_translate.py
 COPY app/utils/pharmcat_assume_ref.py /assume-ref-lib/pharmcat_assume_ref.py
 ENV PYTHONPATH="/assume-ref-lib:${PYTHONPATH}"

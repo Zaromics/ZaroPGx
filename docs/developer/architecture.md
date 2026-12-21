@@ -20,7 +20,7 @@ set the same, and a bare port there would listen on every interface.
 | `app` | `zaromicsresearch/zaropgx-app` | `${BIND_ADDRESS:-127.0.0.1:8765}` → 8000 | Web UI, API, job tracking, report generation, the docs at `/docs` |
 | `db` | `postgres:18.7` | 5444 → 5432 | Jobs, steps and logs; loaded PharmCAT results; HAPI FHIR's schema |
 | `nextflow` | `zaromicsresearch/zaropgx-nextflow` | not published (5055) | Runs `pipelines/pgx/main.nf` for each job |
-| `genome-downloader` | `zaromicsresearch/zaropgx-genome-downloader` | 5050 → 5050 | Stages reference genomes, chain files, PharmCAT's position list and the CRAM reference cache into `./reference` |
+| `genome-downloader` | `zaromicsresearch/zaropgx-genome-downloader` | 5050 → 5050 | Stages everything under `./reference`: PharmCAT's GRCh38 first, the reference genomes, chain files, PharmCAT's position list, the CRAM reference cache and the annotation |
 | `gatk-api` | `zaromicsresearch/zaropgx-gatk-api` | 5002 → 5000 | GATK 4.7.0.0, samtools and bcftools: CRAM/SAM to BAM, FASTQ alignment, BCF to VCF, gVCF genotyping, liftover |
 | `pypgx` | `zaromicsresearch/zaropgx-pypgx` | 5053 → 5000 | PyPGx 0.28.0: genotypes alignments at PharmCAT's positions, star-allele calls for 87 genes |
 | `zarohla` | `zaromicsresearch/zaropgx-zarohla` | 5060 → 5000 | OptiType 1.5.0: HLA class I typing from alignments |
@@ -38,11 +38,23 @@ Each `build:` section in `compose.yml` builds the same image from source.
 | Host path | Mounted at | Holds |
 |---|---|---|
 | `./data` | `/data` (app, nextflow, sidecars) | uploads, per-job reports, scratch (`data/temp`), version manifests (`data/versions`), progress logs |
-| `./reference` | `/reference` | reference genomes and indexes, chain files, the CRAM reference cache |
+| `./reference` | `/reference` (pharmcat, zarohla and mtdna read-only) | the reference tree: every path in it is in `config/references.json` (below) |
 | `./` | `/app` (app), `/workspace` (nextflow) | the working tree: the app and the pipeline run the checked-out code |
 | volume `pgdata` | `/var/lib/postgresql` (db) | the database |
-| volume `pharmcat-references` | `/pharmcat-references` (pharmcat) | PharmCAT's GRCh38 reference, downloaded on first start |
 | `./docker/fhir-server/packages` | `/fhir-packages` (fhir-server, read-only) | the HL7 Genomics Reporting IG and its dependencies, which HAPI installs (below) |
+
+### The reference tree
+
+`config/references.json` names every file and folder under `reference/`: its path, its
+genome build, where it is downloaded from and the SHA-256 it is pinned by, and which
+services read it. Each build has its own folder (`GRCh38/ucsc`, `GRCh38/align`,
+`GRCh38/pharmcat`, `GRCh37/ucsc`, `GRCh37/1000g`); what spans builds sits beside them
+(`liftover/`, `pharmcat/`, `annotation/`, `cram-cache/`). Services look paths up through
+`app/utils/reference_layout.py`, which the images copy into `/job-client/` with the
+manifest, and a test fails on a `/reference/...` path written into the code. The genome
+downloader writes `reference/README.md` from the manifest. On its first start it moves a
+tree laid out the way 0.4.7 and earlier laid it out into this one, leaving a link at each
+old name, so an earlier release still finds its files.
 
 Reports go to `/data/reports/<patient_id>/<job_id>/`. `zarohla` and `mtdna` run as uid 999,
 so `start-docker.sh` makes `data/temp` and `data/versions` world-writable (sticky) for them.

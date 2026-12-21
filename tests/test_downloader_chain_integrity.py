@@ -96,7 +96,7 @@ def test_the_reverse_chain_is_pinned_too(downloader):
     chain = _reverse_chain(downloader)
 
     assert chain["sha256"] == REVERSE_CHAIN_SHA256
-    assert chain["gz_path"] == "/reference/chain/hg38ToHg19.over.chain.gz"
+    assert chain["gz_path"] == "/reference/liftover/hg38ToHg19.over.chain.gz"
 
 
 def test_the_reverse_chain_is_fetched_over_https(downloader):
@@ -434,3 +434,104 @@ def test_a_failed_extraction_drops_the_verified_hash(downloader, tmp_path):
 
     assert entry["status"] == "error"
     assert "sha256_verified" not in entry, "/status must not say error and verified"
+
+
+def test_a_run_limited_to_some_items_fetches_only_those(
+    downloader, tmp_path, monkeypatch
+):
+    """With DOWNLOAD_ON_STARTUP=false the downloader still fetches what PharmCAT cannot
+    start without, as PharmCAT itself did before 0.4.8, and nothing else. Such a run
+    does not mark the tree complete: the rest is still to stage."""
+    chain = _chain_only(downloader, tmp_path, monkeypatch)
+    other = {
+        **chain,
+        "name": "hg38_to_hg19_chain",
+        "gz_path": str(tmp_path / "chain" / "other.gz"),
+        "fasta_path": str(tmp_path / "chain" / "other.gz"),
+    }
+    monkeypatch.setattr(downloader, "GENOMES", [chain, other])
+    good = b"chain 1 chr1 10 + 0 10 chr1 10 + 0 10 1\n10\n"
+    monkeypatch.setitem(chain, "sha256", hashlib.sha256(good).hexdigest())
+    _serve(downloader, monkeypatch, good)
+
+    downloader.download_genomes(only={"hg19_to_hg38_chain"})
+
+    assert Path(chain["gz_path"]).read_bytes() == good
+    assert not Path(other["gz_path"]).exists()
+    assert not (tmp_path / ".download_complete").exists()
+    assert downloader.download_status["in_progress"] is False
+
+
+def test_pharmcats_reference_is_what_must_be_staged_to_start(
+    downloader, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(downloader, "REFERENCE_DIR", str(tmp_path))
+    pharmcat = next(g for g in downloader.GENOMES if g["name"] == "pharmcat_grch38")
+    monkeypatch.setitem(pharmcat, "fasta_path", str(tmp_path / "reference.fna.bgz"))
+    assert downloader.needed_to_start() == {"pharmcat_grch38"}
+    (tmp_path / "reference.fna.bgz").write_bytes(b"x")
+    (tmp_path / "reference.fna.bgz.fai").write_bytes(b"x")
+    assert downloader.needed_to_start() == set()
+
+
+def test_what_pharmcat_needs_is_tried_again_until_it_is_staged(downloader, monkeypatch):
+    """One failed fetch left the stack waiting on nothing: PharmCAT waits for its
+    GRCh38, the app for PharmCAT, and the run that fetched it had ended."""
+    staged = iter(
+        [{"pharmcat_grch38"}, {"pharmcat_grch38"}, {"pharmcat_grch38"}, set()]
+    )
+    state = {"needed": next(staged)}
+    runs, sleeps = [], []
+
+    def needed():
+        return state["needed"]
+
+    def run(only=None):
+        runs.append(set(only))
+        state["needed"] = next(staged)
+        return True
+
+    monkeypatch.setattr(downloader, "needed_to_start", needed)
+    monkeypatch.setattr(downloader, "download_genomes", run)
+    monkeypatch.setattr(downloader.time, "sleep", sleeps.append)
+
+    downloader.keep_fetching_needed(first_delay=0)
+
+    assert runs == [{"pharmcat_grch38"}] * 3
+    first = downloader.NEEDED_RETRY_SECONDS
+    assert sleeps == [0, first, first * 3]
+
+
+def test_a_fetch_that_keeps_failing_is_given_up_after_a_few_rounds(
+    downloader, monkeypatch
+):
+    """A proxy that rewrites downloads fails the pin every time: unbounded, each round
+    fetched 883 MB three times, on a link whose operator turned downloads off."""
+    runs = []
+    monkeypatch.setattr(downloader, "needed_to_start", lambda: {"pharmcat_grch38"})
+    monkeypatch.setattr(
+        downloader, "download_genomes", lambda only=None: runs.append(only) or True
+    )
+    monkeypatch.setattr(downloader.time, "sleep", lambda s: None)
+
+    downloader.keep_fetching_needed(first_delay=0)
+
+    assert len(runs) == downloader.NEEDED_ROUNDS
+
+
+def test_a_full_run_holding_the_lock_does_not_use_up_the_rounds(
+    downloader, monkeypatch
+):
+    """On a slow link the full run spends hours on the genomes: each retry then found
+    the lock held, and counted as a round, all five were gone before one ran."""
+    calls = []
+    busy = iter([False] * 20 + [True] * 10)
+    monkeypatch.setattr(downloader, "needed_to_start", lambda: {"pharmcat_grch38"})
+    monkeypatch.setattr(
+        downloader, "download_genomes", lambda only=None: calls.append(1) or next(busy)
+    )
+    monkeypatch.setattr(downloader.time, "sleep", lambda s: None)
+
+    downloader.keep_fetching_needed(first_delay=0)
+
+    assert len(calls) == 20 + downloader.NEEDED_ROUNDS

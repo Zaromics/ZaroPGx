@@ -228,53 +228,62 @@ def test_status_records_the_verified_hash(downloader):
 START_SH = SOURCE.parent.parent / "pharmcat" / "start.sh"
 
 
-def _verify_function() -> str:
-    text = START_SH.read_text(encoding="utf-8")
-    start = text.index("PHARMCAT_REFERENCE_TAR_SHA256=")
-    end = text.index("\n}\n", start) + 3
-    return text[start:end]
+def test_pharmcat_fetches_no_reference_of_its_own():
+    """The pharmcat image downloaded its GRCh38 into a volume of its own while the
+    genome downloader staged the same pinned file under /reference, which nothing read:
+    843 MB twice. It now links the downloader's copy (start.sh)."""
+    start = (SOURCE.parent.parent / "pharmcat" / "start.sh").read_text(encoding="utf-8")
+    assert "zenodo" not in start.lower()
+    assert not re.search(r"^\s*(wget|curl)\b", start, re.M)
+    assert 'reference_layout.path("pharmcat_grch38", "/reference")' in start
 
 
 @pytest.mark.parametrize("matches", [True, False])
-def test_pharmcats_start_script_checks_the_zenodo_tarball(tmp_path, matches):
-    """The pharmcat image fetches the same Zenodo tarball when its reference cache
-    is empty; it checks the same pin before unpacking it."""
-    import shutil
-    import subprocess
+def test_the_e2e_staging_checks_the_zenodo_tarball(tmp_path, monkeypatch, matches):
+    """scripts/stage-pharmcat-reference.py, for the stack with no downloads (CI): a
+    tarball that is not the pinned one is discarded before it is unpacked."""
+    import importlib.util
+    import io
+    import tarfile
 
-    if shutil.which("sha256sum") is None:
-        pytest.skip("sha256sum not available")
-    function = _verify_function()
-    assert PINNED["pharmcat_grch38"] in function
-    body = b"a tarball"
-    (tmp_path / "GRCh38_reference_fasta.tar").write_bytes(body)
-    if matches:
-        function = function.replace(
-            PINNED["pharmcat_grch38"], hashlib.sha256(body).hexdigest()
-        )
-    result = subprocess.run(
-        ["sh", "-c", function + "\n_verify_reference_tar"],
-        cwd=tmp_path,
-        capture_output=True,
-        text=True,
+    spec = importlib.util.spec_from_file_location(
+        "stage_pharmcat_reference",
+        SOURCE.parent.parent.parent / "scripts" / "stage-pharmcat-reference.py",
     )
-    assert (result.returncode == 0) is matches, result.stdout
-    assert (tmp_path / "GRCh38_reference_fasta.tar").exists() is matches
-    if not matches:
-        assert "does not match its pinned SHA-256" in result.stdout
+    stage = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(stage)
+    payload = io.BytesIO()
+    with tarfile.open(fileobj=payload, mode="w") as tar:
+        for name in (
+            "reference.fna.bgz",
+            "reference.fna.bgz.fai",
+            "reference.fna.bgz.gzi",
+        ):
+            info = tarfile.TarInfo(name)
+            info.size = 4
+            tar.addfile(info, io.BytesIO(b"data"))
+    body = payload.getvalue()
+    monkeypatch.setattr(stage, "ROOT", tmp_path)
+    monkeypatch.setattr(
+        stage.urllib.request,
+        "urlretrieve",
+        lambda url, dest: open(dest, "wb").write(body),
+    )
+    if matches:
+        monkeypatch.setattr(
+            stage.layout, "sha256", lambda key, *a: hashlib.sha256(body).hexdigest()
+        )
+    assert (stage.main() == 0) is matches
+    fasta = stage.layout.path("pharmcat_grch38", tmp_path / "reference")
+    assert fasta.exists() is matches
 
 
-def test_ci_checks_the_zenodo_tarball_too():
+def test_ci_stages_pharmcats_reference_through_the_pinned_script():
     ci = (SOURCE.parent.parent.parent / ".github" / "workflows" / "ci.yml").read_text(
         encoding="utf-8"
     )
-    assert (
-        f'echo "{PINNED["pharmcat_grch38"]}  $RUNNER_TEMP/GRCh38_reference_fasta.tar"'
-        in ci
-    )
-    assert ci.index("sha256sum -c -") < ci.index(
-        'tar -xf "$RUNNER_TEMP/GRCh38_reference_fasta.tar"'
-    )
+    assert "run: python3 scripts/stage-pharmcat-reference.py" in ci
+    assert "path: reference/GRCh38/pharmcat" in ci
 
 
 def test_the_e2e_stack_builds_what_compose_runs():

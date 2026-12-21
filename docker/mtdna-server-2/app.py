@@ -165,7 +165,13 @@ HAPLOGREP_JAR = "/opt/haplogrep/haplogrep3.jar"
 HAPLOCHECK_JAR = "/opt/haplocheck/haplocheck.jar"
 RCRS_FASTA = "/opt/mtdna-files/rcrs_mutserve.fasta"
 PHYLOTREE = "phylotree-fu-rcrs@1.3"
-CHAIN_PATH = "/reference/chain/hg19ToHg38.over.chain.gz"
+# Every path under /reference, from config/references.json (copied in beside job_client).
+try:
+    import reference_layout  # noqa: E402  # pyright: ignore[reportMissingImports]
+except ModuleNotFoundError:  # pragma: no cover - the out-of-container path (tests)
+    from app.utils import reference_layout  # noqa: E402
+
+CHAIN_PATH = str(reference_layout.path("hg19_to_hg38_chain", "/reference"))
 # Its pinned SHA-256 and check, shared with gatk-api (the Dockerfile copies
 # app/utils/liftover_chain.py into /job-client).
 try:
@@ -687,8 +693,8 @@ MIN_MEAN_COVERAGE = float(os.getenv("MTDNA_MIN_MEAN_COVERAGE", "50"))
 # calls but has no entry for here (e.g. hg19, already refused earlier) never
 # reaches this lookup.
 _CRAM_REFERENCE_FASTA = {
-    MitoBuild.GRCH38: "/reference/grch38/Homo_sapiens_assembly38.fasta",
-    MitoBuild.B37: "/reference/grch37/human_g1k_v37.fasta",
+    MitoBuild.GRCH38: str(reference_layout.path("hg38", "/reference")),
+    MitoBuild.B37: str(reference_layout.path("grch37", "/reference")),
 }
 
 

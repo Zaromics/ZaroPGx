@@ -449,9 +449,11 @@ def _create_input_vcf_ns(recorder, tmp_path, monkeypatch):
     REFERENCE_DIR at a temp tree with the FASTA and its .fai present (so no faidx runs);
     the index command reaches the recorder like every other subprocess sink.
     """
+    from app.utils import reference_layout
+
     ref_dir = tmp_path / "reference"
-    (ref_dir / "grch38").mkdir(parents=True, exist_ok=True)
-    fasta = ref_dir / "grch38" / "Homo_sapiens_assembly38.fasta"
+    fasta = reference_layout.path("hg38", ref_dir)
+    fasta.parent.mkdir(parents=True, exist_ok=True)
     fasta.write_bytes(b">chr1\nACGT\n")
     (fasta.parent / (fasta.name + ".fai")).write_bytes(b"chr1\t4\t6\t4\t5\n")
 
@@ -470,6 +472,7 @@ def _create_input_vcf_ns(recorder, tmp_path, monkeypatch):
             recorder,
             sys=sys,
             REFERENCE_DIR=ref_dir,
+            reference_layout=reference_layout,
             bgzip_in_place=lambda *a, **k: None,
             tabix_index=lambda *a, **k: None,
             # Per-gene coverage (measured with pysam over PyPGx's own regions, then

@@ -27,15 +27,33 @@
 # Usage:
 #   [ALIGN_ENGINE=spark] scripts/build-align-index.sh [OUT_DIR] [SOURCE_FASTA]
 #
-# OUT_DIR defaults to $ZAROPGX_ALIGN_REFERENCE, then ./reference/pypgx.
+# OUT_DIR defaults to $ZAROPGX_ALIGN_REFERENCE, then the folder config/references.json
+# names for it (reference/GRCh38/align); SOURCE_FASTA to the manifest's hg38.
 
 set -euo pipefail
 
-OUT_DIR="${1:-${ZAROPGX_ALIGN_REFERENCE:-./reference/pypgx}}"
-SOURCE_FASTA="${2:-./reference/hg38/Homo_sapiens_assembly38.fasta}"
-TARGET="${OUT_DIR}/pypgx_grch38.fasta"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 IMAGE="${ZAROPGX_ALIGN_IMAGE:-zaromicsresearch/zaropgx-gatk-api:0.4.7}"
 DOCKER="${DOCKER:-docker}"
+
+# A field of config/references.json (an entry's "path", or its first former name,
+# "was"): with the host's python3, or the image's.
+manifest_field() {
+  local read='import json, sys; v = json.load(open(sys.argv[1]))["entries"][sys.argv[2]][sys.argv[3]]; print(v[0] if isinstance(v, list) else v)'
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c "$read" "$ROOT/config/references.json" "$1" "$2"
+  else
+    $DOCKER run --rm -v "$ROOT/config:/cfg:ro" --entrypoint python3 "$IMAGE" \
+      -c "$read" /cfg/references.json "$1" "$2"
+  fi
+}
+manifest_path() { manifest_field "$1" path; }
+ALIGN_REL="$(manifest_path grch38_align)"
+OLD_REL="$(manifest_field grch38_align was)"
+
+OUT_DIR="${1:-${ZAROPGX_ALIGN_REFERENCE:-$ROOT/reference/$(dirname "$ALIGN_REL")}}"
+SOURCE_FASTA="${2:-$ROOT/reference/$(manifest_path hg38)}"
+TARGET="${OUT_DIR}/$(basename "$ALIGN_REL")"
 ENGINE="$(echo "${ALIGN_ENGINE:-bwa}" | tr '[:upper:]' '[:lower:]')"
 case "$ENGINE" in
   bwa) INDEX_FILE="${TARGET}.bwt" ;;
@@ -62,13 +80,37 @@ fi
 mkdir -p "$OUT_DIR"
 ABS_OUT="$(cd "$OUT_DIR" && pwd)"
 
+# Before 0.4.8 the files were named pypgx_grch38.*. Under reference/ the genome
+# downloader moves them on its first start; in a folder of its own
+# (ZAROPGX_ALIGN_REFERENCE) they are renamed here, a link left at each old name so
+# 0.4.7 still finds them. Either way the index is not built again.
+OLD_STEM="$(basename "$OLD_REL" .fasta)"
+NEW_STEM="$(basename "$TARGET" .fasta)"
+IN_TREE_OLD="$ROOT/reference/$OLD_REL"
+if [ ! -e "$TARGET" ] && [ -f "$IN_TREE_OLD" ] && [ ! -L "$IN_TREE_OLD" ] \
+   && [ "$ABS_OUT" = "$(cd "$ROOT/reference" && pwd)/$(dirname "$ALIGN_REL")" ]; then
+  echo "reference/$(dirname "$OLD_REL")/ holds the alignment reference under its 0.4.7 name."
+  echo "Start the stack: the genome downloader moves it to $(dirname "$ALIGN_REL")/, index and all."
+  exit 0
+fi
+if [ ! -e "$TARGET" ] && [ -f "$OUT_DIR/$OLD_STEM.fasta" ]; then
+  echo "==> Renaming $OUT_DIR/$OLD_STEM.* to $NEW_STEM.* (their 0.4.7 names)"
+  for old in "$OUT_DIR/$OLD_STEM".*; do
+    [ -L "$old" ] && continue
+    new="$OUT_DIR/$NEW_STEM.${old##*/$OLD_STEM.}"
+    [ -e "$new" ] && continue
+    mv "$old" "$new"
+    ln -s "$(basename "$new")" "$old" || echo "    (no link left at $old)"
+  done
+fi
+
 if [ -f "$INDEX_FILE" ]; then
   echo "The $ENGINE index is already present ($INDEX_FILE) -- nothing to do."
   echo "Delete it to force a rebuild."
   exit 0
 fi
 
-echo "==> Building PyPGx-compliant GRCh38 (main contigs + chr22_KI270879v1_alt)"
+echo "==> Building the alignment reference: GRCh38 main contigs + chr22_KI270879v1_alt"
 if [ ! -f "$TARGET" ]; then
   CONTIGS=$(awk '$1 ~ /^chr([0-9]+|X|Y|M)$/ {print $1}' "${SOURCE_FASTA}.fai")
   echo "    main contigs: $(echo "$CONTIGS" | wc -w) + chr22_KI270879v1_alt"

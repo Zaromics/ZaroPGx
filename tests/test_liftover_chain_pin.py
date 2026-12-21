@@ -12,7 +12,7 @@ import hashlib
 import os
 from pathlib import Path
 
-from app.utils import liftover_chain
+from app.utils import liftover_chain, reference_layout
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -80,11 +80,12 @@ def test_a_chain_removed_under_the_check_is_refused_not_raised(tmp_path):
 
 
 def test_one_pin_for_the_downloader_gatk_api_and_mtdna():
-    pin = liftover_chain.CHAIN_SHA256
+    # The manifest's pin, which the downloader reads too.
+    assert liftover_chain.CHAIN_SHA256 == reference_layout.sha256("hg19_to_hg38_chain")
     downloader = (ROOT / "docker/genome-downloader/downloader_api.py").read_text(
         encoding="utf-8"
     )
-    assert f'"{pin}"' in downloader
+    assert "reference_layout.sha256(" in downloader
     for dockerfile, dest in (
         ("docker/gatk-api/Dockerfile.gatk-api", "/app/"),
         ("docker/mtdna-server-2/Dockerfile", "/job-client/"),

@@ -47,8 +47,8 @@ merges in. Running the app outside Docker does not give a working pipeline: Next
 not published to the host and reports back to `http://app:8000`.
 
 The FASTQ lane needs an alignment index on the host. Build it once with
-`scripts/build-align-index.sh` (about an hour, 8-9 GB; it needs the hg38 reference the
-genome downloader stages).
+`scripts/build-align-index.sh` (about an hour, under 8 GB of memory, 5.4 GB of index on
+disk; it needs the hg38 reference the genome downloader stages).
 
 ## Lint, as CI runs it
 

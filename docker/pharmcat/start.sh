@@ -22,136 +22,31 @@ echo "Checking required tools:"
 echo "bcftools: $(which bcftools)"
 echo "bgzip: $(which bgzip)"
 
-# Reference genome cache lives on a named volume that must NOT mask /pharmcat
-# (masking /pharmcat freezes the pipeline binary across image upgrades).
-# Seed /pharmcat from the cache; persist new downloads back into the cache.
-REF_CACHE="${PHARMCAT_REF_CACHE:-/pharmcat-references}"
-mkdir -p "$REF_CACHE"
-
-_seed_ref_from_cache() {
-    for f in reference.fna.bgz reference.fna.bgz.gzi reference.fna.bgz.fai; do
-        if [ -e "$REF_CACHE/$f" ] && [ ! -e "/pharmcat/$f" ]; then
-            ln -sfn "$REF_CACHE/$f" "/pharmcat/$f"
-            echo "Linked $f from $REF_CACHE"
-        fi
-    done
-}
-
-_persist_ref_to_cache() {
-    for f in reference.fna.bgz reference.fna.bgz.gzi reference.fna.bgz.fai; do
-        # Only persist real files downloaded into the image layer, not existing symlinks.
-        if [ -f "/pharmcat/$f" ] && [ ! -L "/pharmcat/$f" ]; then
-            if [ ! -f "$REF_CACHE/$f" ]; then
-                mv "/pharmcat/$f" "$REF_CACHE/$f"
-                ln -sfn "$REF_CACHE/$f" "/pharmcat/$f"
-                echo "Persisted $f into $REF_CACHE"
-            fi
-        fi
-    done
-}
-
-echo "Setting up reference genome files..."
-_seed_ref_from_cache
-
-# Check if reference genome files are available in /pharmcat/ where PharmCAT expects them
-if [ -f "/pharmcat/reference.fna.bgz" ]; then
-    echo "Reference genome found in /pharmcat/"
-else
-    echo "Warning: reference.fna.bgz not found in /pharmcat/"
-fi
-
-if [ -f "/pharmcat/reference.fna.bgz.gzi" ]; then
-    echo "Reference genome index found in /pharmcat/"
-else
-    echo "Warning: reference.fna.bgz.gzi not found in /pharmcat/"
-fi
-
-# Verify the files are in place
-echo "Verifying reference files in /pharmcat/:"
-ls -la /pharmcat/reference.fna.bgz* 2>/dev/null || echo "No reference files found in /pharmcat/"
-
-# Zenodo record 7288118's GRCh38_reference_fasta.tar: the SHA-256 genome-downloader
-# pins it by (REFERENCE_SHA256["pharmcat_grch38"] in its downloader_api.py; Zenodo's
-# API gives its MD5 as a4047175ae90e2df36900f039f1cf260). A download that does not
-# match is discarded rather than unpacked.
-PHARMCAT_REFERENCE_TAR_SHA256="7aeb9c9b7ddb262aab32fe97a48317a4a54d97680dea27b81af4561cf502f839"
-_verify_reference_tar() {
-    if echo "$PHARMCAT_REFERENCE_TAR_SHA256  GRCh38_reference_fasta.tar" | sha256sum -c - >/dev/null 2>&1; then
-        echo "GRCh38_reference_fasta.tar matches its pinned SHA-256"
-        return 0
+# PharmCAT's GRCh38 (reference.fna.bgz, .fai, .gzi) is staged by the genome downloader
+# at the path config/references.json names, under /reference (read-only here), and
+# checked there against its pin; it fetches it first, and even with
+# DOWNLOAD_ON_STARTUP=false. pharmcat_pipeline looks for it beside itself, so it is
+# linked into /pharmcat.
+PHARMCAT_FASTA=$(python3 -c 'import sys; sys.path.append("/job-client"); import reference_layout; print(reference_layout.path("pharmcat_grch38", "/reference"))')
+for suffix in "" .fai .gzi; do
+    ln -sfn "${PHARMCAT_FASTA}${suffix}" "/pharmcat/reference.fna.bgz${suffix}"
+done
+# The API starts only once it is there, so the service is not healthy before it can
+# run a job, and the app, which waits for it, takes no upload PharmCAT cannot genotype.
+waited=0
+until [ -f "$PHARMCAT_FASTA" ] && [ -f "${PHARMCAT_FASTA}.gzi" ]; do
+    if [ $((waited % 60)) = 0 ]; then
+        said=$(curl -s -m 5 http://genome-downloader:5050/status 2>/dev/null | python3 -c '
+import json, sys
+e = json.load(sys.stdin)["genomes"]["pharmcat_grch38"]
+print(e.get("status", "?") + ": " + (e.get("error") or "%d%%" % e.get("progress", 0)))' 2>/dev/null \
+            || echo "the genome downloader does not answer")
+        echo "Waiting for the genome downloader to stage $PHARMCAT_FASTA (${waited} s; $said)"
     fi
-    echo "GRCh38_reference_fasta.tar does not match its pinned SHA-256; discarded. Restart the container to retry; if it repeats, something between this host and zenodo.org is altering downloads."
-    rm -f GRCh38_reference_fasta.tar
-    return 1
-}
-
-# If reference files are still missing, try to download them into the cache, then link.
-if [ ! -f "/pharmcat/reference.fna.bgz" ] || [ ! -f "/pharmcat/reference.fna.bgz.gzi" ]; then
-    echo "Reference files missing, attempting to download..."
-    cd "$REF_CACHE"
-    if command -v wget >/dev/null 2>&1; then
-        echo "Downloading reference files using wget..."
-        wget -O GRCh38_reference_fasta.tar "https://zenodo.org/record/7288118/files/GRCh38_reference_fasta.tar"
-        if [ -f "GRCh38_reference_fasta.tar" ] && _verify_reference_tar; then
-            echo "Extracting reference files..."
-            tar -xf GRCh38_reference_fasta.tar
-            rm GRCh38_reference_fasta.tar
-            # Validate the extracted files
-            if [ -f "reference.fna.bgz" ] && [ -f "reference.fna.bgz.gzi" ]; then
-                echo "Reference files downloaded and extracted successfully"
-                # Test gzip integrity
-                if gzip -t reference.fna.bgz 2>/dev/null; then
-                    echo "Reference file integrity verified"
-                else
-                    echo "Warning: Reference file appears corrupted, removing..."
-                    rm -f reference.fna.bgz reference.fna.bgz.gzi reference.fna.bgz.fai
-                fi
-            else
-                echo "Warning: Reference files not found after extraction"
-            fi
-        else
-            echo "Warning: Failed to download reference files"
-        fi
-    elif command -v curl >/dev/null 2>&1; then
-        echo "Downloading reference files using curl..."
-        curl -L -o GRCh38_reference_fasta.tar "https://zenodo.org/record/7288118/files/GRCh38_reference_fasta.tar"
-        if [ -f "GRCh38_reference_fasta.tar" ] && _verify_reference_tar; then
-            echo "Extracting reference files..."
-            tar -xf GRCh38_reference_fasta.tar
-            rm GRCh38_reference_fasta.tar
-            # Validate the extracted files
-            if [ -f "reference.fna.bgz" ] && [ -f "reference.fna.bgz.gzi" ]; then
-                echo "Reference files downloaded and extracted successfully"
-                # Test gzip integrity
-                if gzip -t reference.fna.bgz 2>/dev/null; then
-                    echo "Reference file integrity verified"
-                else
-                    echo "Warning: Reference file appears corrupted, removing..."
-                    rm -f reference.fna.bgz reference.fna.bgz.gzi reference.fna.bgz.fai
-                fi
-            else
-                echo "Warning: Reference files not found after extraction"
-            fi
-        else
-            echo "Warning: Failed to download reference files"
-        fi
-    else
-        echo "Warning: Neither wget nor curl available for downloading reference files"
-    fi
-    cd /pharmcat
-    _seed_ref_from_cache
-fi
-
-_persist_ref_to_cache
-
-# Final verification that reference files are in place
-echo "Final verification of reference files..."
-if [ -f "/pharmcat/reference.fna.bgz" ] && [ -f "/pharmcat/reference.fna.bgz.gzi" ]; then
-    echo "Reference files are ready in /pharmcat/"
-    ls -la /pharmcat/reference.fna.bgz*
-else
-    echo "Warning: Reference files are still missing after all attempts"
-fi
+    sleep 5
+    waited=$((waited + 5))
+done
+echo "PharmCAT's reference: $PHARMCAT_FASTA"
 
 # Execute the command to verify it works
 echo "Testing PharmCAT pipeline command:"

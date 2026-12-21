@@ -3,8 +3,8 @@
     python scripts/verify_image_contents.py --tag 0.4.7 --since v0.4.6 --rev v0.4.7
     python scripts/verify_image_contents.py --tag 0.4.7 --files app/utils/liftover_chain.py
 
-Seven of the eight images are built from the repository root, and five of them copy files
-out of `app/` into themselves. So an image is only as current as the tree it was built in
+All eight images are built from the repository root, and seven of them copy files out of
+`app/` into themselves. So an image is only as current as the tree it was built in
 -- and a build run in a checkout still on the previous release publishes the previous
 release's code inside a correctly tagged image. Nothing else in the release catches that:
 the tag is right, the push succeeds, and the registry check finds all eight manifests.
@@ -19,9 +19,10 @@ hashes those files at the revision being released, hashes them inside the image,
 compares. Three things it has to get right, each of which would otherwise produce a
 confident wrong answer:
 
-- **The build context is per service.** `genome-downloader` builds from
-  `docker/genome-downloader`, so its `COPY . /app/` carries that directory and nothing
-  else. Reading every context as the repository root reports every file in it as missing.
+- **The build context is per service.** A service built from a folder of its own
+  (`genome-downloader` was, until 0.4.8) sees that folder and nothing else, so its
+  `COPY . /app/` carries only it. Reading every context as the repository root reports
+  every file in it as missing.
 - **`.dockerignore` decides what is in the context at all.** `.env.*` never reaches an
   image, and a file the context excludes is reported as excluded, not as missing.
 - **The revision, not the working tree.** A release is checked from a checkout that may

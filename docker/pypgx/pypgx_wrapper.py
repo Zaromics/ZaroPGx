@@ -40,6 +40,11 @@ from job_client import JobClient  # pyright: ignore[reportMissingImports]
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import read_phase  # noqa: E402  # pyright: ignore[reportMissingImports]
 import unlisted_variants  # noqa: E402  # pyright: ignore[reportMissingImports]
+# Every path under /reference, from config/references.json (copied in beside job_client).
+try:
+    import reference_layout  # noqa: E402  # pyright: ignore[reportMissingImports]
+except ModuleNotFoundError:  # pragma: no cover - the out-of-container path (tests)
+    from app.utils import reference_layout  # noqa: E402
 try:
     from shared_input import SharedInputRefused, link_shared_input  # pyright: ignore[reportMissingImports]
 except ModuleNotFoundError:  # pragma: no cover - the out-of-container path (tests)
@@ -1031,9 +1036,8 @@ async def create_input_vcf(
 
 def _reference_fasta_for_assembly(assembly: str) -> Path:
     """Path to the reference FASTA PyPGx create-input-vcf needs for this assembly."""
-    if str(assembly) == "GRCh37":
-        return REFERENCE_DIR / "grch37" / "human_g1k_v37.fasta"
-    return REFERENCE_DIR / "grch38" / "Homo_sapiens_assembly38.fasta"
+    key = "grch37" if str(assembly) == "GRCh37" else "hg38"
+    return reference_layout.path(key, REFERENCE_DIR)
 
 
 # ---------------------------------------------------------------------------
@@ -1661,7 +1665,7 @@ def drop_no_calls(vcf_gz: str) -> str:
 def uppercase_alleles(vcf_gz: str) -> str:
     """The VCF with its REF and ALT bases in capitals; its path.
 
-    bcftools writes the reference's own case, and pypgx_grch38.fasta is soft-masked,
+    bcftools writes the reference's own case, and grch38_align.fasta is soft-masked,
     so PyPGx's create-input-vcf wrote indels in repeats in lower case: CYP1A2's
     -2467delT as `at`>`a` at 15:74747271. PyPGx matches its allele table's
     "15-74747271-AT-A" by string, so *1L was never called (GeT-RM's 1000 Genomes
@@ -2246,7 +2250,7 @@ def alt_locus_mapq0(alignment_path: str, assembly: str) -> Optional[Dict[str, Di
 # ---------------------------------------------------------------------------
 #
 # PyPGx reads main contigs only (and chr22_KI270879v1_alt, GSTT1's): that is the whole
-# of reference/pypgx/pypgx_grch38.fasta. An alignment made against a GRCh38 that has
+# of reference/GRCh38/align/grch38_align.fasta. An alignment made against a GRCh38 that has
 # the ALT contigs, by an aligner that is not ALT-aware, puts many of these loci's reads
 # on them as their primary alignment, where PyPGx never looks, and many of the rest at
 # MAPQ 0. Measured 2026-10-20 on NA12878's published 1000 Genomes BAM with these loci's
@@ -2785,7 +2789,7 @@ def realign_alt_loci(
 # written as reference. The pileup is padded around each position, so an indel
 # anchored upstream of it, or placed at the far end of a repeat, is still seen.
 
-PHARMCAT_POSITIONS_VCF = REFERENCE_DIR / "pharmcat" / "pharmcat_positions.vcf"
+PHARMCAT_POSITIONS_VCF = reference_layout.path("pharmcat_positions", REFERENCE_DIR)
 
 # A variant's genotype quality: Phred 20.
 PHARMCAT_MIN_VARIANT_GQ = 20
@@ -2984,9 +2988,9 @@ def genotype_pharmcat_positions(
     positions = str(positions or PHARMCAT_POSITIONS_VCF)
     if not os.path.exists(positions):
         raise FileNotFoundError(
-            f"PharmCAT's position list is not staged at {positions}. It ships in the "
-            "pharmcat image at /pharmcat/pharmcat_positions.vcf and must be copied to "
-            "reference/pharmcat/ on every PharmCAT upgrade."
+            f"PharmCAT's position list is not staged at {positions}. Restart "
+            "genome-downloader: it fetches the list for this release's PharmCAT when "
+            "it is missing."
         )
     # PharmCAT's genes for each record are its INFO PX (one each in 3.4.0); the one
     # position of interest outside every allele definition (POI, rs12777823) has none.
