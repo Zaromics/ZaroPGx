@@ -32,6 +32,7 @@ from app.reports.evidence import (
     change_genes,
     classify_evidence,
     prescribing_changes,
+    prescribing_tags,
 )
 from app.reports.provenance import resolve_called_by
 from app.utils.literature import format_literature_reference
@@ -616,6 +617,11 @@ class PharmCATDataService:
 
             if guideline_source:
                 recommendation_entry["guideline_source"] = guideline_source
+
+            # After the entry is built, before the empty-value filter. That
+            # filter keeps False (it drops only None and ""), so a false tag
+            # survives.
+            recommendation_entry.update(prescribing_tags(annotation))
 
             # Clean up empty values
             recommendation_entry = {

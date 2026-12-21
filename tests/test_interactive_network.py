@@ -152,6 +152,29 @@ def test_both_report_lanes_carry_the_tags():
         for r in entries
     )
     assert any(r["change_genes"] for r in entries)
+    # Annotations whose three ClinPGx fields are real bools keep those bools,
+    # including false. The all-clear rule belongs to prescribing_changes only.
+    tag_keys = (
+        "alternate_drug",
+        "dosing_information",
+        "other_prescribing_guidance",
+    )
+    source_fields = (
+        "alternateDrugAvailable",
+        "dosingInformation",
+        "otherPrescribingGuidance",
+    )
+    source_tags = [
+        tuple(annotation[field] for field in source_fields)
+        for _, annotation in _annotations(report)
+        if all(isinstance(annotation.get(field), bool) for field in source_fields)
+    ]
+    carried_tags = [
+        tuple(recommendation[key] for key in tag_keys)
+        for recommendation in entries
+        if all(isinstance(recommendation.get(key), bool) for key in tag_keys)
+    ]
+    assert source_tags and sorted(carried_tags) == sorted(source_tags)
 
     from app.services.pharmcat_data_service import PharmCATDataService
 
@@ -175,6 +198,9 @@ def test_both_report_lanes_carry_the_tags():
     assert by_drug["phenytoin"]["prescribing_changes"] == ["dose change"]
     assert by_drug["phenytoin"]["change_genes"] == ["CYP2C9"]
     assert by_drug["gentamicin"]["prescribing_changes"] == []
+    assert by_drug["gentamicin"]["other_prescribing_guidance"] is True
+    assert by_drug["gentamicin"]["alternate_drug"] is False
+    assert by_drug["gentamicin"]["dosing_information"] is False
     assert by_drug["gentamicin"]["change_genes"] == []
 
     from app.reports.generator import map_recommendations_for_template
@@ -182,6 +208,18 @@ def test_both_report_lanes_carry_the_tags():
     mapped = {m["drug"]: m for m in map_recommendations_for_template(grouped)}
     assert mapped["phenytoin"]["prescribing_changes"] == ["dose change"]
     assert mapped["phenytoin"]["change_genes"] == ["CYP2C9"]
+
+
+def test_both_lanes_keep_the_raw_tags_the_all_clear_filter_drops():
+    from app.reports.evidence import prescribing_tags
+
+    assert prescribing_changes(GENTAMICIN) == []
+    assert prescribing_tags(GENTAMICIN) == {
+        "alternate_drug": False,
+        "dosing_information": False,
+        "other_prescribing_guidance": True,
+    }
+    assert prescribing_tags({"dosingInformation": "false"}) == {}
 
 
 NETWORK = r"""
