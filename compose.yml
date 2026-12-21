@@ -159,6 +159,11 @@ services:
         PHARMCAT_VERSION: 3.5.1
     container_name: pgx_pharmcat
     restart: unless-stopped
+    # It starts serving once the genome downloader has staged its GRCh38 (start.sh), so
+    # `up` of anything that needs PharmCAT starts the downloader too.
+    depends_on:
+      genome-downloader:
+        condition: service_started
     volumes:
       - ./data:/data
       # PharmCAT's GRCh38, which the genome downloader stages; start.sh links it into

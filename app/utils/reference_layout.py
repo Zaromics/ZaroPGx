@@ -126,7 +126,15 @@ def migrate(base: Optional[os.PathLike] = None) -> Dict[str, List[str]]:
                 continue  # already moved (the link left behind), or never there
             rel_old, rel_new = old.relative_to(top), new.relative_to(top)
             if new.exists() or new.is_symlink():
-                if new.exists() and os.path.samefile(old, new):
+                # A hard link already there (the same inode under both names). Not a
+                # symbolic link, which samefile follows: one back to the old name would
+                # have the only real copy unlinked.
+                if (
+                    old.is_file()
+                    and not new.is_symlink()
+                    and new.is_file()
+                    and os.path.samefile(old, new)
+                ):
                     old.unlink()
                     report["moved"].append(
                         f"{rel_old} -> {rel_new} (the same file)" + _link(old, new)

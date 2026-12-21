@@ -105,6 +105,31 @@ def test_a_hard_link_already_in_place_becomes_a_link(tmp_path):
     assert new.read_text() == "hg38"
 
 
+def test_a_link_at_the_new_place_back_to_the_old_file_keeps_the_file(tmp_path):
+    """samefile follows links: with the new name linked to the old file by hand, the
+    'same file' branch unlinked the old name, the only real one, and left two names
+    pointing at each other."""
+    top = _old_tree(tmp_path)
+    new = top / "GRCh38/ucsc/hg38.fasta"
+    new.parent.mkdir(parents=True)
+    new.symlink_to("../../hg38/Homo_sapiens_assembly38.fasta")
+
+    report = layout.migrate(top)
+
+    assert (top / "hg38/Homo_sapiens_assembly38.fasta").read_text() == "hg38"
+    assert new.read_text() == "hg38"
+    assert any("hg38/Homo_sapiens_assembly38.fasta" in k for k in report["kept"])
+
+
+def test_a_folder_already_at_its_new_place_is_left_and_the_rest_moves(tmp_path):
+    top = _old_tree(tmp_path)
+    (top / "cram-cache").mkdir()
+    report = layout.migrate(top)
+    assert (top / "ref_cache/ab/cd/abcdef").read_text() == "a cached sequence"
+    assert (top / "GRCh38/ucsc/hg38.fasta").read_text() == "hg38"
+    assert any(k.startswith("ref_cache") for k in report["kept"])
+
+
 def test_a_filesystem_without_links_still_moves_every_file(tmp_path, monkeypatch):
     """Windows installs bind-mount reference/ from NTFS, where a link may not be
     creatable. One failed link stopped the whole move after its rename, and every file
