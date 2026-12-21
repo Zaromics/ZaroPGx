@@ -19,8 +19,7 @@ variable "PHARMCAT_VERSION" {
 
 # The commit the images are built from, stamped into the app image so a running
 # container can say whether the code it serves is the code it was built with
-# (app/utils/build_identity.py). Set it on the release build:
-#   ZAROPGX_COMMIT=$(git rev-parse HEAD) docker buildx bake -f docker-bake.hcl --push
+# (app/utils/build_identity.py). scripts/release.py candidate sets it.
 variable "ZAROPGX_COMMIT" {
   default = "unknown"
 }

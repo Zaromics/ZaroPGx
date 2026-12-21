@@ -1,9 +1,10 @@
 name: Release check
 
-# A release starts by pushing an annotated tag vX.Y.Z on main's release commit
-# (docs/developer/contributing.md), and every image is then built from that tag.
+# scripts/release.py publish pushes an annotated tag vX.Y.Z on the commit its images
+# were built from, waits for this check, and only then pushes them
+# (docs/developer/contributing.md).
 # A tag on the wrong commit, or on a tree whose version bump missed a file, is
-# found here, before anything is built from it rather than after an install
+# found here, before anything is published from it rather than after an install
 # reports the wrong version.
 on:
   push:
