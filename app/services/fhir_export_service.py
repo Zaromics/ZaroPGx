@@ -27,6 +27,7 @@ from app.services.fhir import (
     terminology,
     xml_format,
 )
+from app.services.fhir.recommendation_codes import code_for
 from app.services.pharmcat_data_service import PharmCATDataService
 
 logger = logging.getLogger(__name__)
@@ -1689,11 +1690,13 @@ class FHIRExportService:
         )
         classification = _text(recommendation.get("classification"))
 
-        # No Task.code: the profile binds it (required) to LOINC's medication
-        # usage suggestions (LL4049-4: consider alternative, decrease dose, ...).
-        # Choosing one would be reading the guideline's text; it said
-        # "Recommendation for <drug>" in a code system with no such code. The
-        # drug is the medication-assessed input, the guidance the description.
+        # The profile binds Task.code (required) to LOINC's medication usage
+        # suggestions (LL4049-4: consider alternative, decrease dose, ...).
+        # A code is set only when code_for matches a reviewed row for this
+        # exact sentence. Choosing one by reading the guideline's text would
+        # invent it; it said "Recommendation for <drug>" in a code system with
+        # no such code. The drug is the medication-assessed input, the guidance
+        # the description.
         task = {
             "resourceType": "Task",
             "id": task_id,
@@ -1735,6 +1738,54 @@ class FHIRExportService:
                     },
                 }
             )
+
+        # ClinPGx's three prescribing tags. All three keys, each a real bool:
+        # a missing key or a string such as "false" exports nothing, and false
+        # is not invented.
+        tag_keys = (
+            "alternate_drug",
+            "dosing_information",
+            "other_prescribing_guidance",
+        )
+        tag_codings = (
+            ("alternate-drug", "ClinPGx tag: alternate drug"),
+            ("dosing-information", "ClinPGx tag: dosing information"),
+            ("other-prescribing-guidance", "ClinPGx tag: other prescribing guidance"),
+        )
+        if all(isinstance(recommendation.get(key), bool) for key in tag_keys):
+            for key, (code, display) in zip(tag_keys, tag_codings):
+                task["input"].append(
+                    {
+                        "type": {
+                            "coding": [
+                                {
+                                    "system": terminology.CLINPGX_PRESCRIBING_TAG,
+                                    "code": code,
+                                    "display": display,
+                                }
+                            ]
+                        },
+                        "valueBoolean": recommendation[key],
+                    }
+                )
+
+        try:
+            coded = code_for(rec_text)
+        except ValueError as exc:
+            logger.warning(
+                f"No medication recommendation code on the Task for {rec_text!r}: {exc}"
+            )
+            coded = None
+        if coded is not None:
+            task["code"] = {
+                "coding": [
+                    {
+                        "system": terminology.LOINC,
+                        "code": coded["code"],
+                        "display": coded["display"],
+                    }
+                ]
+            }
 
         return task
 

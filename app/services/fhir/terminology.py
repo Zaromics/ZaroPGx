@@ -36,6 +36,9 @@ UCUM = "http://unitsofmeasure.org"
 HGVS = "http://varnomen.hgvs.org"
 REFSEQ = "http://www.ncbi.nlm.nih.gov/refseq"
 CLINVAR = "http://www.ncbi.nlm.nih.gov/clinvar"
+# ClinPGx's three prescribing tags on a medication recommendation Task. ZaroPGx's
+# own CodeSystem: the tags are ClinPGx's, the system is not an HL7 or ClinPGx URI.
+CLINPGX_PRESCRIBING_TAG = "https://zaropgx.org/fhir/CodeSystem/clinpgx-prescribing-tag"
 
 # The IG's Genomic Study Method Type CodeSystem (3.0.0, content complete; unchanged in
 # the 4.0.0 CI build, 2026-11-17), for Observation.method (app/services/fhir/
