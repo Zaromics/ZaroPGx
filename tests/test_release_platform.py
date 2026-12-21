@@ -58,12 +58,12 @@ def test_no_target_overrides_the_platform():
 
 
 def test_the_hand_built_mtdna_image_is_pinned_too():
-    """mtdna is not a bake target; its build command is in the release procedure."""
-    procedure = (REPO / "docs" / "developer" / "contributing.md").read_text(
-        encoding="utf-8"
+    """mtdna is not a bake target; scripts/release.py builds it on its own."""
+    script = (REPO / "scripts" / "release.py").read_text(encoding="utf-8")
+    build = re.search(
+        r'"docker",\s*"build",(?:\s*#[^\n]*|\s*"--load",)*\s*"--platform",\s*"linux/amd64"',
+        script,
     )
-    build = re.search(r"docker build[^\n]*\\\n[^\n]*zaropgx-mtdna", procedure)
-    assert build, "the mtdna build command is no longer in contributing.md"
-    assert "--platform linux/amd64" in build.group(
-        0
-    ), "the mtdna build no longer passes --platform linux/amd64"
+    assert (
+        build
+    ), "the release's own docker build no longer passes --platform linux/amd64"

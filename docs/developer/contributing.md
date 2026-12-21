@@ -65,90 +65,60 @@ notes to `UPGRADING.md`.
 
 ### Cutting a release
 
-The version bump is a pull request like any other. Everything below happens once it is on
-`main`.
+The version bump is a pull request like any other. The rest is `scripts/release.py`, run
+from a checkout of `main` at the bump's merge, in three steps. The images that go out are
+the ones that were run: they are built once, and publishing pushes those images rather
+than building again.
 
-**1. Confirm the merge by ancestry, not by the pull request's state.** A pull request based
-on another branch rather than on `main` reports `MERGED` once it has gone into that branch,
-which may itself still be behind:
-
-```bash
-git merge-base --is-ancestor \
-  "$(gh pr view <number> --json mergeCommit --jq .mergeCommit.oid)" origin/main
-```
-
-**2. Tag it, annotated:**
+**1. Build the candidate:**
 
 ```bash
-git tag -a v<version> -m "ZaroPGx <version>"
-git push origin v<version>
+scripts/release.py candidate
 ```
 
-Pushing the tag runs the **Release check** workflow (`.github/workflows/release-check.yml`).
-It fails if the tag is not annotated, is not on `main`, or names a version other than the
-one `pyproject.toml` and the other version declarations give. Wait for it to pass before
-building: every image is built from this tag.
+It builds all eight images from the commit checked out, in a worktree of its own, tagged
+with the release's version: the seven bake targets, and `mtdna`, which is not a bake
+target (`docker-bake.hcl` says why). Nothing is pushed. It refuses a commit that is not
+on `origin/main`, and a version already published. Before building, it runs the version
+check the Release check runs, so a bump that missed a file stops there. Afterwards,
+`scripts/verify_image_contents.py` checks that each image carries the files changed since
+the previous tag, and each image's ID is recorded in `.release/<version>.json`.
 
-**3. Build and push the bake targets together, from a tree that is on the tag.** Every
-target's build context is the repository root, so a release is only as correct as the tree
-it is built in; a second working tree is the straightforward way to be sure of that. Pass
-`-f docker-bake.hcl` there — bake reads `compose.yml` as well by default, which wants
-`.env` values a fresh tree does not have. The default group covers app, pharmcat, nextflow,
-pypgx, gatk-api, genome-downloader and zarohla:
+**2. Run it.** `compose.yml` at that commit names the candidate's tags, so a checkout
+moved to it runs them as they are:
 
 ```bash
-git worktree add --detach ../zaropgx-v<version> v<version>
-cd ../zaropgx-v<version>
-ZAROPGX_TAG=<version> ZAROPGX_COMMIT=$(git rev-parse HEAD) \
-  docker buildx bake -f docker-bake.hcl --push
+git checkout <the candidate's commit>
+docker compose up -d
 ```
 
-**`ZAROPGX_COMMIT` is not optional.** Without it the app image is stamped
-`"commit": "unknown"`, and a container cannot then say whether the code it serves is the
-code it was built with.
+`docker compose up -d`, not `start-docker.sh`: that pulls first, and the candidate is not
+on the registry. Use it as the release will be used. If something needs fixing, fix it on
+`main` and build a new candidate; only the latest is ever published.
 
-**4. Publish `mtdna` by hand, from that same tree.** It is deliberately not a bake target
-— its base image is 2.3 GB to pull and 7.2 GB unpacked, enough to exhaust a GitHub Actions
-runner's disk, and the reason is written at the top of `docker-bake.hcl` — but it is still
-part of the release.
-Its context is the whole repository and it copies four files out of `app/`
-(`utils/liftover_chain.py`, `utils/job_client.py`, `utils/shared_input.py` and `mtdna/`),
-so a build run in a tree still on the previous release ships those files at their previous
-contents inside a correctly tagged image. The tag, the push and step 5's registry check are
-all satisfied either way, and being the one target outside the bake it is outside the
-bake's context handling too, so nothing else here catches it.
+**3. Publish it:**
 
 ```bash
-docker build --platform linux/amd64 -f docker/mtdna-server-2/Dockerfile \
-  -t zaromicsresearch/zaropgx-mtdna:<version> .
-docker push zaromicsresearch/zaropgx-mtdna:<version>
+scripts/release.py publish --dry-run    # the checks, and what would change
+scripts/release.py publish
 ```
 
-`--platform linux/amd64` for the same reason the bake targets carry it: the image goes
-out under a tag every install pulls as `linux/amd64`, whatever this machine is.
-`docker build` rather than `docker compose build`: compose takes its project name and its
-`.env` from the directory it runs in, which is not what a second working tree holds.
+It refuses if the checkout has moved off the candidate's commit or any image's ID is not
+the one recorded, which is what a rebuild or a retag since leaves. Then it tags the
+commit `v<version>` (annotated) and pushes the tag, waits for the **Release check**
+workflow, which fails a tag that is not annotated, not on `main` or names another
+version, and pushes the images. Last, it reads each tag back from the registry and
+requires the digest of the image that was pushed. `scripts/release.py status` shows
+where each image stands.
 
-Then read back something the release changed, from inside the image that was pushed:
+`publish --registry localhost:5000` rehearses the push against a registry of your own,
+without tagging anything.
 
-```bash
-docker run --rm --entrypoint grep zaromicsresearch/zaropgx-mtdna:<version> \
-  -c <a symbol this release touched> /job-client/liftover_chain.py
-```
-
-**5. Check all eight images are on the registry** — the seven baked ones plus `mtdna` —
-before anything updates against the new tag:
-
-```bash
-for i in app pharmcat nextflow pypgx gatk-api genome-downloader zarohla mtdna; do
-  printf '  %-20s ' "$i"
-  docker manifest inspect "zaromicsresearch/zaropgx-$i:<version>" >/dev/null 2>&1 \
-    && echo ok || echo MISSING
-done
-```
-
-**6. Create the GitHub release** against the tag, with the notes that went into
-`UPGRADING.md`.
+Then create the GitHub release against the tag, with the notes that went into
+`UPGRADING.md`. To upgrade a production install, `scripts/release.py production` writes
+an upgrade script from `.release/production.sh.tmpl`, a template you keep outside the
+repository, filling in the version, the commit and the registry digests that install
+must pull.
 
 ### Updating an installation
 

@@ -103,15 +103,12 @@ def test_the_release_procedure_records_the_commit():
     ``build_identity`` can stop reporting an unrecorded commit as a disagreement, but
     only the build can make the commit recorded in the first place. ``docker-bake.hcl``
     has always said to pass it; the release procedure did not, so the release that
-    followed the procedure shipped without it.
+    followed the procedure shipped without it. The procedure is scripts/release.py now
+    (tests/test_release_script.py runs its build and checks the environment it gets).
     """
-    procedure = (
-        Path(__file__).resolve().parents[1] / "docs/developer/contributing.md"
-    ).read_text(encoding="utf-8")
-    bake = [ln for ln in procedure.splitlines() if "buildx bake" in ln]
-    assert bake, "the release procedure no longer shows a bake command"
-    assert any(
-        "ZAROPGX_COMMIT" in ln or "ZAROPGX_COMMIT" in procedure.splitlines()[i - 1]
-        for i, ln in enumerate(procedure.splitlines())
-        if "buildx bake" in ln
-    ), "the release bake must pass ZAROPGX_COMMIT, or images ship stamped 'unknown'"
+    script = (Path(__file__).resolve().parents[1] / "scripts/release.py").read_text(
+        encoding="utf-8"
+    )
+    assert (
+        '"ZAROPGX_COMMIT": commit' in script
+    ), "the release build must pass ZAROPGX_COMMIT, or images ship stamped 'unknown'"
