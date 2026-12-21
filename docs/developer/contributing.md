@@ -79,9 +79,10 @@ scripts/release.py candidate
 It builds all eight images from the commit checked out, in a worktree of its own, tagged
 with the release's version: the seven bake targets, and `mtdna`, which is not a bake
 target (`docker-bake.hcl` says why). Nothing is pushed. It refuses a commit that is not
-on `origin/main`, checks with `scripts/verify_image_contents.py` that each image carries
-the files changed since the previous tag, and records each image's ID in
-`.release/<version>.json`.
+on `origin/main`, and a version already published. Before building, it runs the version
+check the Release check runs, so a bump that missed a file stops there. Afterwards,
+`scripts/verify_image_contents.py` checks that each image carries the files changed since
+the previous tag, and each image's ID is recorded in `.release/<version>.json`.
 
 **2. Run it.** `compose.yml` at that commit names the candidate's tags, so a checkout
 moved to it runs them as they are:

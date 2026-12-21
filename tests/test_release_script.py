@@ -43,6 +43,8 @@ class FakeShell(release.Shell):
         self.tags = {}
         self.remote_tags = {}
         self.lightweight = set()
+        self.older_runs = []
+        self.versions_disagree = False
         self.check = "success"
         self.ran = []
         self.cleared = []
@@ -72,15 +74,21 @@ class FakeShell(release.Shell):
             tag = cmd[3].rsplit("/", 1)[-1]
             return "commit" if tag in self.lightweight else "tag"
         if cmd[:2] == ["git", "ls-remote"]:
-            tag = cmd[3].rsplit("/", 1)[-1]
-            if tag not in self.remote_tags:
-                return ""
-            on = self.remote_tags[tag]
-            return f"{'t' * 40}\trefs/tags/{tag}\n{on}\trefs/tags/{tag}^{{}}"
+            lines = []
+            for ref in cmd[3:]:
+                tag = ref.rsplit("/", 1)[-1].removesuffix("^{}")
+                if tag in self.remote_tags:
+                    sha = self.remote_tags[tag] if ref.endswith("^{}") else "t" * 40
+                    lines.append(f"{sha}\t{ref}")
+            return "\n".join(lines)
         if cmd[:3] == ["gh", "run", "list"]:
-            return json.dumps(
-                [{"status": "completed", "conclusion": self.check, "url": "u"}]
-            )
+            sha = cmd[cmd.index("--commit") + 1]
+            latest = {"status": "completed", "conclusion": self.check, "url": "u"}
+            return json.dumps(self.older_runs + [{**latest, "headSha": sha}])
+        if "tests/test_version_declarations_agree.py" in cmd:
+            if self.versions_disagree:
+                raise release.ReleaseError("1 failed: docker-bake.hcl names 0.4.7")
+            return "1 passed"
         raise AssertionError(f"unexpected read: {cmd}")
 
     def ok(self, cmd, cwd=None):
@@ -181,10 +189,52 @@ def test_a_released_version_is_not_built_again():
     """On main before the bump, pyproject still names the last release. Building that
     retagged the running install's images with unreleased code."""
     shell = FakeShell()
-    shell.remote_tags[f"v{VERSION}"] = "e" * 40
-    with pytest.raises(release.ReleaseError, match="already released"):
+    shell.registry[f"zaromicsresearch/zaropgx-app:{VERSION}"] = "sha256:released"
+    with pytest.raises(release.ReleaseError, match="already on the registry"):
         release.candidate(shell)
     assert shell.ran == []
+
+
+def test_a_tag_on_another_commit_never_published_says_how_to_move_it():
+    """A tag whose release check failed is on origin before any image: a fix then
+    lands on main, and the candidate is a new commit."""
+    shell = FakeShell()
+    shell.remote_tags[f"v{VERSION}"] = "e" * 40
+    with pytest.raises(release.ReleaseError, match="git push --delete origin"):
+        release.candidate(shell)
+    assert shell.ran == []
+
+
+def test_a_tag_already_on_this_commit_is_built_again():
+    """The tag pushed, the images not: the same commit can be built and published."""
+    shell = FakeShell()
+    shell.remote_tags[f"v{VERSION}"] = COMMIT
+    release.candidate(shell)
+    assert release.load_record(VERSION)["commit"] == COMMIT
+
+
+def test_a_bump_that_missed_a_file_stops_before_the_build():
+    shell = FakeShell()
+    shell.versions_disagree = True
+    with pytest.raises(release.ReleaseError, match="docker-bake.hcl"):
+        release.candidate(shell)
+    assert shell.ran == []
+
+
+def test_an_older_run_of_the_same_tag_name_does_not_count():
+    shell = _candidate()
+    shell.check = "failure"
+    shell.older_runs = [
+        {
+            "status": "completed",
+            "conclusion": "success",
+            "url": "old",
+            "headSha": "e" * 40,
+        }
+    ]
+    with pytest.raises(release.ReleaseError, match="release check failed"):
+        release.publish(shell)
+    assert not _runs(shell, "docker", "push")
 
 
 def test_a_published_candidate_is_not_built_again():

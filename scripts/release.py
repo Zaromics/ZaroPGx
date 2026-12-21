@@ -30,10 +30,12 @@ from __future__ import annotations
 
 import argparse
 import datetime as _dt
+import importlib.util
 import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -249,30 +251,63 @@ def previous_tag(shell: Shell, commit: str) -> Optional[str]:
 # --------------------------------------------------------------------------
 
 
-def require_unreleased(shell: Shell, release: str) -> None:
+def require_unreleased(shell: Shell, release: str, commit: str) -> None:
     """A version is built once. On main before the bump, pyproject still names the last
     release, and building it would retag the running install's images with unreleased
-    code."""
+    code. Released means published: the record says so, or the registry has its images.
+    A tag alone is not, since publish pushes it before the images, and a tag whose
+    release check failed is moved by hand, not lived with."""
     tag = f"v{release}"
     path = record_path(release)
-    published = path.exists() and "published" in json.loads(path.read_text("utf-8"))
-    tagged = shell.ok(["git", "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}"])
-    if (
-        published
-        or tagged
-        or shell.read(["git", "ls-remote", "origin", f"refs/tags/{tag}"])
-    ):
+    if path.exists() and "published" in json.loads(path.read_text("utf-8")):
+        raise ReleaseError(f"{release} is already released; bump the version first")
+    if registry_digest(shell, f"{verify_image_contents.REGISTRY_PREFIX}app:{release}"):
         raise ReleaseError(
-            f"{release} is already released ({tag} exists); bump the version first"
+            f"{release} is already on the registry; bump the version first"
         )
+    tagged = None
+    if shell.ok(["git", "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}"]):
+        tagged = shell.read(["git", "rev-parse", f"{tag}^{{commit}}"])
+    else:
+        listed = shell.read(["git", "ls-remote", "origin", f"refs/tags/{tag}^{{}}"])
+        tagged = listed.split()[0] if listed else None
+    if tagged and tagged != commit:
+        raise ReleaseError(
+            f"{tag} is on {tagged[:12]}, not this commit, and {release} was never "
+            f"published. If its release check failed, delete the tag (git tag -d {tag}; "
+            f"git push --delete origin {tag}) and build again; otherwise bump the version"
+        )
+
+
+def version_check() -> List[str]:
+    """The check the Release check runs on the tag: every version declaration agrees.
+    Run before the build, so a bump that missed a file stops here rather than after
+    the tag is pushed."""
+    test = [
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "--noconftest",
+        "tests/test_version_declarations_agree.py",
+    ]
+    if importlib.util.find_spec("pytest"):
+        return [sys.executable, "-m", "pytest", *test]
+    for runner in (
+        ["uv", "tool", "run", "--from", "pytest==9.1.1", "pytest"],
+        ["pipx", "run", "--spec", "pytest==9.1.1", "pytest"],
+    ):
+        if shutil.which(runner[0]):
+            return [*runner, *test]
+    raise ReleaseError("the version check needs pytest, uv or pipx")
 
 
 def candidate(shell: Shell, allow_unmerged: bool = False) -> dict:
     release = version()
     services = images(release)
-    require_unreleased(shell, release)
     require_clean(shell)
     commit = head(shell)
+    require_unreleased(shell, release, commit)
+    shell.read(version_check())
     if not allow_unmerged:
         require_on_main(shell, commit)
     targets = bake_targets(shell)
@@ -459,13 +494,17 @@ def tag_and_check(shell: Shell, record: dict, wait: int) -> None:
                     RELEASE_CHECK,
                     "--branch",
                     tag,
+                    "--commit",
+                    commit,
                     "--json",
-                    "status,conclusion,url",
+                    "status,conclusion,url,headSha",
                     "--limit",
                     "1",
                 ]
             )
         )
+        # --commit filters by it; the check here too, in case a gh ignores the flag.
+        runs = [run for run in runs if run.get("headSha") == commit]
         if runs and runs[0]["status"] == "completed":
             if runs[0]["conclusion"] != "success":
                 raise ReleaseError(f"the release check failed: {runs[0]['url']}")
