@@ -306,11 +306,29 @@ check_stack_idle() {
     fi
 }
 
+# compose.yml names HAPI FHIR's image. Before 0.4.8, HAPI_FHIR_TAG in .env held it
+# back; nothing reads that now. A newer HAPI updates its database schema on its first
+# start, and that cannot be undone, so HAPI does not move without the operator's say.
+require_hapi_not_held_back() {
+    local held want
+    held="$(sed -n 's/^HAPI_FHIR_TAG=//p' .env 2>/dev/null | tail -n 1 | tr -d "\"'\r ")"
+    [ -n "$held" ] || return 0
+    want="$(sed -n 's#^ *image: hapiproject/hapi:##p' compose.yml | head -n 1)"
+    [ "$held" = "$want" ] && return 0
+    echo "HAPI FHIR: .env holds it at $held; this release runs $want."
+    echo "   HAPI_FHIR_TAG is no longer read, and a newer HAPI updates its database schema on"
+    echo "   its first start, which cannot be undone. Back up the database (UPGRADING.md),"
+    echo "   then remove the HAPI_FHIR_TAG line from .env and run this again. To stay on"
+    echo "   $held, set fhir-server's image in compose.override.yml instead."
+    exit 1
+}
+
 # Start containers
 echo "Starting ZaroPGx Docker Compose containers..."
 require_compose_v2
 require_published_image_arch
 check_stack_idle
+require_hapi_not_held_back
 if ! docker compose down --remove-orphans; then
     echo "docker compose down failed."
     exit 1

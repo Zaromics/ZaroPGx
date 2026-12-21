@@ -1239,6 +1239,31 @@ if ($running -contains "app") {
     }
 }
 
+# compose.yml names HAPI FHIR's image. Before 0.4.8, HAPI_FHIR_TAG in .env held it
+# back; nothing reads that now. A newer HAPI updates its database schema on its first
+# start, and that cannot be undone, so HAPI does not move without the operator's say.
+function Test-HapiNotHeldBack {
+    if (-not (Test-Path ".env")) { return $true }
+    $line = Get-Content ".env" | Where-Object { $_ -match '^HAPI_FHIR_TAG=' } | Select-Object -Last 1
+    if (-not $line) { return $true }
+    $held = ($line -replace '^HAPI_FHIR_TAG=', '').Trim().Trim('"').Trim("'")
+    if (-not $held) { return $true }
+    $match = Select-String -Path "compose.yml" -Pattern '^\s*image: hapiproject/hapi:(\S+)' | Select-Object -First 1
+    $want = if ($match) { $match.Matches[0].Groups[1].Value } else { "" }
+    if ($held -eq $want) { return $true }
+    Write-Host "  HAPI FHIR: .env holds it at $held; this release runs $want." -ForegroundColor Yellow
+    Write-Host "  HAPI_FHIR_TAG is no longer read, and a newer HAPI updates its database schema on" -ForegroundColor Yellow
+    Write-Host "  its first start, which cannot be undone. Back up the database (UPGRADING.md)," -ForegroundColor Yellow
+    Write-Host "  then remove the HAPI_FHIR_TAG line from .env and run this again. To stay on" -ForegroundColor Yellow
+    Write-Host "  $held, set fhir-server's image in compose.override.yml instead." -ForegroundColor Yellow
+    return $false
+}
+
+if (-not (Test-HapiNotHeldBack)) {
+    if ($didPush) { Pop-Location }
+    exit 1
+}
+
 Write-Host "  Stopping existing containers..." -ForegroundColor Gray
 Invoke-Docker "docker compose down --remove-orphans"
 if ($LASTEXITCODE -ne 0) {

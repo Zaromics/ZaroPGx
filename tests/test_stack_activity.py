@@ -110,7 +110,7 @@ def test_both_start_scripts_ask_before_they_stop_the_stack():
     ):
         assert "scripts/stack_activity.py" in script
         assert script.index("stack_activity.py") < script.index(down)
-    assert "check_stack_idle\nif ! docker compose down" in sh
+    assert sh.index("\ncheck_stack_idle\n") < sh.index("\nif ! docker compose down")
     assert "--force) FORCE=true" in sh and "[switch]$Force" in ps1
 
 
