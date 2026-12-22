@@ -1,7 +1,1223 @@
 {
-  "pharmcat_version": "3.5.1",
-  "loinc_version": "2.83",
-  "built": "2026-12-21",
-  "source": "ZaroPGx reviewed mappings of recommendation text to LOINC LL4049-4. Not a ClinPGx or LOINC publication.",
-  "entries": []
+ "pharmcat_version": "3.5.1",
+ "loinc_version": "2.83",
+ "built": "2026-12-22",
+ "source": "ZaroPGx reviewed mappings of recommendation text to LOINC LL4049-4. Not a ClinPGx or LOINC publication.",
+ "entries": [
+  {
+   "text": "Select alternative drug not predominantly metabolized by CYP2D6 (i.e., granisetron).",
+   "sha256": "deef33e19e936ae779b6d0a9f178bbc4f532adb0c424043c3556b9eb5408b771",
+   "recommendation_ids": [
+    "PA166298292",
+    "PA166298293",
+    "PA166298294",
+    "PA166298295",
+    "PA166298296",
+    "PA166298297",
+    "PA166298298",
+    "PA166298299",
+    "PA166298300",
+    "PA166298301",
+    "PA166298302",
+    "PA166298315",
+    "PA166298316",
+    "PA166298317",
+    "PA166298318",
+    "PA166298319",
+    "PA166298320",
+    "PA166298321",
+    "PA166298322",
+    "PA166298323",
+    "PA166298324",
+    "PA166298325"
+   ],
+   "status": "reviewed",
+   "loinc": "LA26421-0",
+   "display": "Consider alternative medication",
+   "rationale": "The sentence tells the prescriber to use a different drug."
+  },
+  {
+   "text": "If patient is phenytoin-naive, do not use phenytoin/fosphenytoin. Avoid carbamazepine and oxcarbazepine.",
+   "sha256": "2331f2494793982f269586dc91d75c1f00d35055ef0cc9d2bb6e6f17fc7be06f",
+   "recommendation_ids": [
+    "PA166298365",
+    "PA166298366",
+    "PA166298367",
+    "PA166298368",
+    "PA166298369",
+    "PA166298370",
+    "PA166298378",
+    "PA166298407",
+    "PA166298408",
+    "PA166298409",
+    "PA166298410",
+    "PA166298411",
+    "PA166298412",
+    "PA166298421"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "Avoid use",
+   "sha256": "7945023faeb01d9a6254a0b9e34293270cded3cf3c665ae76ae607b79b640227",
+   "recommendation_ids": [
+    "PA166297580",
+    "PA166297616",
+    "PA166297621",
+    "PA166298241",
+    "PA166298509",
+    "PA166298517",
+    "PA166298534",
+    "PA166297579",
+    "PA166297615",
+    "PA166297620",
+    "PA166298516",
+    "PA166298240"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"... individuals who are ultra-rapid metabolizers should not use Codeine Sulfate Tablets.\" See label for more information.",
+   "sha256": "17cc1fce8956e6732fc1a34376905225d09603c4a9e60e559db84fd2b6717ad7",
+   "recommendation_ids": [
+    "PA166309369",
+    "PA166309371",
+    "PA166309362",
+    "PA166309364",
+    "PA166309366",
+    "PA166309368",
+    "PA166309370",
+    "PA166309361",
+    "PA166309363",
+    "PA166309365",
+    "PA166309367"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"... individuals who are ultra-rapid metabolizers should not use ULTRAM [tramadol].\" See label for more information.",
+   "sha256": "3ddb9199982225d756b6c803889db9807df8416487e41807524ef5b51ebfe27d",
+   "recommendation_ids": [
+    "PA166309442",
+    "PA166309444",
+    "PA166309422",
+    "PA166309424",
+    "PA166309426",
+    "PA166309441",
+    "PA166309443",
+    "PA166309421",
+    "PA166309423",
+    "PA166309425",
+    "PA166309427"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"Consider alternative therapy in patients with homozygous TPMT or NUDT15 deficiency.\" See label for more information.",
+   "sha256": "a1fed7cc63284af4ca85a37ea191885aa84cd5be840c6c170f2270b9c1dd61c2",
+   "recommendation_ids": [
+    "PA166310968",
+    "PA166310970",
+    "PA166310962",
+    "PA166310964",
+    "PA166310966",
+    "PA166310967",
+    "PA166310969",
+    "PA166310961",
+    "PA166310963",
+    "PA166310965",
+    "PA166310941"
+   ],
+   "status": "reviewed",
+   "loinc": "LA26421-0",
+   "display": "Consider alternative medication",
+   "rationale": "The sentence tells the prescriber to use a different drug."
+  },
+  {
+   "text": "\"Individuals who are ultra-rapid metabolizers should not use codeine.\" See label for more information",
+   "sha256": "f194a44b18c2c3c3c3f3a0ee0e793f1798a426e6879b6a71531e01065243a062",
+   "recommendation_ids": [
+    "PA166312462",
+    "PA166312464",
+    "PA166312482",
+    "PA166312502",
+    "PA166312465",
+    "PA166312461",
+    "PA166312503",
+    "PA166312463",
+    "PA166312481",
+    "PA166312483",
+    "PA166312501"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"Results in higher systemic active metabolite concentrations and higher adverse reaction risk (life-threatening respiratory depression and death). Codeine is contraindicated in children under 12 years of age.\"",
+   "sha256": "12de874817f08abb6402b4c7573ab363b378f721dfc4e1fc67424eb72672d0a6",
+   "recommendation_ids": [
+    "PA166313023",
+    "PA166313021",
+    "PA166313003",
+    "PA166313029",
+    "PA166313025",
+    "PA166313027",
+    "PA166313024",
+    "PA166313022",
+    "PA166313028",
+    "PA166313004",
+    "PA166313002"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"Results in higher systemic and breast milk active metabolite concentrations, which may result in respiratory depression and death. Contraindicated in children under 12 and in adolescents following tonsillectomy/adenoidectomy. Breastfeeding is not recommended during treatment.\"",
+   "sha256": "d821087da78db5d1cfecd48e437e8cfeae3d8551107a303e4e25a62ddfd01fed",
+   "recommendation_ids": [
+    "PA166311223",
+    "PA166311243",
+    "PA166311227",
+    "PA166311225",
+    "PA166311242",
+    "PA166311222",
+    "PA166311226",
+    "PA166311224",
+    "PA166311261",
+    "PA166311228",
+    "PA166311241"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"Ultra-Rapid Metabolism of Codeine and Other Risk Factors for Life-threatening Respiratory Depression in Children. Life-threatening respiratory depression and death have occurred in children who received codeine. Most of the reported cases occurred following tonsillectomy and/or adenoidectomy, and many of the children had evidence of being an ultra-rapid metabolizer of codeine due to CYP2D6 polymorphism.\" See label for more information",
+   "sha256": "c097639f6679d3e50007abf99360742d7a0661cbcd4b3e889471621c7f034252",
+   "recommendation_ids": [
+    "PA166312504",
+    "PA166312548",
+    "PA166312542",
+    "PA166312544",
+    "PA166312546",
+    "PA166312547",
+    "PA166312549",
+    "PA166312543",
+    "PA166312545",
+    "PA166312521",
+    "PA166312541"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence describes a risk, or says to withhold or discontinue. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "Avoid aminoglycoside anitbiotics unless the high risk of permanent hearing loss is outweighed by the severity of infection and lack of safe or effective alternative therapies.",
+   "sha256": "8122e57aacb5b33fe4cfa3a259778033906dbd091dd6ab9a2d7749af0028d0b3",
+   "recommendation_ids": [
+    "PA166296962",
+    "PA166296968",
+    "PA166296974",
+    "PA166296977",
+    "PA166296980",
+    "PA166344541",
+    "PA166344544",
+    "PA166344561",
+    "PA166344621",
+    "PA166296965",
+    "PA166296971"
+   ],
+   "status": "rejected",
+   "rationale": "An alternative is mentioned only when the risk is not outweighed by the infection and the lack of another safe drug."
+  },
+  {
+   "text": "Avoid codeine use because of potential for serious toxicity. If opioid use is warranted, consider a non-tramadol opioid.",
+   "sha256": "695d32816911e20c59d8724c6c968929216ae838518bde51fbbbe7fd6205bd62",
+   "recommendation_ids": [
+    "PA166297557",
+    "PA166297606",
+    "PA166297607",
+    "PA166297558",
+    "PA166297603",
+    "PA166297568",
+    "PA166297608",
+    "PA166297604",
+    "PA166297609",
+    "PA166297610",
+    "PA166297605"
+   ],
+   "status": "rejected",
+   "rationale": "The instruction is to avoid the opioid. Another opioid is mentioned only if one is still warranted."
+  },
+  {
+   "text": "Avoid tramadol use because of potential for toxicity. If opioid use is warranted, consider a non-codeine opioid.",
+   "sha256": "6647c7f7b8666dd34573ba0b1f5ed3631ddad2706ce003d27221623756c9ccfa",
+   "recommendation_ids": [
+    "PA166298598",
+    "PA166298589",
+    "PA166298593",
+    "PA166298590",
+    "PA166298594",
+    "PA166298591",
+    "PA166298595",
+    "PA166298588",
+    "PA166298597",
+    "PA166298592",
+    "PA166298596"
+   ],
+   "status": "rejected",
+   "rationale": "The instruction is to avoid the opioid. Another opioid is mentioned only if one is still warranted."
+  },
+  {
+   "text": "Consider alternative nonthiopurine immunosuppressant therapy.",
+   "sha256": "08a346569376b4208da9a21c6af6dbc94e18792d460f4a914c998a0743c281dc",
+   "recommendation_ids": [
+    "PA166297265",
+    "PA166297272",
+    "PA166297279",
+    "PA166297283",
+    "PA166297284",
+    "PA166429462",
+    "PA166429461",
+    "PA166429765",
+    "PA166429744",
+    "PA166297286",
+    "PA166297287"
+   ],
+   "status": "reviewed",
+   "loinc": "LA26421-0",
+   "display": "Consider alternative medication",
+   "rationale": "The sentence tells the prescriber to use a different drug."
+  },
+  {
+   "text": "DOSES HIGHER THAN 20 mg every 6 hours for adults and 10 mg every 6 hours for children aged 12 years or older AND/OR ADDITIONAL RISK FACTORS, such as co-medication with CYP3A4 inhibitors and/or reduced kidney function: Codeine is contra-indicated. If possible, select an alternative. For PAIN: do not select tramadol, as this is also metabolised by CYP2D6. Morphine is not metabolised by CYP2D6. Oxycodone is metabolised by CYP2D6 to a limited extent, but this does not result in differences in side effects in patients. For COUGH: noscapine is not metabolised by CYP2D6. DOSES LOWER THAN OR EQUAL TO 20 mg every 6 hours for adults and 10 mg every 6 hours for children aged 12 years or older AND NO ADDITIONAL RISK FACTORS, such as co-medication with CYP3A4 inhibitors and/or reduced kidney function: No action required.",
+   "sha256": "f3c9746569d91988a5ad43c364cf29c086dcc420a00167d93904281de5c69cb7",
+   "recommendation_ids": [
+    "PA166422323",
+    "PA166422324",
+    "PA166302264",
+    "PA166302268",
+    "PA166302263",
+    "PA166302267",
+    "PA166302262",
+    "PA166302266",
+    "PA166302261",
+    "PA166302265",
+    "PA166302269"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence also says no action is required for some patients, so one code would cover that branch too."
+  },
+  {
+   "text": "Eliglustat is contraindicated. Avoid eliglustat",
+   "sha256": "882812c86183a8a0bcd091c552eafca457b5310cffeaa896b38cf981c35c1337",
+   "recommendation_ids": [
+    "PA166422361",
+    "PA166422362",
+    "PA166302365",
+    "PA166302370",
+    "PA166302369",
+    "PA166302373",
+    "PA166302368",
+    "PA166302372",
+    "PA166302367",
+    "PA166302371",
+    "PA166302366"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "It is not possible to offer substantiated advice for dose adjustment based on the literature. Avoid paroxetine. Antidepressants that are not metabolised by CYP2D6, or to a lesser extent, include for example citalopram or sertraline.",
+   "sha256": "c934f16e5b7d306e21a82ef1371794802b1232a4583b5c8e248204ebd2c0c104",
+   "recommendation_ids": [
+    "PA166422463",
+    "PA166422464",
+    "PA166302581",
+    "PA166302603",
+    "PA166302602",
+    "PA166302606",
+    "PA166302566",
+    "PA166302601",
+    "PA166302605",
+    "PA166302582",
+    "PA166302604"
+   ],
+   "status": "rejected",
+   "rationale": "Other drugs are named, or warned about. The sentence does not say to use them."
+  },
+  {
+   "text": "Select alternative drug not predominantly metabolized by CYP2D6.",
+   "sha256": "edb1923569cfd14ff99ad6d5230c0530266d0247a256eff453469cf2b38c41fe",
+   "recommendation_ids": [
+    "PA166298073",
+    "PA166298231",
+    "PA166298314",
+    "PA166298341",
+    "PA166298342",
+    "PA166298343",
+    "PA166298344",
+    "PA166298346",
+    "PA166298347",
+    "PA166300883",
+    "PA166300884"
+   ],
+   "status": "reviewed",
+   "loinc": "LA26421-0",
+   "display": "Consider alternative medication",
+   "rationale": "The sentence tells the prescriber to use a different drug."
+  },
+  {
+   "text": "\"CONTRAINDICATIONS...with known or suspected genetic susceptibility to malignant hyperthermia...FORANE [isoflurane] can induce malignant hyperthermia in patients with known or suspected susceptibility based on genetic factors or family history, including those with certain inherited ryanodine receptor (RYR1) or dihydropyridine receptor (CACNA1S) variants.\" See label for more information.",
+   "sha256": "79053b33fd894d29c1dc8e3f2b83efed4b6ff6eef2b8d469bf14e269650ebbd3",
+   "recommendation_ids": [
+    "PA166312623",
+    "PA166311844",
+    "PA166312603",
+    "PA166311861",
+    "PA166311863",
+    "PA166312622",
+    "PA166311843",
+    "PA166311862"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"CONTRAINDICATIONS: Known or suspected genetic susceptibility to malignant hyperthermia...ULTANE [sevoflurane] can induce malignant hyperthermia in patients with known or suspected susceptibility based on genetic factors or family history, including those with certain inherited ryanodine receptor (RYR1) or dihydropyridine receptor (CACNA1S) variants.\" See label for more information.",
+   "sha256": "31da1026c3691ee366c5403134a49a385dcb5a03651bf34e72dfe78f73816e38",
+   "recommendation_ids": [
+    "PA166312621",
+    "PA166312601",
+    "PA166311901",
+    "PA166311881",
+    "PA166311883",
+    "PA166312602",
+    "PA166311902",
+    "PA166311882"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"The use of SUPRANE [desflurane] is contraindicated in...[cases of k]nown or suspected genetic susceptibility to malignant hyperthermia...SUPRANE [desflurane] can induce malignant hyperthermia in patients with known or suspected susceptibility based on genetic factors or family history, including those with certain inherited ryanodine receptor (RYR1) or dihydropyridine receptor (CACNA1S) variants. \" See label for more information.",
+   "sha256": "81da6f9b42aa6dc0f8d55a4d245c2018a4869509cbad695827f1324142f85822",
+   "recommendation_ids": [
+    "PA166311842",
+    "PA166311824",
+    "PA166312625",
+    "PA166311822",
+    "PA166312604",
+    "PA166311841",
+    "PA166312624",
+    "PA166311823"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "Choose an alternative therapy not metabolized by CYP2C9 or not significantly impacted by CYP2C9 genetic variants in vivo or choose an NSAID metabolized by CYP2C9 but with a shorter half-life (see CPIC THERAPEUTIC RECOMMENDATIONS FOR CELECOXIB, FLURBIPROFEN, LORNOXICAM, AND IBUPROFEN BASED ON CYP2C9 PHENOTYPE).",
+   "sha256": "66d386347fc6a2d13cd6e15311b4fc0b30c754b69e04deb531bee76e5fcc160b",
+   "recommendation_ids": [
+    "PA166298197",
+    "PA166298196",
+    "PA166298445",
+    "PA166298446",
+    "PA166298447",
+    "PA166298535",
+    "PA166298536",
+    "PA166298537"
+   ],
+   "status": "reviewed",
+   "loinc": "LA26421-0",
+   "display": "Consider alternative medication",
+   "rationale": "The sentence tells the prescriber to use a different drug."
+  },
+  {
+   "text": "\"Consider avoiding CEREBYX [fosphenytoin] as an alternative to carbamazepine in patients who are positive for HLA-B*1502 or in CYP2C9*3 carriers.\" See label for more information.",
+   "sha256": "170909ce479ae03d886a8dd8ea0906eefe0c6938b044322190b448ac0c4f8156",
+   "recommendation_ids": [
+    "PA166311721",
+    "PA166311674",
+    "PA166311672",
+    "PA166311673",
+    "PA166311675",
+    "PA166311671",
+    "PA166357121"
+   ],
+   "status": "rejected",
+   "rationale": "Consider avoiding this drug as an alternative to carbamazepine is the opposite of recommending an alternative."
+  },
+  {
+   "text": "\"Consider avoiding DILANTIN [phenytoin] as an alternative to carbamazepine in patients who are positive for HLA-B*1502 or in CYP2C9*3 carriers.\" See label for more information.",
+   "sha256": "b2d96cb150a58160f162083956dc5acb9cf9969ed038dd0538362f60cd4d86f1",
+   "recommendation_ids": [
+    "PA166311412",
+    "PA166311416",
+    "PA166311414",
+    "PA166311413",
+    "PA166311397",
+    "PA166311415",
+    "PA166351761"
+   ],
+   "status": "rejected",
+   "rationale": "Consider avoiding this drug as an alternative to carbamazepine is the opposite of recommending an alternative."
+  },
+  {
+   "text": "\"Results in higher adverse reaction risk (ototoxicity). Consider alternative treatments other than aminoglycosides.\"",
+   "sha256": "b06b5ff67e1566ca826b25d1c236f6e2a3a2fc8c831b112a4a0b8d2395cee3a4",
+   "recommendation_ids": [
+    "PA166451441",
+    "PA166451461",
+    "PA166451481",
+    "PA166451501",
+    "PA166451502",
+    "PA166451521"
+   ],
+   "status": "reviewed",
+   "loinc": "LA26421-0",
+   "display": "Consider alternative medication",
+   "rationale": "The sentence tells the prescriber to use a different drug."
+  },
+  {
+   "text": "If patient is carbamazepine-naïve, do not use carbamazepine.",
+   "sha256": "1ce0b1cfcf37628c7adc967c5d70202b5f57dceddf563d8344e4993c2341492b",
+   "recommendation_ids": [
+    "PA166297291",
+    "PA166297292",
+    "PA166297293",
+    "PA166297300",
+    "PA166297301",
+    "PA166297302"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "Prescribe an alternative statin depending on the desired potency (see Figure 1 of PMID: 35152405 for recommendations for alternative statins).",
+   "sha256": "b288f8cf44721ab6b4c38206a34505f7d2e16468bdcbd2a470e5abca6de62080",
+   "recommendation_ids": [
+    "PA166297918",
+    "PA166297919",
+    "PA166297920",
+    "PA166297921",
+    "PA166298191",
+    "PA166298505"
+   ],
+   "status": "reviewed",
+   "loinc": "LA26421-0",
+   "display": "Consider alternative medication",
+   "rationale": "The sentence tells the prescriber to use a different drug."
+  },
+  {
+   "text": "\"...thioridazine is contraindicated...in patients, comprising about 7% of the normal population, who are known to have a genetic defect leading to reduced levels of activity of P450 2D6.\" See label for more information.",
+   "sha256": "450dae77059259989dd4ded672f37b827a091a3f3e6fff1ba40c45e1cdee6fff",
+   "recommendation_ids": [
+    "PA166312961",
+    "PA166312942",
+    "PA166312401",
+    "PA166312943",
+    "PA166312941"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"ANECTINE [succinylcholine] is contraindicated in patients with...[k]nown or suspected genetic susceptibility to malignant hyperthermia...Anectine [succinylcholine] can induce malignant hyperthermia in patients with known or suspected susceptibility based on genetic factors or family history, including those with certain inherited ryanodine receptor (RYR1) or dihydropyridine receptor (CACNA1S) variants.\" See label for more information.",
+   "sha256": "0927ee1993cd8903dde7e9230b5171bf2083d99f0110c33985a0f501d71ab8f8",
+   "recommendation_ids": [
+    "PA166311921",
+    "PA166311925",
+    "PA166311923",
+    "PA166311926",
+    "PA166311924"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"Results in lower systemic active metabolite concentrations, lower antiplatelet response, and may result in higher cardiovascular risk. Consider use of another platelet P2Y12 inhibitor.\"",
+   "sha256": "58551885a65d89e551077da651d4c7e0847234825b06b4fce2f47c1c2c2e9934",
+   "recommendation_ids": [
+    "PA166310303",
+    "PA166307922",
+    "PA166307921",
+    "PA166310302"
+   ],
+   "status": "reviewed",
+   "loinc": "LA26421-0",
+   "display": "Consider alternative medication",
+   "rationale": "The sentence tells the prescriber to use a different drug."
+  },
+  {
+   "text": "Avoid clopidogrel if possible. Use prasugrel or ticagrelor at standard dose if no contraindication.",
+   "sha256": "d5b76689ec30a9692a91a88934d7b3f1989a8c1d5ba1781d9fa3277a831ef982",
+   "recommendation_ids": [
+    "PA166297571",
+    "PA166297572",
+    "PA166297581",
+    "PA166297582"
+   ],
+   "status": "reviewed",
+   "loinc": "LA26421-0",
+   "display": "Consider alternative medication",
+   "rationale": "The sentence tells the prescriber to use a different drug."
+  },
+  {
+   "text": "Avoid siponimod.",
+   "sha256": "35f9567d98f0c3c9c34bcb61e70836dbfdad20c959e28a1073892942a9dd5664",
+   "recommendation_ids": [
+    "PA166424022",
+    "PA166424021",
+    "PA166299159",
+    "PA166299155"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "MILD, MODERATE OR SEVERE RENAL IMPAIRMENT and/or MILD HEPATIC IMPAIRMENT: Eliglustat is not recommended. avoid eliglustat if possible. OTHER: no action required (i.e. same treatment as for normal metabolisers)",
+   "sha256": "69fc496798c8e3998b8b42e5be20f0e1097e00652bae7b519e53d4da4b7d98a7",
+   "recommendation_ids": [
+    "PA166302301",
+    "PA166302321",
+    "PA166302322",
+    "PA166302341"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence also says no action is required for some patients, so one code would cover that branch too."
+  },
+  {
+   "text": "\"ARAKODA [tafenoquine] is contraindicated in: patients with G6PD deficiency or unknown G6PD status due to the risk of hemolytic anemia...[and] breastfeeding by a lactating woman when the infant is found to be G6PD deficient or if the G6PD status of the infant is unknown...\" See label for more information.",
+   "sha256": "143d1748f27dd72c8d4ff64768d8835630abc2f2832ef347d2ef79a626b2d344",
+   "recommendation_ids": [
+    "PA166315081",
+    "PA166312291",
+    "PA166312292"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"Do not administer Elitek [rasburicase] to patients with glucose-6-phosphate dehydrogenase (G6PD) deficiency...Elitek [rasburicase] is contraindicated in patients with G6PD deficiency...\" See label for more information.",
+   "sha256": "2d24065126a48a90859e7e434361d3b477e431ba290ec825c26db5723739503d",
+   "recommendation_ids": [
+    "PA166312326",
+    "PA166315061",
+    "PA166312327"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"KRYSTEXXA [pegloticase] is contraindicated inpatients with G6PD deficiency.\" See label for more information.",
+   "sha256": "a5f66f144cb02c194ff0d3906643ce544c5c1994cbb42d9019a9d3a8dac62606",
+   "recommendation_ids": [
+    "PA166312287",
+    "PA166315003",
+    "PA166312321"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"PROVAYBLUE [methylene blue] is contraindicated for use in patients with glucose-6-phosphate dehydrogenase (G6PD) deficiency.\" See label for more information.",
+   "sha256": "4d9f4a39c21ca56b6added3292e1fc43b11a4b1fb91efd3cc260c4715677b052",
+   "recommendation_ids": [
+    "PA166312242",
+    "PA166312241",
+    "PA166314962"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"Results in higher adverse reaction risk (malignant hyperthermia). Desflurane is contraindicated in patients with known or suspected genetic susceptibility to malignant hyperthermia.\"",
+   "sha256": "6460d89582d59f570d88e735fa371cc014dbfa4e0e1852454988ce18c12811fd",
+   "recommendation_ids": [
+    "PA166451062",
+    "PA166451081",
+    "PA166451061"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"Results in higher adverse reaction risk (malignant hyperthermia). Isoflurane is contraindicated in patients with known or suspected genetic susceptibility to malignant hyperthermia.\"",
+   "sha256": "e770ba342372b042bc7436eb47295ce5ac119cf486c3f601b3dc461f0d9c567d",
+   "recommendation_ids": [
+    "PA166451042",
+    "PA166451041",
+    "PA166451043"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"Results in higher adverse reaction risk (malignant hyperthermia). Sevoflurane is contraindicated in patients with known or suspected genetic susceptibility to malignant hyperthermia.\"",
+   "sha256": "3ec0bf6aa8983fb977b328757f78d4d9e7512c1afce8f58866c677e206e1256f",
+   "recommendation_ids": [
+    "PA166451103",
+    "PA166451101",
+    "PA166451102"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"Results in higher adverse reaction risk (malignant hyperthermia). Succinylcholine is contraindicated in patients with known or suspected genetic susceptibility to malignant hyperthermia.\"",
+   "sha256": "e674239a7b3c6b5a2ecc8a0b71f15f6acf1a1c3676dff0ea6682bbaa6d21efd9",
+   "recommendation_ids": [
+    "PA166451121",
+    "PA166451122",
+    "PA166451141"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "The nitrofurantoin (Furadantin) label states: \"Cases of hemolytic anemia of the primaquine-sensitivity type have been induced by nitrofurantoin. Hemolysis appears to be linked to a glucose-6-phosphate dehydrogenase deficiency in the red blood cells of the affected patients. [...] Hemolysis is an indication for discontinuing Furadantin; hemolysis ceases when the drug is withdrawn.\" See label for more information.",
+   "sha256": "434b452810088a596ae47e6e302a4af23f6ed038a27dcd14173e9cd8c54f6390",
+   "recommendation_ids": [
+    "PA166345901",
+    "PA166345881",
+    "PA166345902"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence describes a risk, or says to withhold or discontinue. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"Contraindicated in women: With a high risk of arterial, venous thrombotic, or thromboembolic disorders [....]. Examples include [...] women who are known to have [...] inherited or acquired hypercoagulopathies\". See label for more information. Although not mentioned on the drug label, known inherited hypercoagulopathies include deficiencies of antithrombin (SERPINC1), protein C (PROC) and protein S (PROS1), and the resistance to APC (factor V Leiden).",
+   "sha256": "242661dbea18330ab6b9e7d00edad56e577738fac189d343a84495e8fea2a946",
+   "recommendation_ids": [
+    "PA166425061",
+    "PA166425081"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"Norelgestromin and ethinyl estradiol transdermal system is contraindicated in females who [...] have inherited or acquired hypercoagulopathies\". See label for more information. Although not mentioned on the drug label, known inherited hypercoagulopathies include deficiencies of antithrombin (SERPINC1), protein C (PROC) and protein S (PROS1), and the resistance to APC (factor V Leiden).",
+   "sha256": "3bb8cc5aa6210559245eabb186b2cd587194ee34dd946f6cb12bc854a24ce468",
+   "recommendation_ids": [
+    "PA166425044",
+    "PA166425045"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "Avoid clopidogrel if possible. Consider an alternative P2Y12 inhibitor at standard dose if clinically indicated and no contraindication.",
+   "sha256": "35157381ee0ba72f309a58373d108b1cc8e5e44b49f71017654448e21ca01666",
+   "recommendation_ids": [
+    "PA166297589",
+    "PA166297590"
+   ],
+   "status": "reviewed",
+   "loinc": "LA26421-0",
+   "display": "Consider alternative medication",
+   "rationale": "The sentence tells the prescriber to use a different drug."
+  },
+  {
+   "text": "Avoid use of 5-fluorouracil or 5-fluorouracil prodrug-based regimens.",
+   "sha256": "f47358c0d3882e9b9b2bf7e5bf70170968fe563aa50835e9c7f95bb613ac0e66",
+   "recommendation_ids": [
+    "PA166297903",
+    "PA166297900"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "Choose an alternative agent that is not dependent on CYP2C19 metabolism as primary therapy in lieu of voriconazole. Such agents include isavuconazole, liposomal amphotericin B, and posaconazole.",
+   "sha256": "e9c4a7f73d9362d1efa51d9b8dc9dfa074925cab91e4d6bdc1cd226d27e85319",
+   "recommendation_ids": [
+    "PA166298805",
+    "PA166298814"
+   ],
+   "status": "reviewed",
+   "loinc": "LA26421-0",
+   "display": "Consider alternative medication",
+   "rationale": "The sentence tells the prescriber to use a different drug."
+  },
+  {
+   "text": "Consider an alternative P2Y12 inhibitor at standard dose if clinically indicated and no contraindication.",
+   "sha256": "844a2026bdb92d2c3411ca2ba0eef9df60550c46cbed8cf57794a08dabcb1aeb",
+   "recommendation_ids": [
+    "PA166297587",
+    "PA166297588"
+   ],
+   "status": "reviewed",
+   "loinc": "LA26421-0",
+   "display": "Consider alternative medication",
+   "rationale": "The sentence tells the prescriber to use a different drug."
+  },
+  {
+   "text": "If patient is carbamazepine-naïve and alternative agents are available, do not use carbamazepine.",
+   "sha256": "46d7ac903055e977727c30f2cb00aec41220e600a58b1954235fa9fceaf88091",
+   "recommendation_ids": [
+    "PA166297289",
+    "PA166297295"
+   ],
+   "status": "rejected",
+   "rationale": "It says not to use carbamazepine when alternatives exist. It does not say to prescribe one."
+  },
+  {
+   "text": "Prescribe an alternative statin depending on the desired potency (see Table 2 and Figure 1 of PMID: 35152405 for recommendations for alternative statins).",
+   "sha256": "156c4ceb763dfbb18741c7df5b48f949559c410a47573b5ef36fb2b4316efa97",
+   "recommendation_ids": [
+    "PA166297922",
+    "PA166297923"
+   ],
+   "status": "reviewed",
+   "loinc": "LA26421-0",
+   "display": "Consider alternative medication",
+   "rationale": "The sentence tells the prescriber to use a different drug."
+  },
+  {
+   "text": "Prescribe an alternative statin depending on the desired potency. (see Table 2 and Figure 1 of PMID: 35152405 for recommendations for alternative statins).",
+   "sha256": "8f4054c65a8859df108a0c4e143798d4616aaaeb1adb7359eaa334356bfc04ba",
+   "recommendation_ids": [
+    "PA166297924",
+    "PA166297925"
+   ],
+   "status": "reviewed",
+   "loinc": "LA26421-0",
+   "display": "Consider alternative medication",
+   "rationale": "The sentence tells the prescriber to use a different drug."
+  },
+  {
+   "text": "Select an alternative antidepressant not primarily metabolized by CYP2C19 or CYP2B6.",
+   "sha256": "526ddb48604ab9e8c816be3bf4d592b0b31110af42df785faba93165dfeb324d",
+   "recommendation_ids": [
+    "PA166300933",
+    "PA166300926"
+   ],
+   "status": "reviewed",
+   "loinc": "LA26421-0",
+   "display": "Consider alternative medication",
+   "rationale": "The sentence tells the prescriber to use a different drug."
+  },
+  {
+   "text": "The clopidogrel (Plavix) label states: \"Consider use of another platelet P2Y12 inhibitor in patients identified as CYP2C19 poor metabolizers.\" See label for more information.",
+   "sha256": "978770d8bceffcf3f27bae61233e203293fb145cb5fd79bb775dc6b17dd2140e",
+   "recommendation_ids": [
+    "PA166310301",
+    "PA166307901"
+   ],
+   "status": "reviewed",
+   "loinc": "LA26421-0",
+   "display": "Consider alternative medication",
+   "rationale": "The sentence tells the prescriber to use a different drug."
+  },
+  {
+   "text": "The deuruxolitinib (LEQSELVI) label states: \"LEQSELVI is contraindicated in patients who are CYP2C9 poor metabolizers [...]\" See label for more information.",
+   "sha256": "8d312cf42bed0d07cc1313728a9da8a03076f86617f30cb1d3de4677ca1ddc7d",
+   "recommendation_ids": [
+    "PA166400364",
+    "PA166400363"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"ARISTADA INITIO [aripiprazole lauroxil] is only available at a single strength as a single-dose pre-filled syringe, so dosage adjustments are not possible. Therefore, avoid use in patients who are known CYP2D6 poor metabolizers.\" See label for more information.",
+   "sha256": "179878633fcb196b37571692f552d6eae1440690a9bbb94aa820c83bd77ff738",
+   "recommendation_ids": [
+    "PA166312302"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"All patients should be screened for the HLA-B*5701 allele prior to initiating therapy with ZIAGEN [abacavir] or reinitiation of therapy with ZIAGEN, unless patients have a previously documented HLA-B*5701 allele assessment...ZIAGEN [abacavir] is contraindicated in patients: who have the HLA-B*5701 allele.\" See label for more information.",
+   "sha256": "1e1940112ad4b4badd2dab9ae0db29b9f702b17cd5a3e8cfed2ec3acb78d6ad6",
+   "recommendation_ids": [
+    "PA166310761"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"Avoid use of XELODA [capecitabine] in patients with certain homozygous or compound heterozygous DPYD variants that result in complete DPD deficiency. [...] No XELODA dose has been proven safe for patients with complete DPD deficiency.\" See label for more information.",
+   "sha256": "22d77a46cd9097510aa99ccf698af8d5c71e3de1b9b2507c7d86af37fefa29b1",
+   "recommendation_ids": [
+    "PA166310724"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"May result in higher adverse reaction risk (severe cutaneous reactions). Patients positive for HLA-B*15:02 may be at increased risk of Stevens Johnson Syndrome/Toxic Epidermal necrolysis (SJS/TEN). Consider avoiding fosphenytoin as an alternative to carbamazepine in patients who are positive for HLA-B*15:02. Genotyping is not a substitute for clinical vigilance and patient management.\"",
+   "sha256": "3e70846a4dced6ff375f5828708f72f112ed1d8b9129af26e8384af6f13219e3",
+   "recommendation_ids": [
+    "PA166324221"
+   ],
+   "status": "rejected",
+   "rationale": "Consider avoiding this drug as an alternative to carbamazepine is the opposite of recommending an alternative."
+  },
+  {
+   "text": "\"May result in higher adverse reaction risk (severe cutaneous reactions). Patients positive for HLA-B*15:02 may be at increased risk of Stevens Johnson Syndrome/Toxic Epidermal necrolysis (SJS/TEN). Consider avoiding phenytoin as an alternative to carbamazepine in patients who are positive for HLA-B*15:02. Genotyping is not a substitute for clinical vigilance and patient management.\"",
+   "sha256": "7439d28073a5a203e6267ed1ef87d6cc5ab3fefd2bc891fc6d4d7755dcad3728",
+   "recommendation_ids": [
+    "PA166324181"
+   ],
+   "status": "rejected",
+   "rationale": "Consider avoiding this drug as an alternative to carbamazepine is the opposite of recommending an alternative."
+  },
+  {
+   "text": "\"Primaquine should not be prescribed for patients with severe G6PD deficiency.\" See label for more information.",
+   "sha256": "e6a724dca9fc47b560a2e6b234d8407c523243e0d7ffe451cbeff496c396db9e",
+   "recommendation_ids": [
+    "PA166312222"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"Results in higher adverse reaction risk (hypersensitivity reactions). Do not use abacavir in patients positive for HLA-B*57:01.\"",
+   "sha256": "3947b62f7048b4006511d72a2a8d647074335a38cc30e5a6a06d2ee4679473e1",
+   "recommendation_ids": [
+    "PA166310781"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"Results in higher adverse reaction risk (severe skin reactions). Avoid use unless potential benefits outweigh risks and consider risks of alternative therapies. Patients positive for HLA-B*15:02 may be at increased risk of severe skin reactions with other drugs that are associated with a risk of Stevens Johnson Syndrome/Toxic Epidermal necrolysis (SJS/TEN). Genotyping is not a substitute for clinical vigilance.\"",
+   "sha256": "a41ab2b0d005ae23a5ee32b32bdbbf18d7adb1afd441015218155905bc780dd4",
+   "recommendation_ids": [
+    "PA166310801"
+   ],
+   "status": "rejected",
+   "rationale": "Consider the risks of alternative therapies is not an instruction to use a different drug."
+  },
+  {
+   "text": "\"Results in higher adverse reaction risk (severe toxicity, mucositis, diarrhea, neutropenia, and neurotoxicity). Do not use flucytosine in patients with complete DPD deficiency. If flucytosine toxicity is confirmed or suspected, consider discontinuation of therapy.\"",
+   "sha256": "dbf0dcb3072d1e9435fe02cbbd33f05c783cb10c427d2c1786f44bcc88273abd",
+   "recommendation_ids": [
+    "PA166451381"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"Results in higher systemic concentrations and higher adverse reaction risk (QT prolongation). Predicted effect based on experience with CYP2D6 inhibitors. Contraindicated in poor metabolizers.\"",
+   "sha256": "afc7a7ed1a47253c95d6f01c5f04f542c5b493f8e6fc1156407b5e213f18c9c3",
+   "recommendation_ids": [
+    "PA166312402"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"Results in higher systemic concentrations and higher adverse reaction risk (arrhythmia). Avoid use in poor metabolizers taking a CYP3A4 inhibitor.\"",
+   "sha256": "689a28bd3626af80f729a0811afc26a6bcb16c2a9b3b9207f97fa57e0a97b539",
+   "recommendation_ids": [
+    "PA166312181"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"Results in higher systemic concentrations and may result in higher adverse reaction risk (thrombosis). Deuruxolitinib is contraindicated in poor metabolizers.\"",
+   "sha256": "23a45e2610ccc12551518890da07b394b3c34b8bec842d73315593478cdc4602",
+   "recommendation_ids": [
+    "PA166451161"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"Tegretol [carbamazepine] should not be used in patients positive for HLAB*1502 unless the benefits clearly outweigh the risks.\" See label for more information.",
+   "sha256": "6fc495c94d5a6d36fb42501997db4455e9b01befe4baf3fe3ed00eaa7e5888cf",
+   "recommendation_ids": [
+    "PA166310821"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"The use of [allopurinol] is not recommended in HLA-B*58:01 positive patients unless the benefits clearly outweigh the risks.\" See label for more information.",
+   "sha256": "b20335ed87fcdfbf232d2d31f7270fe1405f9d80faa8d28e1668336017c64392",
+   "recommendation_ids": [
+    "PA166310843"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "\"The use of oxcarbazepine should be avoided in patients positive for HLA-B*1502 unless the benefits clearly outweigh the risks.\" See label for more information.",
+   "sha256": "20d5a5c6c765a9cc7ddccbfed5390ce3e8085e5269872e96350ff910a49bedd5",
+   "recommendation_ids": [
+    "PA166310841"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "Abacavir is contra-indicated for HLA-B*57:01-positive patients. Avoid abacavir.",
+   "sha256": "a82898b619551e80818eb47d59e6ccab298727abbac9e46b7c10fb93fdb83c35",
+   "recommendation_ids": [
+    "PA166299245"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "Abacavir is not recommended",
+   "sha256": "ce3efdc2c1be7bff5dde1994bafff32019e916ecd720cc523269cf9aa542859d",
+   "recommendation_ids": [
+    "PA166296759"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "Allopurinol is contraindicated",
+   "sha256": "769e33248c138ec7f6ea44b189c6c3cab898bdf7e21d9f570604d6d614e88603",
+   "recommendation_ids": [
+    "PA166296961"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "Avoid",
+   "sha256": "5cf9734d8a0f10f9b9a59ce6868eade9f947dc0eb6fd66c744067d06eb03d96b",
+   "recommendation_ids": [
+    "PA166298246"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "Avoid carbamazepine. Phenytoin, lamotrigine and oxcarbazepine also pose an increased risk of SJS/TEN in these patients, but the final risk is 5-10-fold lower for these medicines than for carbamazepine. Furthermore, in the case of oxcarbazepine, the most severe forms (SJS/TEN overlap and TEN) have not been observed.",
+   "sha256": "bd6d6da33297aa470494ec2035e9801f76845ce2709785daddace33d5f901679",
+   "recommendation_ids": [
+    "PA166299115"
+   ],
+   "status": "rejected",
+   "rationale": "Other drugs are named, or warned about. The sentence does not say to use them."
+  },
+  {
+   "text": "Avoid codeine use because of possibility of diminished analgesia. If opioid use is warranted, consider a non-tramadol opioid.",
+   "sha256": "60ef18cdbc95f6e95008655e0d150c78e5245123fbc1be966ebd4977b9033aa7",
+   "recommendation_ids": [
+    "PA166297602"
+   ],
+   "status": "rejected",
+   "rationale": "The instruction is to avoid the opioid. Another opioid is mentioned only if one is still warranted."
+  },
+  {
+   "text": "Avoid escitalopram. Antidepressants that are not metabolised or that are metabolised to a lesser extent by CYP2C19 are, for example, paroxetine or fluvoxamine.",
+   "sha256": "b4143af02e38cf5dcf5341be630b4af8551e149333dec3fd56c8f8411438cc1f",
+   "recommendation_ids": [
+    "PA166299133"
+   ],
+   "status": "rejected",
+   "rationale": "Other drugs are named, or warned about. The sentence does not say to use them."
+  },
+  {
+   "text": "Avoid flucytosine",
+   "sha256": "4ad1a9034b5f17be2977645ad42372c0846996ce2bc3284018dedfed7209cddd",
+   "recommendation_ids": [
+    "PA166299160"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "Avoid primaquine",
+   "sha256": "b1539fe0b6fa8fb4831dd17c8bb14f5e98c137fb844deb269515c69c4ae02ea1",
+   "recommendation_ids": [
+    "PA166298463"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "Avoid primaquine, except in the following cases where established expert consensus guidelines for the treatment of malaria should be followed: (1) Treating Plasmodium vivax or Plasmodium ovale malaria for radical cure of liver-stage infections: 0.75 mg/kg once weekly x8 weeks (WHO) or 45 mg once weekly x8 weeks (CDC) - with close monitoring for hemolysis; (2) Treating Plasmodium falciparum malaria by using primaquine single dose as a gametocytocide at 0.25 mg/kg (WHO) - without need for monitoring for hemolysis.",
+   "sha256": "0ad72a5f5544b47880e66aa19d335103b1844387a6e569e3b1d79ca8bfad5057",
+   "recommendation_ids": [
+    "PA166298462"
+   ],
+   "status": "rejected",
+   "rationale": "Primaquine is still used in the listed malaria cases. The sentence does not direct a different drug."
+  },
+  {
+   "text": "Avoid standard dose (75 mg) clopidogrel if possible. Use prasugrel or ticagrelor at standard dose if no contraindication.",
+   "sha256": "65ca96915b7000d010755ffbbdbf7a7f8034b2a38578298e132be6ab90a2bb8f",
+   "recommendation_ids": [
+    "PA166297570"
+   ],
+   "status": "reviewed",
+   "loinc": "LA26421-0",
+   "display": "Consider alternative medication",
+   "rationale": "The sentence tells the prescriber to use a different drug."
+  },
+  {
+   "text": "Avoid standard dose clopidogrel (75 mg) if possible. Use prasugrel or ticagrelor at standard dose if no contraindication.",
+   "sha256": "658ac870138a3567e8432775b78ecb101ea2fce8e41ee2893785b8509b9283ae",
+   "recommendation_ids": [
+    "PA166297569"
+   ],
+   "status": "reviewed",
+   "loinc": "LA26421-0",
+   "display": "Consider alternative medication",
+   "rationale": "The sentence tells the prescriber to use a different drug."
+  },
+  {
+   "text": "Avoid tramadol use because of possibility of diminished analgesia. If opioid use is warranted, consider a non-codeine opioid.",
+   "sha256": "e1c8dbdd2803ab3c7497d78496c8ef6951d25846cbaa245330d7b8ea3ca2d029",
+   "recommendation_ids": [
+    "PA166298587"
+   ],
+   "status": "rejected",
+   "rationale": "The instruction is to avoid the opioid. Another opioid is mentioned only if one is still warranted."
+  },
+  {
+   "text": "Choose an alternative agent that is not dependent on CYP2C19 metabolism as primary therapy in lieu of voriconazole. Such agents include liposomal amphotericin B and posaconazole.",
+   "sha256": "237aa91a89581fe50582384797159758f288f96c6d7a08448ed1867f407dc9b9",
+   "recommendation_ids": [
+    "PA166298806"
+   ],
+   "status": "reviewed",
+   "loinc": "LA26421-0",
+   "display": "Consider alternative medication",
+   "rationale": "The sentence tells the prescriber to use a different drug."
+  },
+  {
+   "text": "Choose an alternative. Consider any additional risk factors for statin-induced myopathy. Atorvastatin is affected less severely by the SLCO1B1 gene variation, but is also affected by CYP3A4 inhibitors such as amiodarone, verapamil and diltiazem. Use of atorvastatin is not recommended for patients with additional risk factors for statin-induced myopathy. Rosuvastatin and pravastatin are influenced to a lesser extent by the SLCO1B1 gene variation. They are also not influenced by CYP3A4 inhibitors such as amiodarone, verapamil and diltiazem. Fluvastatin is not significantly influenced by the SLCO1B1 gene variation or CYP3A4 inhibitors.",
+   "sha256": "f6f4afb861fdf6441c3c07de8f609b12e52e87f873374c4bc2ca6748b31f793e",
+   "recommendation_ids": [
+    "PA166299084"
+   ],
+   "status": "reviewed",
+   "loinc": "LA26421-0",
+   "display": "Consider alternative medication",
+   "rationale": "The sentence tells the prescriber to use a different drug."
+  },
+  {
+   "text": "Consider a clinically appropriate alternative antidepressant not predominantly metabolized by CYP2D6.",
+   "sha256": "d8bfeb2c3491de923642365e90c594f4c3ff7b81da0f8b442d186041b2125658",
+   "recommendation_ids": [
+    "PA166300967"
+   ],
+   "status": "reviewed",
+   "loinc": "LA26421-0",
+   "display": "Consider alternative medication",
+   "rationale": "The sentence tells the prescriber to use a different drug."
+  },
+  {
+   "text": "Consider an alternative agent particularly where jaundice would be of concern to the patient. If atazanavir is to be prescribed, there is a high likelihood of developing jaundice that will result in atazanavir discontinuation (at least 20% and as high as 60%).",
+   "sha256": "6acf675f1c45b3073d3b95881c05e0d8a33560bbe79b3404c5de38b3cc70eec5",
+   "recommendation_ids": [
+    "PA166297198"
+   ],
+   "status": "rejected",
+   "rationale": "An alternative is considered only where jaundice would concern the patient."
+  },
+  {
+   "text": "If patient is oxcarbazepine-naïve, do not use oxcarbazepine.",
+   "sha256": "0917b8f0c19ce8361d0e1853a351fc2fa35c3c93980e12577423b531b978d8be",
+   "recommendation_ids": [
+    "PA166298338"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "Indication OBSESSIVE COMPULSIVE DISORDER or ANXIETY DISORDERS: avoid clomipramine Antidepressants that are not metabolised by CYP2C19 - or to a lesser extent - include, for example, fluoxetine, fluvoxamine and paroxetine. if it is not possible to avoid clomipramine: monitor the effect and side effects or the plasma concentrations of clomipramine and desmethylclomipramine add a low dose of fluvoxamine if necessary, to inhibit CYP2C19 and CYP1A2 and thereby inhibit the conversion of clomipramine to desmethylclomipramine. Indication DEPRESSION: no action required",
+   "sha256": "eb2df8534ca0d9cd689bcde566a52c9786702acf2c10fb0962e11d3324bdc995",
+   "recommendation_ids": [
+    "PA166299129"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence also says no action is required for some patients, so one code would cover that branch too."
+  },
+  {
+   "text": "Ivacaftor is not recommended",
+   "sha256": "678841bdab330edd34f05a0497f94826a9d13e1a432d4519add5a452588b3697",
+   "recommendation_ids": [
+    "PA166298187"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "The MAYZENT (siponimod) label states: \"MAYZENT is contraindicated in patients who have [a] CYP2C9*3/*3 genotype.\" See label for more information.",
+   "sha256": "d150fbc4c83d710044ff96ecc251e337bef7d20fc5a5704d377238e7b401e798",
+   "recommendation_ids": [
+    "PA166312711"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence forbids the drug or says it is contraindicated or not recommended. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "The amikacin label states: \"Cases of ototoxicity with aminoglycosides have been observed in patients with certain variants in the mitochondrially encoded 12S rRNA gene (MT-RNR1), particularly the m.1555A>G variant. ... In case of known maternal history of ototoxicity due to aminoglycoside use or a known mitochondrial DNA variant in the patient, consider alternative treatments other than aminoglycosides unless the increased risk of permanent hearing loss is outweighed by the severity of infection and lack of safe and effective alternative therapies.\" See label for more information.",
+   "sha256": "9ecb7a425187ae7a21e3452e2da1a72ad5c46ed66416cba5b80aca726e04217d",
+   "recommendation_ids": [
+    "PA166341122"
+   ],
+   "status": "rejected",
+   "rationale": "An alternative is mentioned only when the risk is not outweighed by the infection and the lack of another safe drug."
+  },
+  {
+   "text": "The fluorouracil label states: \"Withhold or permanently discontinue fluorouracil based on clinical assessment of the onset, duration, and severity of the observed adverse events in patients with evidence of acute early-onset or unusually severe reactions, which may indicate complete DPD deficiency. No fluorouracil dose has been proven safe for patients with complete DPD deficiency.\" \"Patients who are ... compound heterozygous for a no function DPYD variant plus a decreased function DPYD variant have complete DPD deficiency and are at increased risk for acute early-onset of toxicity and serious life-threatening, or fatal adverse reactions due to increased systemic exposure to fluorouracil.\" The CARAC (fluorouracil) label states: \"Carac should not be used in patients with dihydropyrimidine dehydrogenase (DPD) enzyme deficiency...\" See labels for more information.",
+   "sha256": "307a4733dc89aa4c43eb31ab88dbf69cea11ca012b63cb49bf55a6664963ddc7",
+   "recommendation_ids": [
+    "PA166310743"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence describes a risk, or says to withhold or discontinue. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "The fluorouracil label states: \"Withhold or permanently discontinue fluorouracil based on clinical assessment of the onset, duration, and severity of the observed adverse events in patients with evidence of acute early-onset or unusually severe reactions, which may indicate complete DPD deficiency. No fluorouracil dose has been proven safe for patients with complete DPD deficiency.\" \"Patients who are homozygous or compound heterozygous for no function DPYD variants (i.e., carry two no function DPYD variants) ... have complete DPD deficiency and are at increased risk for acute early-onset of toxicity and serious life-threatening, or fatal adverse reactions due to increased systemic exposure to fluorouracil.\" The Carac (fluorouracil) label states: \"Carac should not be used in patients with dihydropyrimidine dehydrogenase (DPD) enzyme deficiency...\" See labels for more information.",
+   "sha256": "6c1cddbd5d065a62410063b5fd7004614de755b7f871c4744ad802d1dce7c0a1",
+   "recommendation_ids": [
+    "PA166310742"
+   ],
+   "status": "rejected",
+   "rationale": "The sentence describes a risk, or says to withhold or discontinue. It does not tell the prescriber to use a different drug."
+  },
+  {
+   "text": "The gentamicin label states: \"Cases of ototoxicity with aminoglycosides have been observed in patients with certain variants in the mitochondrially encoded 12S rRNA gene (MT-RNR1), particularly the m.1555A>G variant. ... In case of known maternal history of ototoxicity due to aminoglycoside use or a known mitochondrial DNA variant in the patient, consider alternative treatments other than aminoglycosides unless the increased risk of permanent hearing loss is outweighed by the severity of infection and lack of safe and effective alternative therapies.\" See label for more information.",
+   "sha256": "1a21c1f9afa1ea000d69678cbcb7a51bab0ee8d03a966b3e9176d4ff45270bd1",
+   "recommendation_ids": [
+    "PA166341081"
+   ],
+   "status": "rejected",
+   "rationale": "An alternative is mentioned only when the risk is not outweighed by the infection and the lack of another safe drug."
+  },
+  {
+   "text": "The plazomicin label states: \"Cases of ototoxicity with aminoglycosides have been observed in patients with certain variants in the mitochondrially encoded 12S rRNA gene (MT-RNR1), particularly the m.1555A>G variant. ... In case of known maternal history of ototoxicity due to aminoglycoside use or a known mitochondrial DNA variant in the patient, consider alternative treatments other than aminoglycosides unless the increased risk of permanent hearing loss is outweighed by the severity of infection and lack of safe and effective alternative therapies.\" See label for more information.",
+   "sha256": "07ea76266113a6033478d6a604f59e47d08722753b7d4d0b8e4300072d243037",
+   "recommendation_ids": [
+    "PA166341083"
+   ],
+   "status": "rejected",
+   "rationale": "An alternative is mentioned only when the risk is not outweighed by the infection and the lack of another safe drug."
+  },
+  {
+   "text": "The streptomycin label states: \"Cases of ototoxicity with aminoglycosides have been observed in patients with certain variants in the mitochondrially encoded 12S rRNA gene (MT-RNR1), particularly the m.1555A>G variant. ... In case of known maternal history of ototoxicity due to aminoglycoside use or a known mitochondrial DNA variant in the patient, consider alternative treatments other than aminoglycosides unless the increased risk of permanent hearing loss is outweighed by the severity of infection and lack of safe and effective alternative therapies.\" See label for more information.",
+   "sha256": "7125d748da9a518530a471393aad86e567b1ee5cc7e2c13a4229ca4b9e7b0383",
+   "recommendation_ids": [
+    "PA166341061"
+   ],
+   "status": "rejected",
+   "rationale": "An alternative is mentioned only when the risk is not outweighed by the infection and the lack of another safe drug."
+  },
+  {
+   "text": "The tobramycin label states: \"Cases of ototoxicity with aminoglycosides have been observed in patients with certain variants in the mitochondrially encoded 12S rRNA gene (MT-RNR1), particularly the m.1555A>G variant. ... In case of known maternal history of ototoxicity due to aminoglycoside use or a known mitochondrial DNA variant in the patient, consider alternative treatments other than aminoglycosides unless the increased risk of permanent hearing loss is outweighed by the severity of infection and lack of safe and effective alternative therapies.\" See label for more information.",
+   "sha256": "b40a7fe2c9442ef83744458c7f1fb6bd761a8085c8d590ba73364eca1f86ae9d",
+   "recommendation_ids": [
+    "PA166341101"
+   ],
+   "status": "rejected",
+   "rationale": "An alternative is mentioned only when the risk is not outweighed by the infection and the lack of another safe drug."
+  }
+ ]
 }

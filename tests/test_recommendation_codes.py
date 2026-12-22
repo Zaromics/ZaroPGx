@@ -156,7 +156,10 @@ def test_a_longer_sentence_that_contains_the_reviewed_one_returns_nothing():
     assert code_for(REVIEWED["entries"][0]["text"] + " Extra words.", REVIEWED) is None
 
 
-def test_the_shipped_table_has_no_reviewed_row_yet():
+def test_the_shipped_table_codes_a_reviewed_alternative_and_not_avoid_use():
+    assert code_for(
+        "Select alternative drug not predominantly metabolized by CYP2D6 (i.e., granisetron)."
+    ) == {"code": "LA26421-0", "display": "Consider alternative medication"}
     assert code_for("Avoid use") is None
 
 
