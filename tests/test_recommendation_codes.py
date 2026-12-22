@@ -309,3 +309,69 @@ def test_the_queue_groups_identical_text_and_does_not_assign_a_code(tmp_path, ca
         for row in kept
     )
     assert len(kept) < len(rows)
+
+
+def test_an_escaped_report_sentence_and_the_jar_html_share_one_key(tmp_path):
+    escaped = "&quot;May alter systemic concentrations.&quot;"
+    html = f"<p>{escaped}</p>\n"
+    shared = plain_text_from_html(html)
+    assert shared == '"May alter systemic concentrations."'
+    assert normalize_recommendation_text(escaped) != shared
+
+    guidance = {
+        "guidelines": [
+            {
+                "guideline": {
+                    "id": "PA166104939",
+                    "source": "FDA",
+                    "relatedChemicals": [{"id": "PA448385", "name": "desflurane"}],
+                },
+                "recommendations": [
+                    {
+                        "id": "PA166298292",
+                        "population": "general",
+                        "text": {"html": html},
+                        "alternateDrugAvailable": False,
+                        "dosingInformation": False,
+                        "otherPrescribingGuidance": True,
+                        "relatedChemicals": [{"id": "PA448385", "name": "desflurane"}],
+                    }
+                ],
+            }
+        ]
+    }
+    jar = _guidance_jar(tmp_path / "pharmcat.jar", guidance)
+    queue = _queue_script()
+    with zipfile.ZipFile(jar) as archive:
+        loaded = json.loads(
+            archive.read("org/pharmgkb/pharmcat/reporter/prescribing_guidance.json")
+        )
+    rows = queue.queue_rows(loaded, map_entries=[])
+    known = {row["text"] for row in rows}
+    assert known == {shared}
+
+    report_path = tmp_path / "report.json"
+    report_path.write_text(
+        json.dumps(
+            {
+                "annotations": [
+                    {"drugRecommendation": None},
+                    {"drugRecommendation": escaped},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert queue.report_mismatches(str(report_path), known) == []
+
+    reviewed = {
+        "entries": [
+            {
+                "text": shared,
+                "status": "reviewed",
+                "loinc": "LA26421-0",
+                "display": "Consider alternative medication",
+            }
+        ]
+    }
+    assert code_for(escaped, reviewed) == _REVIEWED_ANSWER

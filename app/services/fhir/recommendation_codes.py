@@ -1,8 +1,10 @@
 """Plain-text key for a medication recommendation.
 
-The key is the sentence the report already carries: the ends are stripped and
-every whitespace run becomes one space. Guideline HTML becomes that same
-sentence, with no other rewriting.
+The key is the sentence the report already carries. HTML entities are
+unescaped, the ends are stripped, and every whitespace run becomes one space.
+Guideline HTML becomes that same sentence. ``plain_text_from_html`` unescapes
+the jar HTML once. ``code_for`` unescapes the report sentence the same way
+and does not unescape that HTML again.
 
 ``code_for`` returns a LOINC answer only when a reviewed row's normalized text
 is that same sentence. The shipped map is ``config/medication_recommendation_codes.json``.
@@ -120,14 +122,16 @@ def code_for(text: str, table: dict | None = None) -> dict | None:
     """The LOINC answer for this sentence, or None when no reviewed row matches.
 
     ``table`` supplies the map in tests. ``None`` loads the shipped file once.
-    Every entry is validated before the lookup, so a bad row fails even when
-    this sentence does not match it.
+    The report sentence is unescaped, then whitespace-normalized. A reviewed
+    row copied from the queue is already plain text, so its text is not
+    unescaped again. Every entry is validated before the lookup, so a bad row
+    fails even when this sentence does not match it.
     """
     if table is None:
         table = _loaded_table()
         if table is None:
             return None
-    key = normalize_recommendation_text(text)
+    key = normalize_recommendation_text(unescape(text))
     for entry in _entries(table):
         if entry["status"] != "reviewed":
             continue

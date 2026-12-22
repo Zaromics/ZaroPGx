@@ -19,7 +19,9 @@ marked ``ids-changed``. A sentence already reviewed or rejected, with the
 same ids, stays off the queue. ``--out`` may write only under ``dev-notes/``.
 With no ``--out``, the queue goes to stdout. ``--report`` requires every
 ``drugRecommendation`` in that report to equal some converted guidance
-sentence after normalization, and exits 1 when one does not.
+sentence after HTML entities are unescaped and whitespace is normalized,
+and exits 1 when one does not. A null ``drugRecommendation`` is not a
+sentence to match.
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ import argparse
 import json
 import sys
 import zipfile
+from html import unescape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -281,7 +284,12 @@ def _drug_recommendations(node: object, found: list[str]) -> None:
 
 
 def report_mismatches(path: str, known: set[str]) -> list[str]:
-    """Report sentences that are not a converted guidance sentence."""
+    """Report sentences that are not a converted guidance sentence.
+
+    Each string is unescaped before whitespace normalization, the same
+    unescape ``plain_text_from_html`` already applied to the jar HTML.
+    ``known`` is that plain text. A null recommendation is not a sentence.
+    """
     try:
         report = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
@@ -291,7 +299,7 @@ def report_mismatches(path: str, known: set[str]) -> list[str]:
     missing: list[str] = []
     seen: set[str] = set()
     for raw in found:
-        key = normalize_recommendation_text(raw)
+        key = normalize_recommendation_text(unescape(raw))
         if key in known or key in seen:
             continue
         seen.add(key)
