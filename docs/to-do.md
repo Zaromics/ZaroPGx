@@ -697,8 +697,7 @@ Open:
   booleans (system `https://zaropgx.org/fhir/CodeSystem/clinpgx-prescribing-tag`).
   A LOINC `Task.code` is added only from a reviewed ZaroPGx mapping in
   `config/medication_recommendation_codes.json` that matches the recommendation
-  text. That file currently has no reviewed rows, and a recommendation with no
-  reviewed row stays uncoded. CPIC's API flags (`dosinginformation`,
+  text. A recommendation with no reviewed row stays uncoded. CPIC's API flags (`dosinginformation`,
   `alternatedrugavailable`, `otherprescribingguidance`) were empty — false on
   every one of its 2,159 recommendations (checked 2026-12-14), including the
   1,178 whose text says to avoid the drug or consider an alternative — and are
