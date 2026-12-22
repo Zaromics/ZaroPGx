@@ -32,6 +32,26 @@ from app.services.pharmcat_data_service import PharmCATDataService
 
 logger = logging.getLogger(__name__)
 
+
+def _every_gene_withheld(
+    recommendation: Dict[str, Any],
+    drug_genes: Optional[List[Any]],
+    withheld_genes: set,
+) -> bool:
+    """True when every gene this recommendation rests on had its verdict withheld.
+
+    The same rule as the report: one gene that still has a call keeps the guidance.
+    A recommendation that names no gene is not treated as withheld.
+    """
+    genes = recommendation.get("recommendation_genes") or drug_genes or []
+    if isinstance(genes, str):
+        genes = [genes]
+    symbols = {
+        str(gene or "").strip().upper() for gene in genes if str(gene or "").strip()
+    }
+    return bool(symbols) and symbols <= withheld_genes
+
+
 _TRUTHY = frozenset({"1", "true", "yes", "on"})
 
 
@@ -678,6 +698,15 @@ class FHIRExportService:
                     }
                 )
 
+        # Genes whose verdict the Tier 1 gate withheld. The report marks the
+        # template rows; the FHIR export is built from these gene rows.
+        withheld_genes = {
+            str(gene.get("gene") or "").strip().upper()
+            for gene in pharmcat_data.get("genes", [])
+            if isinstance(gene, dict) and gene.get("tier1_withheld")
+        }
+        withheld_genes.discard("")
+
         # Create Therapeutic Implications and Medication Recommendations
         if include_recommendations:
             drug_recommendations = pharmcat_data.get("drugRecommendations", [])
@@ -731,6 +760,8 @@ class FHIRExportService:
                             "medication-recommendation", implication_id, index
                         ),
                         drug_id=drug_rec.get("drugId"),
+                        drug_genes=drug_rec.get("genes"),
+                        withheld_genes=withheld_genes,
                     )
                     entries.append(
                         {
@@ -1677,6 +1708,8 @@ class FHIRExportService:
         run_id: str,
         resource_id: Optional[str] = None,
         drug_id: Optional[str] = None,
+        drug_genes: Optional[List[Any]] = None,
+        withheld_genes: Optional[set] = None,
     ) -> Dict[str, Any]:
         """
         Create a FHIR Task for medication recommendation.
@@ -1769,8 +1802,15 @@ class FHIRExportService:
                     }
                 )
 
+        # A reviewed sentence is not a call. Where every gene the recommendation
+        # rests on had its verdict withheld, the report says the guidance has no
+        # genotype under it, and the Task stays uncoded. One gene that still has
+        # a call is enough to keep the code, as the report keeps the guidance.
+        call_withheld = _every_gene_withheld(
+            recommendation, drug_genes, withheld_genes or set()
+        )
         try:
-            coded = code_for(rec_text)
+            coded = None if call_withheld else code_for(rec_text)
         except ValueError as exc:
             logger.warning(
                 f"No medication recommendation code on the Task for {rec_text!r}: {exc}"
