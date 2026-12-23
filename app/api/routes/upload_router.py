@@ -2201,10 +2201,8 @@ async def upload_genomic_data(
             env_absent=os.environ.get("PHARMCAT_ABSENT_TO_REF"),
             env_unspecified=os.environ.get("PHARMCAT_UNSPECIFIED_TO_REF"),
         )
-        # Report CYP2D6 when its copy number was not measured. The form decides when it
-        # said anything, else the instance default; the answer is stored on the job, so
-        # the report follows what this upload chose even if the default changes later
-        # (app/reports/cyp2d6_copy_number_gate.override_requested reads it).
+        # The form's choice, else the instance default. Stored on the job, so a later
+        # change of the default does not change this run's report.
         eff_cyp2d6_without_cn = (
             parse_bool(report_cyp2d6_without_copy_number)
             if report_cyp2d6_without_copy_number is not None
@@ -2427,6 +2425,9 @@ async def run_demo(
             mtdna_enabled=mtdna_enabled,
             pharmcat_absent_to_ref="false",
             pharmcat_unspecified_to_ref="false",
+            # None: the instance default. Left out of this direct call it would be
+            # FastAPI's Form(None) object, which parses as False.
+            report_cyp2d6_without_copy_number=None,
             db=db,
         )
     finally:

@@ -1,27 +1,11 @@
-"""CYP2D6's verdict, withheld when the run could not measure copy number.
+"""CYP2D6's verdict is withheld when the run could not measure copy number.
 
-The other half of the AMP/CAP minimum set for CYP2D6. ``app/pharmcat/amp_tier1.py``
-covers its SNV alleles, against PharmCAT's ``uncalledHaplotypes``; AMP's Tier 1 for this
-gene also requires "interrogation of CYP2D6 gene duplications/multiplications", which is
-not an allele in that list and cannot be judged from it. So this gate asks PyPGx's own
-record instead: did its copy-number models run for CYP2D6.
-
-MEASURED, from CPIC's published frequency and activity tables (the working files are in
-~/zaropgx-validation/cyp2d6-copy-number): calling CYP2D6 from small variants alone puts
-the phenotype in the wrong activity-score band for about 1 person in 9, between about 1
-in 20 and 1 in 4 depending on biogeographic group. The two commonest directions are the
-two that matter most clinically -- an Ultrarapid Metabolizer printed as Normal
-(``*1/*1x2``, the codeine case behind the FDA's boxed warning) and an Intermediate
-printed as Normal (``*1/*5``, where the deletion leaves the other copy reading
-homozygous). PharmCAT's own authors decline this call for the same reason: "we do NOT
-recommend calling CYP2D6 from VCF", because copy number and structural variation are
-"beyond the scope of what can be called from SNPs or INDELs in a VCF file".
-
-THE OVERRIDE. ``REPORT_CYP2D6_WITHOUT_COPY_NUMBER`` keeps the call, for a user who knows
-what the call rests on. It never makes the report quieter: ``would_withhold`` still says
-there was something to withhold, and the report states the measured rate, because a
-silent fail-open is the exact hazard this gate exists to prevent.
+The reasoning is in app/reports/cyp2d6_copy_number_gate.py.
 """
+
+import asyncio
+import re
+from pathlib import Path
 
 import pytest
 
@@ -292,3 +276,28 @@ def test_the_tier_1_gate_keeps_its_own_clause():
     recs = [{"drug": "warfarin", "recommendation_genes": ["CYP2C9"]}]
     mark_recommendations_without_a_call(recs, ["CYP2C9"])
     assert "tier1_no_call_reason" not in recs[0]
+
+
+APP = Path(__file__).resolve().parents[1] / "app"
+
+
+def test_every_upload_option_checkbox_is_sent():
+    """The option checkboxes have no name, so only the upload script can send them."""
+    page = (APP / "templates" / "index.html").read_text(encoding="utf-8")
+    script = (APP / "static" / "js" / "GenomeDownloadProgress.js").read_text(
+        encoding="utf-8"
+    )
+    flags = re.findall(r'<input type="checkbox"[^>]*data-flag="([a-z0-9_]+)"', page)
+    assert "report_cyp2d6_without_copy_number" in flags
+    for flag in flags:
+        assert f"formData.append('{flag}'" in script, f"{flag} is never sent"
+
+
+def test_the_pypgx_switch_setting_survives_in_services_config(monkeypatch):
+    """A second "pypgx" entry in the dict replaced PYPGX_ENABLED with True."""
+    from app import main
+
+    monkeypatch.setattr(main, "PYPGX_ENABLED", False)
+    pypgx = asyncio.run(main.services_config())["services"]["pypgx"]
+    assert pypgx["enabled"] is False
+    assert pypgx["report_cyp2d6_without_copy_number"] is False
