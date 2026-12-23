@@ -64,21 +64,16 @@ nothing for PharmCAT or PyPGx: ZaroPGx genotypes every PharmCAT position itself,
 does not call a gene the reads (or the gVCF's reference blocks) do not cover. (A gVCF's
 MT-RNR1 still follows the first option, as above.)
 
-Under **PyPGx**, one option applies to every input that is not an alignment:
+Under **PyPGx**:
 
-- **Report CYP2D6 without copy number**: how many copies of CYP2D6 a sample carries
-  decides its phenotype as much as the gene's small variants do, and only an alignment
-  (BAM or CRAM, or a FASTQ once aligned) with whole-genome depth can show them. On every
-  other input, and on an alignment too thin to measure, CYP2D6 is not called, and the
-  report says so and what would resolve it. Measured against CPIC's published allele
-  frequencies, a CYP2D6 phenotype called from small variants alone falls in the wrong
-  activity-score band for about 1 person in 9: most often an ultrarapid metabolizer
-  reported as normal, because an extra copy cannot be seen, or an intermediate reported
-  as normal, because a whole-gene deletion leaves the other copy reading as homozygous.
-  PharmCAT does not call CYP2D6 from a VCF for the same reason. Turning this on shows
-  the call, with an alert stating what it rests on and this rate. A CYP2D6 call made
-  elsewhere and given to ZaroPGx is unaffected either way: whoever made it may have
-  measured copy number.
+- **Report CYP2D6 without copy number**: off by default. CYP2D6 is then called only
+  where the number of gene copies could be measured, which takes an alignment (BAM or
+  CRAM, or a FASTQ once aligned) at whole-genome depth; otherwise the report says it was
+  not called and what would resolve it. A call from small variants alone falls in the
+  wrong activity-score band for about 1 person in 9 (measured against CPIC's published
+  allele frequencies), most often because an extra or a deleted copy cannot be seen.
+  Turning this on shows such a call, with an alert. A CYP2D6 call made elsewhere and
+  given to ZaroPGx is not affected.
 
 The defaults of all these come from `.env` ({doc}`configuration`).
 

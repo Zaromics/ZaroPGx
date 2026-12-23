@@ -1,30 +1,17 @@
-"""Which gate withheld a gene's verdict -- asked once, for every surface.
+"""Whether a gate withheld a gene's verdict, for every surface that has to know.
 
-Two gates empty a gene's verdict, for different reasons: the AMP/CAP Tier 1 gate when
-the run could not assess an allele a clinical assay must assess
-(app/reports/tier1_gate.py), and the CYP2D6 copy-number gate when copy number was not
-measured (app/reports/cyp2d6_copy_number_gate.py). Each marks the row with its own key,
-because each owes the reader a different sentence.
-
-Every surface that has to know *whether* a verdict was withheld asks here instead of
-naming one key, which is what went wrong: the Executive Summary and the FHIR export were
-written against ``tier1_withheld`` alone, so the second gate's genes came back as calls
-on the page a reader sees first and went out of the bundle as a bare "Unknown". A third
-gate adds its key to MARKS and inherits every reader.
-
-The sentence for the bundle is NOT composed here. Each gate writes its own ``fhir_note``
-into its mark, as ``single_caller``, ``caller_disagreement`` and ``unlisted_flag``
-already do, so the reason stays with the code that knows it and cannot drift from what
-the page says.
+The AMP/CAP Tier 1 gate (tier1_gate.py) and the CYP2D6 copy-number gate
+(cyp2d6_copy_number_gate.py) each mark a row they empty with their own key, which holds
+the bundle's sentence as ``fhir_note``. Readers ask here rather than naming one key:
+the Executive Summary and the FHIR export named ``tier1_withheld`` alone, so the second
+gate's genes came back as calls. A new gate adds its key to MARKS.
 """
 
 from __future__ import annotations
 
 from typing import Any, List, Mapping, Optional, Sequence, Set
 
-#: Every mark that means "this row's verdict was withheld", in the order a row carrying
-#: more than one should be read: the Tier 1 gate runs first, so its reason is the first
-#: one that applied.
+#: In the order the gates run, so a row with two marks gives the first one's reason.
 MARKS = ("tier1_withheld", "cyp2d6_withheld")
 
 
@@ -47,7 +34,7 @@ def was_withheld(row: Any) -> bool:
 def gene_symbols(rows: Optional[Sequence[Any]]) -> Set[str]:
     """The genes whose verdict a gate withheld, upper-cased."""
     found = {
-        str((row or {}).get("gene") or "").strip().upper()
+        str(row.get("gene") or "").strip().upper()
         for row in rows or []
         if was_withheld(row)
     }

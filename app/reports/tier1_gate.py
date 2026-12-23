@@ -140,9 +140,7 @@ def withhold_inadequate_calls(
             "gene": symbol,
             "missing": list(verdict.missing),
             "citation": verdict.citation,
-            # What the exported genotype says instead of a bare "Unknown" (#267).
-            # Here, beside the page's reason, so the two cannot drift; the export
-            # renders whatever note the mark carries (app/reports/withheld.py).
+            # The bundle's sentence, rendered by app/reports/withheld.py.
             "fhir_note": bundle_note(verdict.missing),
         }
         withheld.append(symbol)
@@ -150,14 +148,8 @@ def withhold_inadequate_calls(
 
 
 def bundle_note(missing: Optional[Sequence[Any]]) -> str:
-    """Why the exported genotype has none, in the bundle's words.
-
-    A receiving system cannot tell a bare "Unknown" from a gene a tool tested and could
-    not call, and the two mean different things to whoever reads it next: this one says
-    the assay did not cover what a clinical test for the gene must cover, so a proper
-    genotyping test would still be informative. The alleles, as the page names them; not
-    the citation, which the page does not print either.
-    """
+    """The exported genotype's note (#267): the alleles that could not be assessed, as
+    the page names them. Without it a receiver sees only "Unknown"."""
     named = [str(name) for name in missing or [] if str(name or "").strip()]
     if not named:
         return ""
@@ -223,11 +215,8 @@ def mark_recommendations_without_a_call(
     PharmCAT's. ``tier1_no_call`` says the guidance no longer has a genotype under it
     and names the genes, for the template to render beside the row.
 
-    ``reason`` replaces the template's default clause, which states this gate's own
-    reason -- that the data could not assess an allele the minimum set names. A gene
-    withheld for something else says so instead: CYP2D6 for want of a copy-number
-    measurement (app/reports/cyp2d6_copy_number_gate.py), where "could not assess the
-    alleles" would name the wrong thing.
+    ``reason`` replaces the template's default clause (this gate's: alleles the data
+    could not assess); the CYP2D6 copy-number gate passes its own.
     """
     names = {str(gene or "").strip().upper() for gene in (withheld or []) if gene}
     if not names:

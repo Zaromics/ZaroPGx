@@ -979,15 +979,8 @@ class FHIRExportService:
                 }
             ]
 
-        # Why a gate emptied this gene's verdict -- the AMP/CAP Tier 1 gate, or the
-        # CYP2D6 copy-number gate. Without it the observation says only "Unknown",
-        # which a receiving system cannot tell from a gene a tool tested and could not
-        # call, and the two mean different things to whoever reads it next: this one
-        # says the assay did not cover what a clinical test for the gene must cover, so
-        # a proper genotyping test would still be informative. The report says it on the
-        # page; this says it in the bundle, in the gate's own words
-        # (app/reports/withheld.py), so a gate that withholds for a new reason is
-        # rendered here without this export learning what the reason was.
+        # Why a gate withheld this gene, in the gate's own words
+        # (app/reports/withheld.py). Without it the observation says only "Unknown".
         for withheld_note in withheld_notes(gene_data):
             observation.setdefault("note", []).append({"text": withheld_note})
 

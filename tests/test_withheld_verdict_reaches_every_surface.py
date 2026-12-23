@@ -1,20 +1,9 @@
 """A withheld verdict must be withheld on every surface, whichever gate withheld it.
 
-Two gates now empty a gene's verdict: the AMP/CAP Tier 1 gate, which marks the row
-`tier1_withheld` (app/reports/tier1_gate.py), and the CYP2D6 copy-number gate, which
-marks it `cyp2d6_withheld` (app/reports/cyp2d6_copy_number_gate.py). Three readers were
-written against the first mark alone and so did not see the second:
-
-- the Executive Summary, which prefers PharmCAT's calls-only TSV and so printed the
-  call the gate had just declined to report -- #254 again, on the install's default
-  settings (EXECSUM_USE_TSV=true in .env.example);
-- the exported genotype Observation, which said only "Unknown" with no note, the defect
-  #267 fixed for the other gate;
-- the medication Task's code (feat/fhir-medication-recommendation-codes), which is
-  covered by tests/test_fhir_recommendation_codes.py.
-
-So this asks the question of every withholding mark there is, rather than of the two
-that exist today.
+The Tier 1 gate marks a row ``tier1_withheld``; the CYP2D6 copy-number gate marks it
+``cyp2d6_withheld``. The Executive Summary (which prefers PharmCAT's calls-only TSV,
+EXECSUM_USE_TSV=true by default) and the exported genotype Observation read only the
+first, so these tests run over every withholding mark.
 """
 
 from __future__ import annotations
