@@ -151,9 +151,8 @@ def withheld_alert(rows: Optional[Sequence[Any]]) -> Optional[str]:
     return (
         f"<p>{CAUTION_SVG} <strong>CYP2D6 was not called: its copy number could not be "
         f"measured.</strong> A call from small variants alone would miss "
-        f"{escape(record['misses'])}: a deleted copy leaves the other reading as "
-        f"homozygous and an extra copy cannot be seen, so the result would read as "
-        f"normal. From small variants alone the genotype was "
+        f"{escape(record['misses'])}, any of which can change the phenotype. From small "
+        f"variants alone the genotype was "
         f"{escape(record['snv_diplotype'])}. An alignment (BAM or CRAM) with "
         f"whole-genome depth, or a CYP2D6 call from a laboratory that measured copy "
         f"number, would resolve it.</p>"
