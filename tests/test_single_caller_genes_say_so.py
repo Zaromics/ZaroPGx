@@ -77,7 +77,8 @@ def test_the_alert_states_the_limitation_once_for_both_genes():
     )
     assert "CYP2D6/CYP2D7 hybrid alleles" in text
     assert "CYP2A6/CYP2A7 hybrid alleles" in text
-    # The copy-arrangement finding was measured on CYP2D6 only.
+    # Both ways a call can be wrong at the right copy number, measured on CYP2D6 only.
+    assert text.count("allele assigned to a copy") == 1
     assert text.count("arrangement of copies") == 1
 
 

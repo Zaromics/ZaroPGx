@@ -18,13 +18,20 @@ question does not have to be re-argued from memory, as
   spelling out, because the obvious reading of them is wrong. PyPGx calls `*5` well: it
   had it right in six of the seven genomes that carry one (`*1/*5` twice, `*2/*5`,
   `*4/*5`, `*5/*29`, `*68+*4/*5`), and got tandems such as `*1/*36x2 + *10`, `*1/*4x2`
-  and `*2x2/*71` right too. Both structural misses have the **total copy number right**
-  and the copies assigned wrongly, so no depth threshold would catch either:
-  `*5/*36x2+*10x2` came back `*36 + *10/*36 + *10` (CNV state `Tandem2B`: four copies
-  split two and two instead of none and four) and `*10/*36x2` came back
-  `*10/*36 + *10` (`Tandem2A`: the second copy on that allele read as `*10`, not a
-  second `*36`). Both are the limits of PyPGx's CNV-state vocabulary. The third,
-  `*1/*21` as `*2/*21`, is a phasing error.
+  and `*2x2/*71` right too. Both structural misses have the **total copy number right**, so no depth
+  threshold would catch either, and they are different errors. `*5/*36x2+*10x2` came
+  back `*36 + *10/*36 + *10` (CNV state `Tandem2B`): the right four copies, split two
+  and two instead of none and four. `*10/*36x2` came back `*10/*36 + *10` (`Tandem2A`):
+  a **wrong copy**, the second `*36` read as `*10`. Short reads cannot see the first and
+  do see the second: `exon9_share.py` counts the copies with CYP2D7's exon 9, and
+  NA18565's reads rule our call out (0.205 measured, 0.20 for GeT-RM's, 0.40 for ours).
+  The third, `*1/*21` as `*2/*21`, is a phasing error.
+
+  **None of the three changes the report's advice.** Each is Intermediate Metabolizer
+  either way, and PharmCAT 3.5.1 gives the same guidance for our call and GeT-RM's on
+  every drug. Only NA18565's activity score moves, 0.25 to 0.5. The same miscount
+  beside a normal allele would matter: `*1/*36x2` scores 1.0, Intermediate, and
+  `*1/*36+*10` scores 1.25, Normal. None of the 31 genomes carries one.
 - **3** are NUDT15, where PharmCAT 3.4 has no `*2` definition and so calls every `*2`
   carrier `*3`.
 - the rest are single calls spread over CYP2B6, CYP4F2, CYP1A2, NAT2, UGT2B15, HLA-B
