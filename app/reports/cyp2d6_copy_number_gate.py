@@ -210,6 +210,15 @@ def withhold_cyp2d6_without_copy_number(
             "gene": GENE,
             "snv_diplotype": snv_diplotype,
             "misses": _MISSES,
+            # The bundle's words, beside the page's, so they cannot drift
+            # (app/reports/withheld.py renders it).
+            "fhir_note": (
+                f"No genotype is reported: {NO_CALL_REASON}, and a call from small "
+                f"variants alone would miss {_MISSES}. AMP/CAP's minimum allele set "
+                f"for CYP2D6 includes interrogating gene duplications. An alignment "
+                f"with whole-genome depth, or a CYP2D6 call from a laboratory that "
+                f"measured copy number, would resolve it."
+            ),
         }
         withheld = True
     return withheld

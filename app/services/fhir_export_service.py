@@ -20,6 +20,7 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy.orm import Session
 
 from app.reports.actionable import actionable_genes
+from app.reports.withheld import notes as withheld_notes
 from app.services.fhir import (
     input_method,
     report_data,
@@ -978,33 +979,17 @@ class FHIRExportService:
                 }
             ]
 
-        # Why the AMP/CAP Tier 1 gate emptied this gene's verdict
-        # (app/reports/tier1_gate.py). Without it the observation says only
-        # "Unknown", which a receiving system cannot tell from a gene a tool tested
-        # and could not call -- and the two mean different things to whoever reads
-        # it next: this one says the assay did not cover what a clinical test for
-        # this gene must cover, so a proper genotyping test would still be
-        # informative. The report says it on the page; this says it in the bundle.
-        # The alleles, as the page names them; not the citation, which the page
-        # does not print either.
-        withheld = gene_data.get("tier1_withheld")
-        if isinstance(withheld, dict):
-            missing = [
-                _text(name) for name in withheld.get("missing") or [] if _text(name)
-            ]
-            if missing:
-                observation.setdefault("note", []).append(
-                    {
-                        "text": (
-                            "No genotype is reported: this run could not assess "
-                            + ", ".join(missing)
-                            + ", which the AMP/CAP minimum allele set for this gene "
-                            "includes. A reference result would rest on positions the "
-                            "data does not cover, which reads as a normal result "
-                            "rather than as an untested one."
-                        )
-                    }
-                )
+        # Why a gate emptied this gene's verdict -- the AMP/CAP Tier 1 gate, or the
+        # CYP2D6 copy-number gate. Without it the observation says only "Unknown",
+        # which a receiving system cannot tell from a gene a tool tested and could not
+        # call, and the two mean different things to whoever reads it next: this one
+        # says the assay did not cover what a clinical test for the gene must cover, so
+        # a proper genotyping test would still be informative. The report says it on the
+        # page; this says it in the bundle, in the gate's own words
+        # (app/reports/withheld.py), so a gate that withholds for a new reason is
+        # rendered here without this export learning what the reason was.
+        for withheld_note in withheld_notes(gene_data):
+            observation.setdefault("note", []).append({"text": withheld_note})
 
         # A variant no allele definition lists, predicted to stop or damage the
         # protein (app/reports/unlisted.py): the genotype does not account for it.

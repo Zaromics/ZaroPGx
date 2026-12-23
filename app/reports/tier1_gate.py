@@ -140,9 +140,34 @@ def withhold_inadequate_calls(
             "gene": symbol,
             "missing": list(verdict.missing),
             "citation": verdict.citation,
+            # What the exported genotype says instead of a bare "Unknown" (#267).
+            # Here, beside the page's reason, so the two cannot drift; the export
+            # renders whatever note the mark carries (app/reports/withheld.py).
+            "fhir_note": bundle_note(verdict.missing),
         }
         withheld.append(symbol)
     return withheld
+
+
+def bundle_note(missing: Optional[Sequence[Any]]) -> str:
+    """Why the exported genotype has none, in the bundle's words.
+
+    A receiving system cannot tell a bare "Unknown" from a gene a tool tested and could
+    not call, and the two mean different things to whoever reads it next: this one says
+    the assay did not cover what a clinical test for the gene must cover, so a proper
+    genotyping test would still be informative. The alleles, as the page names them; not
+    the citation, which the page does not print either.
+    """
+    named = [str(name) for name in missing or [] if str(name or "").strip()]
+    if not named:
+        return ""
+    return (
+        "No genotype is reported: this run could not assess "
+        + ", ".join(named)
+        + ", which the AMP/CAP minimum allele set for this gene includes. A reference "
+        "result would rest on positions the data does not cover, which reads as a "
+        "normal result rather than as an untested one."
+    )
 
 
 def withheld_alert(rows: Optional[Sequence[Any]], max_listed: int = 8) -> Optional[str]:

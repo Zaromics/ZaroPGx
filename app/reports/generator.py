@@ -127,6 +127,7 @@ from app.reports.tier1_gate import (
     withheld_alert,
     withhold_inadequate_calls,
 )
+from app.reports.withheld import was_withheld as verdict_was_withheld
 from app.services.pharmcat_data_service import PharmCATDataService
 from app.utils.env import env_flag
 from app.utils.literature import format_literature_references
@@ -1828,15 +1829,15 @@ def summary_rows(tsv_rows, diplotypes) -> List[Dict[str, Any]]:
     )
     rows = []
     for gene in panel:
-        # A gene the AMP/CAP Tier 1 gate withheld (tier1_gate.withhold_inadequate_calls
-        # marks the gene row) must not come back from the TSV. The summary is built from
+        # A gene whose verdict either gate withheld (app/reports/withheld.py reads
+        # both marks) must not come back from the TSV. The summary is built from
         # PharmCAT's calls-only table, which still carries the call the gate declined to
         # report, and this function prefers the TSV for any gene it carries -- so the
         # page a reader sees first printed a verdict the gene table, the Alerts box and
         # the FHIR bundle all said was not reported. Reading the marker here, rather
         # than pruning the TSV rows where the gate runs, is one mechanism instead of two:
         # a later withholding reason cannot forget to prune.
-        withheld = bool((genes.get(gene) or {}).get("tier1_withheld"))
+        withheld = verdict_was_withheld(genes.get(gene))
         if gene in tsv and not withheld:
             row = tsv[gene]
             diplotype = (
@@ -4632,10 +4633,10 @@ def generate_report(
     try:
         cyp2d6_override = cyp2d6_override_requested(job_metadata)
         cyp2d6_no_cn = genes_without_copy_number(pypgx_results)
-        cyp2d6_withheld = withhold_cyp2d6_without_copy_number(
+        cyp2d6_was_withheld = withhold_cyp2d6_without_copy_number(
             data.get("genes", []), cyp2d6_no_cn, override=cyp2d6_override
         )
-        if cyp2d6_withheld:
+        if cyp2d6_was_withheld:
             cyp2d6_marked = mark_recommendations_without_a_call(
                 template_recommendations, ["CYP2D6"], cyp2d6_no_call_reason
             )
