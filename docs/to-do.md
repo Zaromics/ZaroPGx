@@ -692,17 +692,12 @@ Open:
   do (decided Oct 2026). Open: codes for G6PD's terms and the hedged calls, if LOINC or the
   IG adds them.
 - [DONE Dec 2026, feat/fhir-medication-recommendation-codes] A medication Task
-  carries ClinPGx's three prescribing tags as inputs when the recommendation has
-  `alternate_drug`, `dosing_information`, and `other_prescribing_guidance` as real
-  booleans (system `https://zaropgx.org/fhir/CodeSystem/clinpgx-prescribing-tag`).
-  A LOINC `Task.code` is added only from a reviewed ZaroPGx mapping in
-  `config/medication_recommendation_codes.json` that matches the recommendation
-  text. A recommendation with no reviewed row stays uncoded, and so does one
-  whose every gene had its verdict withheld. CPIC's API flags (`dosinginformation`,
-  `alternatedrugavailable`, `otherprescribingguidance`) were empty — false on
-  every one of its 2,159 recommendations (checked 2026-12-14), including the
-  1,178 whose text says to avoid the drug or consider an alternative — and are
-  not the source.
+  carries ClinPGx's three prescribing tags as inputs, and a LOINC `Task.code` only
+  where a reviewed row in `config/medication_recommendation_codes.json` matches the
+  recommendation sentence; one whose every gene was withheld stays uncoded. CPIC's
+  API flags are not the source: they were false on all 2,159 recommendations
+  (checked 2026-12-14), including the 1,178 whose text says to avoid the drug or
+  consider an alternative.
 - [DONE Nov 2026, feat/fhir-rxnorm-drugs] Drugs carry RxNorm codes
   (`config/rxnorm_drugs.json`); rebuild it with `scripts/build_rxnorm_drugs.py` on every
   PharmCAT bump.

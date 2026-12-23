@@ -618,9 +618,7 @@ class PharmCATDataService:
             if guideline_source:
                 recommendation_entry["guideline_source"] = guideline_source
 
-            # After the entry is built, before the empty-value filter. That
-            # filter keeps False (it drops only None and ""), so a false tag
-            # survives.
+            # The empty-value filter below keeps False.
             recommendation_entry.update(prescribing_tags(annotation))
 
             # Clean up empty values

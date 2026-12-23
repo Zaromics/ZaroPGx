@@ -1,13 +1,9 @@
-"""Plain-text key for a medication recommendation.
+"""LOINC codes for medication recommendations, from a reviewed map.
 
-The key is the sentence the report already carries. HTML entities are
-unescaped, the ends are stripped, and every whitespace run becomes one space.
-Guideline HTML becomes that same sentence. ``plain_text_from_html`` unescapes
-the jar HTML once. ``code_for`` unescapes the report sentence the same way
-and does not unescape that HTML again.
-
-``code_for`` returns a LOINC answer only when a reviewed row's normalized text
-is that same sentence. The shipped map is ``config/medication_recommendation_codes.json``.
+``code_for`` answers only when a reviewed row of
+``config/medication_recommendation_codes.json`` holds the recommendation's sentence,
+compared with entities unescaped and whitespace collapsed. ``plain_text_from_html``
+turns the PharmCAT jar's guidance HTML into the same sentence, for building the map.
 """
 
 from __future__ import annotations
@@ -18,6 +14,8 @@ import re
 from functools import lru_cache
 from html import unescape
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 _BREAK_TAGS = ("<br>", "</p>", "</li>", "</ol>", "</ul>")
 _REMAINING_TAG = re.compile(r"<[^>]*>")
@@ -42,8 +40,6 @@ def plain_text_from_html(html: str) -> str:
     text = _REMAINING_TAG.sub("", text)
     return normalize_recommendation_text(unescape(text))
 
-
-logger = logging.getLogger(__name__)
 
 TABLE = (
     Path(__file__).resolve().parents[3]

@@ -304,13 +304,8 @@ def prescribing_changes(annotation: Any) -> List[str]:
 
 
 def prescribing_tags(annotation: Any) -> Dict[str, bool]:
-    """ClinPGx's three prescribing tags, copied through as booleans.
-
-    Empty unless all three annotation fields are real bools. A string such
-    as ``"false"`` is not a tag, and a missing field is not invented as
-    false. The all-clear rule is not applied: ``prescribing_changes`` may
-    return nothing for an all-clear annotation while these booleans stay,
-    including ``False``.
+    """ClinPGx's three prescribing tags as booleans; nothing unless all three are
+    real bools. Unlike ``prescribing_changes``, an all-clear annotation keeps them.
     """
     if not isinstance(annotation, dict):
         return {}

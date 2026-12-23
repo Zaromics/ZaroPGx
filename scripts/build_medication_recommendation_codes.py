@@ -156,15 +156,15 @@ def _alternate_only(tags: dict[str, bool] | None) -> bool:
     )
 
 
-def _map_ids(entry: dict) -> frozenset:
-    raw = entry.get("recommendation_ids", [])
+def _entry_ids(entry: dict) -> list:
+    raw = entry.get("recommendation_ids")
     if raw is None:
-        raw = []
+        return []
     if not isinstance(raw, list):
         raise ValueError(
             "medication recommendation code entry recommendation_ids must be a list"
         )
-    return frozenset(raw)
+    return list(raw)
 
 
 def _row_from_group(text: str, group: dict, map_status: str | None) -> dict:
@@ -187,20 +187,13 @@ def _row_from_group(text: str, group: dict, map_status: str | None) -> dict:
 
 
 def _retired_row(entry: dict) -> dict:
-    raw = entry.get("recommendation_ids", [])
-    if raw is None:
-        raw = []
-    if not isinstance(raw, list):
-        raise ValueError(
-            "medication recommendation code entry recommendation_ids must be a list"
-        )
     return {
         "text": normalize_recommendation_text(entry["text"]),
         "count": 0,
         "sources": [],
         "drugs": [],
         "populations": [],
-        "recommendation_ids": list(raw),
+        "recommendation_ids": _entry_ids(entry),
         "alternate_only": False,
         "map_status": "retired",
     }
@@ -223,7 +216,7 @@ def queue_rows(guidance: dict, map_entries: list) -> list[dict]:
     for text, group in groups:
         entries = by_text.get(text, [])
         group_ids = frozenset(group["ids"])
-        differs = any(_map_ids(entry) != group_ids for entry in entries)
+        differs = any(frozenset(_entry_ids(entry)) != group_ids for entry in entries)
         if entries and not differs:
             continue
         rows.append(_row_from_group(text, group, "ids-changed" if differs else None))
@@ -319,14 +312,6 @@ def _queue_out(raw: str) -> Path:
     return target
 
 
-def _alternative_only_row(row: dict) -> bool:
-    return (
-        row.get("alternateDrugAvailable") is True
-        and row.get("dosingInformation") is False
-        and row.get("otherPrescribingGuidance") is False
-    )
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=(
@@ -368,7 +353,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(text, file=sys.stderr)
                 return 1
         if args.alternative_only:
-            rows = [row for row in rows if _alternative_only_row(row)]
+            rows = [row for row in rows if row["alternate_only"]]
         payload = json.dumps(rows, indent=2, ensure_ascii=False) + "\n"
         if args.out:
             path = _queue_out(args.out)

@@ -52,6 +52,17 @@ def _every_gene_withheld(
     return bool(symbols) and symbols <= withheld_genes
 
 
+#: ClinPGx's prescribing tags: the recommendation's key, the tag code, its display.
+_PRESCRIBING_TAGS = (
+    ("alternate_drug", "alternate-drug", "ClinPGx tag: alternate drug"),
+    ("dosing_information", "dosing-information", "ClinPGx tag: dosing information"),
+    (
+        "other_prescribing_guidance",
+        "other-prescribing-guidance",
+        "ClinPGx tag: other prescribing guidance",
+    ),
+)
+
 _TRUTHY = frozenset({"1", "true", "yes", "on"})
 
 
@@ -1723,13 +1734,9 @@ class FHIRExportService:
         )
         classification = _text(recommendation.get("classification"))
 
-        # The profile binds Task.code (required) to LOINC's medication usage
-        # suggestions (LL4049-4: consider alternative, decrease dose, ...).
-        # A code is set only when code_for matches a reviewed row for this
-        # exact sentence. Choosing one by reading the guideline's text would
-        # invent it; it said "Recommendation for <drug>" in a code system with
-        # no such code. The drug is the medication-assessed input, the guidance
-        # the description.
+        # The profile requires Task.code from LOINC's medication usage suggestions
+        # (LL4049-4). It is set only for a reviewed sentence (code_for): choosing one
+        # by reading the guideline's text would invent it.
         task = {
             "resourceType": "Task",
             "id": task_id,
@@ -1772,21 +1779,11 @@ class FHIRExportService:
                 }
             )
 
-        # ClinPGx's three prescribing tags. All three keys, each a real bool:
-        # a missing key or a string such as "false" exports nothing, and false
-        # is not invented.
-        tag_keys = (
-            "alternate_drug",
-            "dosing_information",
-            "other_prescribing_guidance",
-        )
-        tag_codings = (
-            ("alternate-drug", "ClinPGx tag: alternate drug"),
-            ("dosing-information", "ClinPGx tag: dosing information"),
-            ("other-prescribing-guidance", "ClinPGx tag: other prescribing guidance"),
-        )
-        if all(isinstance(recommendation.get(key), bool) for key in tag_keys):
-            for key, (code, display) in zip(tag_keys, tag_codings):
+        # All three tags or none; a missing one is not read as false.
+        if all(
+            isinstance(recommendation.get(key), bool) for key, _, _ in _PRESCRIBING_TAGS
+        ):
+            for key, code, display in _PRESCRIBING_TAGS:
                 task["input"].append(
                     {
                         "type": {
@@ -1802,10 +1799,8 @@ class FHIRExportService:
                     }
                 )
 
-        # A reviewed sentence is not a call. Where every gene the recommendation
-        # rests on had its verdict withheld, the report says the guidance has no
-        # genotype under it, and the Task stays uncoded. One gene that still has
-        # a call is enough to keep the code, as the report keeps the guidance.
+        # A reviewed sentence is not a call: no code where every gene behind it was
+        # withheld.
         call_withheld = _every_gene_withheld(
             recommendation, drug_genes, withheld_genes or set()
         )
