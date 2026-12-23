@@ -3,6 +3,11 @@
  "loinc_version": "2.83",
  "built": "2026-12-22",
  "source": "ZaroPGx reviewed mappings of recommendation text to LOINC LL4049-4. Not a ClinPGx or LOINC publication.",
+ "review": {
+  "signed_off": "2026-12-22",
+  "signed_off_by": "the ZaroPGx project owner",
+  "scope": "The entries below as they stand on this date: 21 coded to LA26421-0 and 76 rejected, each carrying its own rationale. The owner was told, before signing off, that the status and rationale of every row were a model's judgment until they said otherwise. This does not sign off the mapping rule in general: an entry added or changed after this date is unreviewed until the owner looks at it again, and scripts/build_medication_recommendation_codes.py is what lists those rows."
+ },
  "entries": [
   {
    "text": "Select alternative drug not predominantly metabolized by CYP2D6 (i.e., granisetron).",
