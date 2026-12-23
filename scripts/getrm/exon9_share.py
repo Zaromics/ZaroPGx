@@ -16,14 +16,7 @@ them: *2, *10 and many other alleles carry CYP2D7's base there without a convers
 
 It counts copies. It cannot say which chromosome a copy is on.
 
-What it found, 2026-12-23, on the 31 GeT-RM genomes with a scored CYP2D6 call: the reads
-fit GeT-RM's genotype in all 31, none was ambiguous, and ZaroPGx's call is ruled out in
-one. NA18565 measures 0.205 from 176 reads, where GeT-RM's *10/*36x2 predicts 0.20 and
-our *10/*36+*10 predicts 0.40, 5 standard errors away. NA18545, our other structural
-miss, holds the same copies either way (0.33) and is left undecided.
-
-The interval is 99.9%, not 95%: over 31 genomes 95% rules out one or two right calls by
-chance, and did (NA18861 *5/*29, 2.0 standard errors out, a call GeT-RM and we share).
+Results on the GeT-RM genomes are in caller-augmentation.md.
 
 Needs pysam, which the pypgx image has:
 
