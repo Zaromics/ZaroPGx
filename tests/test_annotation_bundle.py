@@ -414,6 +414,17 @@ def test_a_remote_range_returns_what_tabix_does(bundle, monkeypatch):
     assert len(asked) == 1 and asked[0][0] > 0
 
 
+def test_a_range_is_inflated_as_it_is_read(bundle, monkeypatch):
+    """A gnomAD range held whole took 3 GB against the downloader's 2 GB limit."""
+    entry, _ = _served(monkeypatch, bundle)
+    inflated, real = [], bundle.zlib.decompress
+    monkeypatch.setattr(
+        bundle.zlib, "decompress", lambda *a: inflated.append(1) or real(*a)
+    )
+    next(iter(bundle.remote_records("u", entry, [(1, 6_000_000)])))
+    assert len(inflated) == 1
+
+
 def test_spans_across_blocks_and_bins_miss_nothing(bundle, monkeypatch):
     entry, _ = _served(monkeypatch, bundle)
     assert _positions(bundle, entry, [(1, 6_000_000)]) == [
