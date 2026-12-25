@@ -59,6 +59,18 @@ def test_the_withheld_row_keeps_what_the_small_variants_did_say():
     assert rows[0]["cyp2d6_withheld"]["snv_diplotype"] == "*1/*4"
 
 
+def test_the_genotype_keeps_the_count_of_positions_read_as_reference():
+    """NA12878's public exome: *1/*1 from a sample that is *3/*68+*4, with most
+    positions unread. Both places that repeat the genotype have to say so."""
+    unread = (
+        "69 of 121 positions had no reads in the alignment and were read as reference"
+    )
+    rows = [_row(positions_note=unread)]
+    withhold_cyp2d6_without_copy_number(rows, ["CYP2D6"])
+    assert f"the genotype was *1/*1 ({unread})." in rows[0]["no_call_note"]
+    assert f"the genotype was *1/*1 ({unread})." in withheld_alert(rows)
+
+
 def test_a_call_with_copy_number_is_left_exactly_as_it_is():
     """A whole-genome alignment: PyPGx's models ran, so CYP2D6 is not in the list."""
     rows = [_row(diplotype="*3/*68+*4")]

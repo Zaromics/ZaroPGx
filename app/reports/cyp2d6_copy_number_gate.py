@@ -113,6 +113,10 @@ def withhold_cyp2d6_without_copy_number(
     for row in found:
         # A row that holds a call has one of these. Read before the keys are cleared.
         genotype = str(row.get("diplotype_display") or row.get("diplotype"))
+        # PyPGx's count of positions it read as reference for want of data. A row with
+        # no diplotype stops showing it, so it stays with the genotype repeated here.
+        if row.get("positions_note"):
+            genotype = f"{genotype} ({row['positions_note']})"
         for key in _CALL_KEYS:
             if key in row:
                 row[key] = ""
