@@ -249,7 +249,9 @@ def card_standing(
 def _and(names: Sequence[str]) -> str:
     """ "A", "A and B", "A, B and C"."""
     names = list(names)
-    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+    if len(names) < 2:
+        return "".join(names)
+    return f"{', '.join(names[:-1])} and {names[-1]}"
 
 
 def has_own_text(rec: Mapping[str, Any]) -> bool:
@@ -287,8 +289,9 @@ def counted(rec: Mapping[str, Any], stands: Mapping[str, Any], names: Any) -> bo
     """Whether the page counts this recommendation's changes for the called genes:
     its standing allows it (``counts``), some change is one of theirs rather than a
     withheld gene's, and a "chosen" card that changes nothing is not read as no
-    change. The one rule behind the network, the charts, the actionable findings and
-    the bundle's codes."""
+    change. The one rule behind the network, the charts and the bundle's codes;
+    ``actionable.actionable_genes`` applies it through ``_picked_by`` and its own
+    per-gene skip."""
     if not stands.get("counts"):
         return False
     changes = rec.get("prescribing_changes")

@@ -511,6 +511,24 @@ def test_a_counted_note_names_the_genes_it_was_looked_up_with_and_reads_plainly(
     assert "normal result for CYP2D6," in withheld.note_for(stands)
 
 
+def test_the_page_and_the_note_name_the_same_genes_the_card_was_looked_up_with():
+    card = _rec(
+        ["CYP2D6", "CYP2C19", "TPMT"],
+        drug="azathioprine",
+        conditions=[_D6_NM, _TPMT_PM],
+        prescribing_changes=["alternative drug"],
+        change_genes=["TPMT"],
+    )
+    rows = [_withheld_row("CYP2D6"), _withheld_row("CYP2C19"), _called_row("TPMT")]
+    _mark([card], rows)
+    # No CYP2C19 result was looked up, so neither says a normal one was.
+    assert "a normal result for CYP2D6, which" in card["chosen_with_withheld_tail"]
+    (stands,) = withheld.card_standing(
+        [("azathioprine", card)], withheld.reasons(rows), withheld.called_genes(rows)
+    )
+    assert "a normal result for CYP2D6, which" in withheld.note_for(stands)
+
+
 def test_the_page_and_the_bundle_count_a_card_by_one_rule():
     """A card whose only change gene is withheld is left out even where the result it
     was looked up with was normal; the bundle's Task must not keep a code the page

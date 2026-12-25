@@ -235,7 +235,10 @@ def mark_recommendations_without_a_call(
             rec["chosen_with_withheld"] = stands["genes"]
             rec["chosen_with_withheld_reason"] = stands["reason"]
             rec["chosen_with_withheld_tail"] = chosen_tail(
-                stands["genes"], stands["called"], stands["counts"], "the advice below"
+                stands.get("looked_up") or stands["genes"],
+                stands["called"],
+                stands["counts"],
+                "the advice below",
             )
         else:
             rec["tier1_no_call"] = stands["genes"]
