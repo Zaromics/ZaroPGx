@@ -456,11 +456,16 @@ Open:
   so the distinction cannot drift. Reading the primaries paid for itself twice: a
   secondary summary had omitted CYP2D6 `*41`, and NUDT15's Tier 1 is `*3` alone where
   `*2` is the better-known name and is Tier 2.
-- **CYP2D6 adequacy does not cover copy number.** AMP's CYP2D6 Tier 1 also requires
-  interrogating gene duplications/multiplications, which is not an allele in
-  `uncalledHaplotypes` and cannot be judged from it. "Adequate" for CYP2D6 therefore
-  means its SNV alleles only; `app/reports/copy_number.py` carries the rest, and the two
-  statements must stay separate.
+- [DONE Dec 2026, feat/cyp2d6-copy-number-gate] **CYP2D6 adequacy now covers copy
+  number.** AMP's CYP2D6 Tier 1 also requires duplications to be interrogated, which
+  `uncalledHaplotypes` cannot show, so `app/reports/cyp2d6_copy_number_gate.py`
+  withholds the verdict where PyPGx's copy-number models did not run: every VCF, gVCF,
+  panel and chip report, and an alignment too thin to measure. A call from small variants
+  alone is in the wrong activity-score band for about 1 person in 9 (CPIC's frequency
+  and activity tables). Gating only where copy number could change the band was rejected:
+  it could in 93.5% of the diplotypes callable that way. A call made elsewhere and given
+  to ZaroPGx is unaffected, and `REPORT_CYP2D6_WITHOUT_COPY_NUMBER` keeps the call, with
+  the rate stated. Ships in 0.4.9.
 - **TPMT/NUDT15: the Tier 1 set stands; PharmCAT's TPMT phenotypes lag CPIC.** The 2025
   CPIC thiopurine update (published Jan 2026) revises allele function and dosing, not
   AMP's allele selection, and AMP has published nothing newer than its 2022 report.

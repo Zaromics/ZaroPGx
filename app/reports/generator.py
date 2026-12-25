@@ -14,7 +14,7 @@ import struct
 import uuid
 import zlib
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Collection, Dict, List, Mapping, Optional, Tuple
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup, escape
@@ -62,6 +62,7 @@ from app.pharmcat.pharmcat_messages import (
     drug_messages,
     gene_message_lines,
     gene_messages,
+    names_a_call,
 )
 from app.pharmcat.report_json import (
     PHARMCAT_REFERENCE_LABEL,
@@ -77,6 +78,7 @@ from app.reports import (
     rarity,
     read_phase,
     single_caller,
+    stored_data,
     unlisted,
 )
 from app.reports.alt_locus import (
@@ -98,6 +100,15 @@ from app.reports.copy_number import (
     why_not_assessed,
 )
 from app.reports.credits import CreditRun, ref_numbers, report_credits
+from app.reports.cyp2d6_copy_number_gate import note_override as cyp2d6_note_override
+from app.reports.cyp2d6_copy_number_gate import (
+    overridden_alert as cyp2d6_overridden_alert,
+)
+from app.reports.cyp2d6_copy_number_gate import (
+    override_requested as cyp2d6_override_requested,
+)
+from app.reports.cyp2d6_copy_number_gate import withheld_alert as cyp2d6_withheld_alert
+from app.reports.cyp2d6_copy_number_gate import withhold_cyp2d6_without_copy_number
 from app.reports.evidence import classify_evidence
 from app.reports.implications import row_implication, table_implication
 from app.reports.marks import CAUTION_SVG, INFO_SVG, TYPED_CAUTION, TYPED_MARKS
@@ -117,6 +128,11 @@ from app.reports.tier1_gate import (
     withheld_alert,
     withhold_inadequate_calls,
 )
+from app.reports.withheld import called_genes, card_key, gene_options
+from app.reports.withheld import gene_symbols as withheld_symbols
+from app.reports.withheld import pharmcat_files_alert
+from app.reports.withheld import reasons as withheld_reasons
+from app.reports.withheld import was_withheld as verdict_was_withheld
 from app.services.pharmcat_data_service import PharmCATDataService
 from app.utils.env import env_flag
 from app.utils.literature import format_literature_references
@@ -1320,6 +1336,7 @@ def attach_pharmcat_messages(
         for row in genes or []
         if isinstance(row, dict) and gene_was_called(row.get("diplotype"))
     }
+    withheld = withheld_symbols(genes)
 
     def kept(entries):
         """Each gene's strand footnote is said once for all of them (``strand``),
@@ -1337,8 +1354,24 @@ def attach_pharmcat_messages(
             out.append(entry)
         return out
 
-    by_gene = {g: kept(e) for g, e in gene_messages(report, positions_stated).items()}
-    by_drug = {d: kept(e) for d, e in drug_messages(report, positions_stated).items()}
+    def of_no_withheld_call(entries, gene=""):
+        """A withheld gene's notes that name its call or an allele of it are left
+        out; what they say of its positions and risks stays."""
+        return [
+            entry
+            for entry in entries
+            if str(entry.get("gene") or gene).strip().upper() not in withheld
+            or not names_a_call(entry)
+        ]
+
+    by_gene = {
+        g: of_no_withheld_call(kept(e), g)
+        for g, e in gene_messages(report, positions_stated).items()
+    }
+    by_drug = {
+        d: of_no_withheld_call(kept(e))
+        for d, e in drug_messages(report, positions_stated).items()
+    }
     extra["strand"].sort()
     for row in genes or []:
         if isinstance(row, dict):
@@ -1818,16 +1851,20 @@ def summary_rows(tsv_rows, diplotypes) -> List[Dict[str, Any]]:
     )
     rows = []
     for gene in panel:
-        # A gene the AMP/CAP Tier 1 gate withheld (tier1_gate.withhold_inadequate_calls
-        # marks the gene row) must not come back from the TSV. The summary is built from
-        # PharmCAT's calls-only table, which still carries the call the gate declined to
-        # report, and this function prefers the TSV for any gene it carries -- so the
-        # page a reader sees first printed a verdict the gene table, the Alerts box and
-        # the FHIR bundle all said was not reported. Reading the marker here, rather
-        # than pruning the TSV rows where the gate runs, is one mechanism instead of two:
-        # a later withholding reason cannot forget to prune.
-        withheld = bool((genes.get(gene) or {}).get("tier1_withheld"))
-        if gene in tsv and not withheld:
+        # PharmCAT's calls-only TSV still carries a call a gate withheld, and this
+        # function prefers the TSV, so the gene row's mark is read here
+        # (app/reports/withheld.py).
+        withheld = verdict_was_withheld(genes.get(gene))
+        # /reprocess-report runs PharmCAT again without the outside calls: its row
+        # has no call while the first run's TSV, beside it, still states one. A
+        # placeholder row, with no call_source, says nothing either way.
+        row = genes.get(gene) or {}
+        stale = (
+            str((tsv.get(gene) or {}).get("outside_call")).lower() == "yes"
+            and bool(row.get("call_source"))
+            and not gene_was_called(row.get("diplotype"))
+        )
+        if gene in tsv and not withheld and not stale:
             row = tsv[gene]
             diplotype = (
                 row.get("diplotype_display") or row.get("rec_lookup_diplotype") or ""
@@ -3452,6 +3489,48 @@ def label_conditional_recommendations(recommendations: List[Dict[str, Any]]) -> 
             rec["applies_if"] = _applies_if(sorted(mine))
 
 
+def drop_withheld_conditions(
+    recommendations: List[Dict[str, Any]], withheld: Collection[str]
+) -> None:
+    """Rewrite "applies_if" without the genes a gate withheld: it was written before
+    the gates ran and names their candidate calls. Where a card's text was written for
+    only some of one's results, say it depends on that result, naming none."""
+    if not withheld:
+        return
+    recs = [rec for rec in recommendations if isinstance(rec, dict)]
+    pairs = [(rec.get("drug"), rec) for rec in recs]
+    options = gene_options(pairs)
+    cards: Dict[tuple, list] = {}
+    for drug, rec in pairs:
+        cards.setdefault(card_key(drug, rec), []).append((drug, rec))
+    mine = {key: gene_options(card) for key, card in cards.items()}
+    chose: List[List[str]] = []
+    for drug, rec in pairs:
+        rec.pop("applies_if", None)
+        conditions = rec.get("conditions") or []
+        card = mine[card_key(drug, rec)]
+        depends = []
+        for gene, _, _ in conditions:
+            key = (drug, rec.get("guideline_source") or "General", str(gene).upper())
+            if str(gene).upper() in withheld and card[key] != options[key]:
+                depends.append(str(gene))
+        chose.append(depends)
+        rec["conditions"] = [
+            condition
+            for condition in conditions
+            if str(condition[0]).upper() not in withheld
+        ]
+    label_conditional_recommendations(recs)
+    for rec, genes in zip(recs, chose):
+        if genes:
+            depends = " and ".join(
+                f"a particular {gene} result, which is not called" for gene in genes
+            )
+            rec["applies_if"] = " and ".join(
+                filter(None, [rec.get("applies_if"), depends])
+            )
+
+
 def _applies_if(
     condition_sets: List[Tuple[Tuple[str, str, Tuple[str, ...]], ...]],
 ) -> str:
@@ -3741,7 +3820,7 @@ def generate_report(
             logger.info(
                 f"Attempting to get PharmCAT data from database for job {job_id}"
             )
-            pharmcat_service = PharmCATDataService(db_session)
+            pharmcat_service = PharmCATDataService(db_session, gated=False)
             data = pharmcat_service.get_pharmcat_data_for_workflow(job_id)
             if data:
                 logger.info(
@@ -4185,6 +4264,7 @@ def generate_report(
                             "rec_lookup_diplotype": diplotype_str,  # Use fallback value
                             "rec_lookup_phenotype": phenotype_str,
                             "rec_lookup_activity_score": activity,
+                            "outside_call": row.get("outside_call"),
                             **{
                                 key: value
                                 for key, value in (
@@ -4589,24 +4669,69 @@ def generate_report(
             data.get("genes", []), pharmcat_report
         )
         if tier1_withheld:
-            marked = mark_recommendations_without_a_call(
-                template_recommendations, tier1_withheld
-            )
             tier1_alert = withheld_alert(data.get("genes", []))
             if tier1_alert:
                 workflow_warnings.append(tier1_alert)
             logger.info(
-                "AMP/CAP Tier 1 incomplete, verdict withheld for %d gene(s): %s; "
-                "%d recommendation(s) left without a call",
+                "AMP/CAP Tier 1 incomplete, verdict withheld for %d gene(s): %s",
                 len(tier1_withheld),
                 ", ".join(tier1_withheld),
-                marked,
             )
     except Exception as e:
         # A gate that cannot run must not cost the report its gene rows. It fails OPEN
         # here, which is the one place in this feature that does: the calls stay as
         # PharmCAT made them, which is the behavior from before this existed.
         logger.warning("AMP/CAP Tier 1 gate not applied: %s", e, exc_info=True)
+
+    # AMP/CAP's CYP2D6 set also requires duplications to be interrogated, which the
+    # Tier 1 gate above cannot check (app/reports/cyp2d6_copy_number_gate.py).
+    try:
+        cyp2d6_override = cyp2d6_override_requested(job_metadata)
+        cyp2d6_no_cn = genes_without_copy_number(pypgx_results)
+        cyp2d6_was_withheld = withhold_cyp2d6_without_copy_number(
+            data.get("genes", []), cyp2d6_no_cn, override=cyp2d6_override
+        )
+        if cyp2d6_was_withheld:
+            cyp2d6_alert = cyp2d6_withheld_alert(data.get("genes", []))
+            if cyp2d6_alert:
+                workflow_warnings.append(cyp2d6_alert)
+            logger.info("CYP2D6 copy number not measured, verdict withheld")
+        elif cyp2d6_override and cyp2d6_note_override(
+            data.get("genes", []), cyp2d6_no_cn
+        ):
+            workflow_warnings.append(cyp2d6_overridden_alert())
+            logger.info("CYP2D6 reported without copy number: the override is on")
+    except Exception as e:
+        # The report is still built, and CYP2D6 keeps its call, as above.
+        logger.warning("CYP2D6 copy-number gate not applied: %s", e, exc_info=True)
+
+    # Advice resting only on withheld genes, marked once both gates have run: with a
+    # pass per gate, advice whose genes different gates withheld was marked by neither.
+    try:
+        why_withheld = withheld_reasons(data.get("genes", []))
+        # Marked while the conditions still name the withheld genes, which say what
+        # each text was picked for; then they come out.
+        marked = mark_recommendations_without_a_call(
+            template_recommendations,
+            sorted(why_withheld),
+            why=why_withheld,
+            called=called_genes(data.get("genes", [])),
+        )
+        drop_withheld_conditions(template_recommendations, set(why_withheld))
+        if marked:
+            logger.info("%d recommendation(s) left without a call", marked)
+        # The data the report keeps (the FHIR source, the job) says the same.
+        stored_data.scrub(data, data.get("genes", []))
+    except Exception as e:
+        logger.warning(
+            "Guidance not marked for withheld verdicts: %s", e, exc_info=True
+        )
+
+    # PharmCAT's files are delivered as it wrote them, so they still print what either
+    # gate emptied. Said once, whichever gate it was.
+    files_alert = pharmcat_files_alert(data.get("genes", []))
+    if files_alert:
+        workflow_warnings.append(files_alert)
 
     # PharmCAT's own messages, on the final gene rows and the recommendations;
     # those with no row to sit on are passed to the templates. A report.json that
@@ -4831,11 +4956,16 @@ def generate_report(
     # attach_pharmcat_messages above, which is what puts those messages on the rows.
     try:
         _pharmcat_phase = pharmcat_phase.annotate_genes(
-            data.get("genes", []), pharmcat_report
+            data.get("genes", []), pharmcat_report, reads=read_phase_result
         )
     except Exception as e:  # naming an alternative must not cost the report
         logger.warning("PharmCAT arrangements not read: %s", e, exc_info=True)
         _pharmcat_phase = {}
+    # Reads that contradict PharmCAT's pairing are alerted, as PyPGx's are.
+    _pharmcat_reads_alert = pharmcat_phase.alert(_pharmcat_phase)
+    if _pharmcat_reads_alert:
+        workflow_warnings = list(workflow_warnings) + [_pharmcat_reads_alert]
+        template_data["workflow_warnings"] = workflow_warnings
     try:
         _pharmcat_phase_coverage = pharmcat_phase.coverage_note(_pharmcat_phase)
     except Exception as e:  # describing the check must not cost the report

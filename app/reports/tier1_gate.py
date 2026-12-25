@@ -37,11 +37,13 @@ reader cannot answer, and the reason is the thing they need.
 from __future__ import annotations
 
 from html import escape
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Set
 
 from app.pharmcat.amp_tier1 import adequacy, statement
 from app.pharmcat.report_json import iter_gene_blocks
 from app.reports.marks import CAUTION_SVG
+from app.reports.withheld import REASONS, card_standing, chosen_tail, counted
+from app.reports.withheld import holds_a_call as _holds_a_call
 
 #: Keys that carry the call itself, cleared together. A row that kept its phenotype
 #: while losing its diplotype would read as a phenotype with no genotype behind it,
@@ -52,6 +54,14 @@ _CALL_KEYS = (
     "phenotype",
     "activity_score",
     "rec_lookup_diplotype",
+    # The database rows name the call's alleles too: exports and the interactive
+    # report's candidate list printed them.
+    "allele1",
+    "allele2",
+    "function1",
+    "function2",
+    "all_diplotypes",
+    "diplotype_candidates",
 )
 
 
@@ -78,25 +88,6 @@ def _uncalled_by_gene(report: Optional[Mapping[str, Any]]) -> Dict[str, List[str
         # the matcher's work on the gene, not of the guideline source reporting it.
         found.setdefault(symbol, [str(name) for name in uncalled])
     return found
-
-
-def _holds_a_call(row: Mapping[str, Any]) -> bool:
-    """Whether this row currently shows a verdict there is something to withhold.
-
-    Deliberately not ``gene_was_called``: that answers "did a caller produce this", and
-    the question here is "does the reader see a diplotype". PharmCAT's own
-    ``Unknown/Unknown`` is not a call and must not be re-withheld -- it already has its
-    own reason, and overwriting it would replace a specific one with this general one.
-    """
-    for key in ("diplotype_display", "diplotype"):
-        value = str(row.get(key) or "").strip()
-        if not value:
-            continue
-        lowered = value.lower()
-        if "unknown" in lowered or lowered in {"n/a", "na", "-", "."}:
-            continue
-        return True
-    return False
 
 
 def withhold_inadequate_calls(
@@ -140,9 +131,26 @@ def withhold_inadequate_calls(
             "gene": symbol,
             "missing": list(verdict.missing),
             "citation": verdict.citation,
+            # The bundle's sentence, rendered by app/reports/withheld.py.
+            "fhir_note": bundle_note(verdict.missing),
         }
         withheld.append(symbol)
     return withheld
+
+
+def bundle_note(missing: Optional[Sequence[Any]]) -> str:
+    """The exported genotype's note (#267): the alleles that could not be assessed, as
+    the page names them. Without it a receiver sees only "Unknown"."""
+    named = [str(name) for name in missing or [] if str(name or "").strip()]
+    if not named:
+        return ""
+    return (
+        "No genotype is reported: this run could not assess "
+        + ", ".join(named)
+        + ", which the AMP/CAP minimum allele set for this gene includes. A reference "
+        "result would rest on positions the data does not cover, which reads as a "
+        "normal result rather than as an untested one."
+    )
 
 
 def withheld_alert(rows: Optional[Sequence[Any]], max_listed: int = 8) -> Optional[str]:
@@ -184,33 +192,73 @@ def withheld_alert(rows: Optional[Sequence[Any]], max_listed: int = 8) -> Option
 
 
 def mark_recommendations_without_a_call(
-    recommendations: Optional[Sequence[Any]], withheld: Optional[Sequence[str]]
+    recommendations: Optional[Sequence[Any]],
+    withheld: Optional[Sequence[str]],
+    reason: Optional[str] = None,
+    *,
+    why: Optional[Mapping[str, str]] = None,
+    called: Optional[Set[str]] = None,
 ) -> int:
-    """Annotate guidance whose every gene had its verdict withheld; how many.
+    """Annotate guidance resting on a withheld gene; how many have no genotype left.
 
-    In place. A recommendation resting on several genes is left alone while any of them
-    still has a verdict: CPIC's warfarin guidance reads CYP2C9 and VKORC1 together, and
-    losing CYP2C9 does not make the VKORC1 half untrue.
+    In place, per drug card (app/reports/withheld.card_standing): ``tier1_no_call``
+    where no gene on the card holds a call; ``chosen_with_withheld`` where its text was
+    looked up with a withheld result -- CPIC's amitriptyline "avoid" for a CYP2D6 poor
+    and CYP2C19 intermediate metabolizer says nothing about CYP2C19 on its own;
+    ``partly_withheld`` where no result of the withheld gene picked the text.
 
     Annotated, not removed, and the text is not rewritten: PharmCAT's words stay
-    PharmCAT's. ``tier1_no_call`` says the guidance no longer has a genotype under it
-    and names the genes, for the template to render beside the row.
+    PharmCAT's. What the interactive report's charts read drops what only a withheld
+    call supported (``left_out``, ``change_genes``, ``prescribing_changes``).
+
+    ``reason`` replaces the template's default clause (this gate's: alleles the data
+    could not assess); ``why`` gives it per gene, for advice whose genes different
+    gates withheld. ``called``: the genes with a call.
     """
     names = {str(gene or "").strip().upper() for gene in (withheld or []) if gene}
     if not names:
         return 0
+    default = reason or REASONS["tier1_withheld"]
+    reasons_by_gene = {name: (why or {}).get(name, default) for name in names}
+    recs = [rec for rec in recommendations or [] if isinstance(rec, dict)]
+    states = card_standing(
+        [(rec.get("drug"), rec) for rec in recs], reasons_by_gene, called
+    )
     marked = 0
-    for rec in recommendations or []:
-        if not isinstance(rec, dict):
+    for rec, stands in zip(recs, states):
+        if not stands:
             continue
-        genes = rec.get("recommendation_genes") or rec.get("genes") or rec.get("gene")
-        if isinstance(genes, str):
-            genes = [genes]
-        if not isinstance(genes, (list, tuple)):
-            continue
-        symbols = {str(g or "").strip().upper() for g in genes if str(g or "").strip()}
-        if not symbols or not symbols.issubset(names):
-            continue
-        rec["tier1_no_call"] = sorted(symbols)
-        marked += 1
+        if stands["state"] == "part":
+            rec["partly_withheld"] = stands["genes"]
+            rec["partly_withheld_reason"] = stands["reason"]
+        elif stands["state"] == "chosen":
+            rec["chosen_with_withheld"] = stands["genes"]
+            rec["chosen_with_withheld_reason"] = stands["reason"]
+            rec["chosen_with_withheld_tail"] = chosen_tail(
+                stands.get("looked_up") or stands["genes"],
+                stands["called"],
+                stands["counts"],
+                "the advice below",
+            )
+        else:
+            rec["tier1_no_call"] = stands["genes"]
+            # This gate's own clause is the templates' default.
+            if stands["reason"] != REASONS["tier1_withheld"]:
+                rec["tier1_no_call_reason"] = stands["reason"]
+            marked += 1
+        _drop_from_charts(rec, names, stands)
     return marked
+
+
+def _drop_from_charts(
+    rec: Dict[str, Any], names: Set[str], stands: Mapping[str, Any]
+) -> None:
+    """The network ties a drug to the genes a change comes from, and the charts count
+    changes: drop what a withheld call gave, and leave out advice whose changes may be
+    the withheld gene's, or that would be counted as changing nothing."""
+    keep = counted(rec, stands, names)  # before change_genes is filtered
+    source = rec.get("change_genes") or rec.get("recommendation_genes") or []
+    rec["change_genes"] = [g for g in source if str(g).strip().upper() not in names]
+    if not keep:
+        rec["prescribing_changes"] = []
+        rec["left_out"] = True

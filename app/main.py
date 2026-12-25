@@ -145,6 +145,9 @@ HAPI_FHIR_ENABLED = env_flag("HAPI_FHIR_ENABLED", True)
 # parse here is what let the mount and the guard disagree over "true ".
 PHARMCAT_ABSENT_TO_REF = env_flag("PHARMCAT_ABSENT_TO_REF", False)
 PHARMCAT_UNSPECIFIED_TO_REF = env_flag("PHARMCAT_UNSPECIFIED_TO_REF", False)
+# The upload page's starting value for the CYP2D6 checkbox. A run follows the choice
+# stored on its job (app/reports/cyp2d6_copy_number_gate.py).
+REPORT_CYP2D6_WITHOUT_COPY_NUMBER = env_flag("REPORT_CYP2D6_WITHOUT_COPY_NUMBER", False)
 TEMP_DIR = Path("/tmp")
 DATA_DIR = Path("/data")
 REPORTS_DIR = Path(os.getenv("REPORT_DIR", "/data/reports"))
@@ -1142,7 +1145,12 @@ async def services_config():
     return {
         "services": {
             "gatk": {"enabled": GATK_ENABLED},
-            "pypgx": {"enabled": PYPGX_ENABLED},
+            "pypgx": {
+                "enabled": PYPGX_ENABLED,
+                "report_cyp2d6_without_copy_number": (
+                    REPORT_CYP2D6_WITHOUT_COPY_NUMBER
+                ),
+            },
             "optitype": {"enabled": OPTITYPE_ENABLED},
             "mtdna": {"enabled": MTDNA_ENABLED},
             "genome_downloader": {"enabled": GENOME_DOWNLOADER_ENABLED},

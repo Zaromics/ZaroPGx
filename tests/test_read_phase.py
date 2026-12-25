@@ -62,6 +62,11 @@ HG00589_RESULTS = {
             # outside call, so without it there is no CYP2D6 row to annotate.
             "diplotype": "*2/*21",
             "details": HG00589_DETAILS,
+            # Read phasing comes from reads, and so does copy number: HG00589 was run
+            # from a whole-genome alignment, where PyPGx's models called this state.
+            # Without it the copy-number gate withholds CYP2D6 and there is no call
+            # left to phase (app/reports/cyp2d6_copy_number_gate.py).
+            "methods": {"cnv_model": True},
         }
     }
 }

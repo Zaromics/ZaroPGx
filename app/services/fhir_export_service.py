@@ -19,7 +19,13 @@ from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
+from app.reports import stored_data
 from app.reports.actionable import actionable_genes
+from app.reports.withheld import called_genes
+from app.reports.withheld import gene_symbols as withheld_symbols
+from app.reports.withheld import note_for
+from app.reports.withheld import notes as withheld_notes
+from app.reports.withheld import reasons as withheld_reasons
 from app.services.fhir import (
     input_method,
     report_data,
@@ -680,6 +686,13 @@ class FHIRExportService:
         # Create Therapeutic Implications and Medication Recommendations
         if include_recommendations:
             drug_recommendations = pharmcat_data.get("drugRecommendations", [])
+            # Advice resting on a gene a gate withheld says so, as the report's card
+            # does (app/reports/withheld.card_standing).
+            stored_data.stamp(
+                drug_recommendations,
+                withheld_reasons(pharmcat_data.get("genes", [])),
+                called_genes(pharmcat_data.get("genes", [])),
+            )
             for drug_rec in drug_recommendations:
                 # A row that names no gene and no recommendation states nothing a
                 # therapeutic implication could say: the IG requires the genotype it
@@ -704,6 +717,12 @@ class FHIRExportService:
                     run_id=run_id,
                     resource_id=implication_id,
                 )
+                # Advice on a withheld gene says so, as the report's card does. The
+                # implication's text is the first recommendation's.
+                first = (drug_rec.get("recommendations") or [{}])[0]
+                note = note_for(first.get("withheld_standing"))
+                if note:
+                    implication_obs.setdefault("note", []).append({"text": note})
                 entries.append(
                     {
                         "fullUrl": f"urn:uuid:{implication_obs['id']}",
@@ -737,6 +756,9 @@ class FHIRExportService:
                             "resource": med_task,
                         }
                     )
+                    note = note_for(rec.get("withheld_standing"))
+                    if note:
+                        med_task["note"] = [{"text": note}]
                     task_references.append(
                         {
                             "reference": f"urn:uuid:{med_task['id']}",
@@ -978,33 +1000,16 @@ class FHIRExportService:
                 }
             ]
 
-        # Why the AMP/CAP Tier 1 gate emptied this gene's verdict
-        # (app/reports/tier1_gate.py). Without it the observation says only
-        # "Unknown", which a receiving system cannot tell from a gene a tool tested
-        # and could not call -- and the two mean different things to whoever reads
-        # it next: this one says the assay did not cover what a clinical test for
-        # this gene must cover, so a proper genotyping test would still be
-        # informative. The report says it on the page; this says it in the bundle.
-        # The alleles, as the page names them; not the citation, which the page
-        # does not print either.
-        withheld = gene_data.get("tier1_withheld")
-        if isinstance(withheld, dict):
-            missing = [
-                _text(name) for name in withheld.get("missing") or [] if _text(name)
-            ]
-            if missing:
-                observation.setdefault("note", []).append(
-                    {
-                        "text": (
-                            "No genotype is reported: this run could not assess "
-                            + ", ".join(missing)
-                            + ", which the AMP/CAP minimum allele set for this gene "
-                            "includes. A reference result would rest on positions the "
-                            "data does not cover, which reads as a normal result "
-                            "rather than as an untested one."
-                        )
-                    }
-                )
+        # Why a gate withheld this gene, in the gate's own words
+        # (app/reports/withheld.py). Without it the observation says only "Unknown".
+        for withheld_note in withheld_notes(gene_data):
+            observation.setdefault("note", []).append({"text": withheld_note})
+
+        # CYP2D6 shown without its copy number, by configuration
+        # (app/reports/cyp2d6_copy_number_gate.py).
+        override = gene_data.get("copy_number_override")
+        if isinstance(override, dict) and override.get("fhir_note"):
+            observation.setdefault("note", []).append({"text": override["fhir_note"]})
 
         # A variant no allele definition lists, predicted to stop or damage the
         # protein (app/reports/unlisted.py): the genotype does not account for it.
@@ -1881,7 +1886,10 @@ class FHIRExportService:
         # counted off the recommendations this bundle is built from, whichever lane
         # built them: the JSON lane's data has no actionable_findings and read 0.
         actionable_count = len(
-            actionable_genes(pharmcat_data.get("drugRecommendations"))
+            actionable_genes(
+                pharmcat_data.get("drugRecommendations"),
+                withheld_symbols(pharmcat_data.get("genes", [])),
+            )
         )
 
         report = {

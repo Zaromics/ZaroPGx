@@ -16,6 +16,7 @@ import html
 import io
 import logging
 import os
+import re
 import tempfile
 from abc import ABC, abstractmethod
 from datetime import datetime, timezone
@@ -57,6 +58,7 @@ except Exception as _weasyprint_import_error:  # optional dependency at runtime
     )
 
 # Local imports
+from app.pharmcat.pharmcat_messages import paragraphs
 from app.reports.credits import ref_numbers
 from app.reports.generator import (
     activity_score_num,
@@ -68,9 +70,41 @@ from app.reports.generator import (
     register_report_template_helpers,
     report_branding_context,
 )
+from app.reports.marks import TYPED_MARKS
 from app.reports.provenance import called_by_text
+from app.reports.withheld import REASONS, sentence
 
 logger = logging.getLogger(__name__)
+
+
+def _plain(fragment: Any) -> str:
+    """A report's or PharmCAT's HTML fragment as ReportLab paragraph markup: the text
+    escaped, a link as its words and URL, breaks and list items as lines. ReportLab
+    parses a Paragraph and fails the whole document on a tag or attribute it does not
+    know, which PharmCAT's guidance has; its fonts cannot draw the marks."""
+    text = re.sub(r"<li\b[^>]*>", "<br>", str(fragment or ""))
+    lines = []
+    for line in paragraphs(text):
+        for mark in (*TYPED_MARKS, chr(0xFE0F)):
+            line = line.replace(mark, "")
+        if line.strip():
+            lines.append(html.escape(line.strip()))
+    return "<br/>".join(lines)
+
+
+def _rests_on(rec: dict) -> str:
+    """The card note of the templates, as paragraph markup, or ""."""
+    for key, state in (
+        ("tier1_no_call", "none"),
+        ("chosen_with_withheld", "chosen"),
+        ("partly_withheld", "part"),
+    ):
+        genes = rec.get(key)
+        if genes:
+            reason = rec.get(f"{key}_reason") or REASONS["tier1_withheld"]
+            lead, rest = sentence(genes, reason, state, rec.get(f"{key}_tail", ""))
+            return f"<b>{lead}</b> {html.escape(rest)}<br/>"
+    return ""
 
 
 def _diplotype_line(diplotype: dict) -> str:
@@ -103,6 +137,8 @@ def _diplotype_line(diplotype: dict) -> str:
     if activity_score_num(activity_score) is not None:
         text += f" (Activity Score: {activity_score})"
     text += f" [{called_by_text(diplotype)}]"
+    if not diplotype_value and diplotype.get("no_call_note"):
+        text += f"<br/>{html.escape(str(diplotype['no_call_note']))}"
     return text
 
 
@@ -316,6 +352,15 @@ class ReportLabGenerator(PDFGenerator):
                             )
                 story.append(Spacer(1, 12))
 
+            # What the reader must know before the calls: the same alerts as the
+            # page, without which a withheld or overridden call goes unexplained.
+            warnings = template_data.get("workflow_warnings") or []
+            if warnings:
+                story.append(Paragraph("Alerts and Warnings", heading_style))
+                for warning in warnings:
+                    story.append(Paragraph(_plain(warning), normal_style))
+                story.append(Spacer(1, 12))
+
             # Handle diplotypes data specifically
             if "diplotypes" in template_data and template_data["diplotypes"]:
                 story.append(Paragraph("Gene Diplotypes", heading_style))
@@ -368,7 +413,11 @@ class ReportLabGenerator(PDFGenerator):
                                 )
                                 guidelines = recommendation.get("guidelines", [])
 
-                                rec_text = f"<b>{drug_name}:</b> {recommendation_text}"
+                                rec_text = (
+                                    f"<b>{html.escape(str(drug_name))}:</b> "
+                                    f"{_rests_on(recommendation)}"
+                                    f"{_plain(recommendation_text)}"
+                                )
                                 if guidelines:
                                     rec_text += (
                                         f" (Guidelines: {', '.join(guidelines)})"

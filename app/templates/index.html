@@ -728,6 +728,12 @@
                                         <div class="toggle-section">
                                             <button class="toggle-button enabled" data-stage="pypgx">✓ Enabled</button>
                                         </div>
+                                        <div class="toggle-section cyp2d6-toggles" style="text-align:left; margin-top:0.5rem;">
+                                          <label class="d-block small mb-1">
+                                            <input type="checkbox" id="reportCyp2d6WithoutCopyNumber" data-flag="report_cyp2d6_without_copy_number">
+                                            Report CYP2D6 without copy number
+                                          </label>
+                                        </div>
                                     </div>
                                 </div>
                                 
@@ -2580,13 +2586,19 @@
                   }
                 }
 
-                const assumeRefToggles = document.querySelector('.assume-ref-toggles');
-                if (assumeRefToggles) {
-                  assumeRefToggles.addEventListener('click', function(event) {
+                const pypgx = config.services && config.services.pypgx;
+                const cyp2d6El = document.getElementById('reportCyp2d6WithoutCopyNumber');
+                if (pypgx && cyp2d6El) {
+                  cyp2d6El.checked = !!pypgx.report_cyp2d6_without_copy_number;
+                }
+
+                // A click on an option inside a stage popup must not close the popup.
+                document.querySelectorAll('.cyp2d6-toggles, .assume-ref-toggles').forEach(function(options) {
+                  options.addEventListener('click', function(event) {
                     event.stopPropagation();
                   });
-                }
-                
+                });
+
             } catch (error) {
                 console.error('Error initializing service toggles:', error);
             }

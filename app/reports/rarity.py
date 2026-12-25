@@ -49,6 +49,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from app.reports.marks import CAUTION_SVG
+from app.reports.withheld import was_withheld
 from app.utils import reference_layout
 
 logger = logging.getLogger(__name__)
@@ -362,7 +363,13 @@ def annotate_genes(
                     allele_name = str(allele.get("allele") or "")
                     gene = str(row.get("gene") or row.get("name") or "")
                     label = (gene, allele_name, copy.get("variant"))
-                    if af is not None and af < RARE_BELOW and label not in seen_rare:
+                    if (
+                        af is not None
+                        and af < RARE_BELOW
+                        and label not in seen_rare
+                        # The alert names the allele: not for a withheld call.
+                        and not was_withheld(row)
+                    ):
                         seen_rare.add(label)
                         rare.append(
                             {

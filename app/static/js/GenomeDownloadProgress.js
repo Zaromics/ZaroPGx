@@ -189,7 +189,12 @@ class GenomeDownloadProgress {
               formData.append('pharmcat_absent_to_ref', flags.pharmcat_absent_to_ref ? 'true' : 'false');
               formData.append('pharmcat_unspecified_to_ref', flags.pharmcat_unspecified_to_ref ? 'true' : 'false');
             }
-            
+
+            const cyp2d6Box = document.getElementById('reportCyp2d6WithoutCopyNumber');
+            if (cyp2d6Box) {
+              formData.append('report_cyp2d6_without_copy_number', cyp2d6Box.checked ? 'true' : 'false');
+            }
+
             // Disable the upload button
             uploadButton.disabled = true;
             uploadButton.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Uploading...';
