@@ -696,12 +696,13 @@ Open:
   phenotype implications in `derivedFrom` rather than repeating them as the IG's examples
   do (decided Oct 2026). Open: codes for G6PD's terms and the hedged calls, if LOINC or the
   IG adds them.
-- Medication recommendations carry no code: the profile's codes (LOINC LL4049-4: consider
-  an alternative, decrease dose, ...) would have to be chosen from each guideline's text.
-  No structured source exists to take them from: CPIC's API carries per-recommendation
-  flags (`dosinginformation`, `alternatedrugavailable`, `otherprescribingguidance`), but
-  all three are false on every one of its 2,159 recommendations (checked 2026-12-14),
-  including the 1,178 whose text says to avoid the drug or consider an alternative.
+- [DONE Dec 2026, feat/fhir-medication-recommendation-codes] A medication Task
+  carries ClinPGx's three prescribing tags as inputs, and a LOINC `Task.code` only
+  where a reviewed row in `config/medication_recommendation_codes.json` matches the
+  recommendation sentence; one whose every gene was withheld stays uncoded. CPIC's
+  API flags are not the source: they were false on all 2,159 recommendations
+  (checked 2026-12-14), including the 1,178 whose text says to avoid the drug or
+  consider an alternative.
 - [DONE Nov 2026, feat/fhir-rxnorm-drugs] Drugs carry RxNorm codes
   (`config/rxnorm_drugs.json`); rebuild it with `scripts/build_rxnorm_drugs.py` on every
   PharmCAT bump.

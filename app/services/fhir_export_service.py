@@ -33,9 +33,41 @@ from app.services.fhir import (
     terminology,
     xml_format,
 )
+from app.services.fhir.recommendation_codes import code_for
 from app.services.pharmcat_data_service import PharmCATDataService
 
 logger = logging.getLogger(__name__)
+
+
+def _every_gene_withheld(
+    recommendation: Dict[str, Any],
+    drug_genes: Optional[List[Any]],
+    withheld_genes: set,
+) -> bool:
+    """True when every gene this recommendation rests on had its verdict withheld.
+
+    The same rule as the report: one gene that still has a call keeps the guidance.
+    A recommendation that names no gene is not treated as withheld.
+    """
+    genes = recommendation.get("recommendation_genes") or drug_genes or []
+    if isinstance(genes, str):
+        genes = [genes]
+    symbols = {
+        str(gene or "").strip().upper() for gene in genes if str(gene or "").strip()
+    }
+    return bool(symbols) and symbols <= withheld_genes
+
+
+#: ClinPGx's prescribing tags: the recommendation's key, the tag code, its display.
+_PRESCRIBING_TAGS = (
+    ("alternate_drug", "alternate-drug", "ClinPGx tag: alternate drug"),
+    ("dosing_information", "dosing-information", "ClinPGx tag: dosing information"),
+    (
+        "other_prescribing_guidance",
+        "other-prescribing-guidance",
+        "ClinPGx tag: other prescribing guidance",
+    ),
+)
 
 _TRUTHY = frozenset({"1", "true", "yes", "on"})
 
@@ -683,6 +715,15 @@ class FHIRExportService:
                     }
                 )
 
+        # Genes whose verdict the Tier 1 gate withheld. The report marks the
+        # template rows; the FHIR export is built from these gene rows.
+        withheld_genes = {
+            str(gene.get("gene") or "").strip().upper()
+            for gene in pharmcat_data.get("genes", [])
+            if isinstance(gene, dict) and gene.get("tier1_withheld")
+        }
+        withheld_genes.discard("")
+
         # Create Therapeutic Implications and Medication Recommendations
         if include_recommendations:
             drug_recommendations = pharmcat_data.get("drugRecommendations", [])
@@ -749,6 +790,8 @@ class FHIRExportService:
                             "medication-recommendation", implication_id, index
                         ),
                         drug_id=drug_rec.get("drugId"),
+                        drug_genes=drug_rec.get("genes"),
+                        withheld_genes=withheld_genes,
                     )
                     entries.append(
                         {
@@ -1681,6 +1724,8 @@ class FHIRExportService:
         run_id: str,
         resource_id: Optional[str] = None,
         drug_id: Optional[str] = None,
+        drug_genes: Optional[List[Any]] = None,
+        withheld_genes: Optional[set] = None,
     ) -> Dict[str, Any]:
         """
         Create a FHIR Task for medication recommendation.
@@ -1694,11 +1739,9 @@ class FHIRExportService:
         )
         classification = _text(recommendation.get("classification"))
 
-        # No Task.code: the profile binds it (required) to LOINC's medication
-        # usage suggestions (LL4049-4: consider alternative, decrease dose, ...).
-        # Choosing one would be reading the guideline's text; it said
-        # "Recommendation for <drug>" in a code system with no such code. The
-        # drug is the medication-assessed input, the guidance the description.
+        # The profile requires Task.code from LOINC's medication usage suggestions
+        # (LL4049-4). It is set only for a reviewed sentence (code_for): choosing one
+        # by reading the guideline's text would invent it.
         task = {
             "resourceType": "Task",
             "id": task_id,
@@ -1740,6 +1783,49 @@ class FHIRExportService:
                     },
                 }
             )
+
+        # All three tags or none; a missing one is not read as false.
+        if all(
+            isinstance(recommendation.get(key), bool) for key, _, _ in _PRESCRIBING_TAGS
+        ):
+            for key, code, display in _PRESCRIBING_TAGS:
+                task["input"].append(
+                    {
+                        "type": {
+                            "coding": [
+                                {
+                                    "system": terminology.CLINPGX_PRESCRIBING_TAG,
+                                    "code": code,
+                                    "display": display,
+                                }
+                            ]
+                        },
+                        "valueBoolean": recommendation[key],
+                    }
+                )
+
+        # A reviewed sentence is not a call: no code where every gene behind it was
+        # withheld.
+        call_withheld = _every_gene_withheld(
+            recommendation, drug_genes, withheld_genes or set()
+        )
+        try:
+            coded = None if call_withheld else code_for(rec_text)
+        except ValueError as exc:
+            logger.warning(
+                f"No medication recommendation code on the Task for {rec_text!r}: {exc}"
+            )
+            coded = None
+        if coded is not None:
+            task["code"] = {
+                "coding": [
+                    {
+                        "system": terminology.LOINC,
+                        "code": coded["code"],
+                        "display": coded["display"],
+                    }
+                ]
+            }
 
         return task
 

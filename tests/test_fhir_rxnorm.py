@@ -193,6 +193,11 @@ def _medication_concepts(bundle):
                     concepts.append(("implication", component["valueCodeableConcept"]))
         if terminology.PROFILE_MEDICATION_RECOMMENDATION in profiles:
             for item in resource.get("input", []):
+                # The medication is one input. Strength is text, and a ClinPGx
+                # tag is a boolean. Neither is a drug concept.
+                codings = item.get("type", {}).get("coding") or []
+                if MEDICATION_ASSESSED not in [c.get("code") for c in codings]:
+                    continue
                 concepts.append(("task", item["valueCodeableConcept"]))
     return concepts
 

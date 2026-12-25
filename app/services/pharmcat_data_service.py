@@ -33,6 +33,7 @@ from app.reports.evidence import (
     change_genes,
     classify_evidence,
     prescribing_changes,
+    prescribing_tags,
 )
 from app.reports.provenance import resolve_called_by
 from app.reports.withheld import gene_symbols
@@ -655,6 +656,9 @@ class PharmCATDataService:
 
             if guideline_source:
                 recommendation_entry["guideline_source"] = guideline_source
+
+            # The empty-value filter below keeps False.
+            recommendation_entry.update(prescribing_tags(annotation))
 
             # Clean up empty values
             recommendation_entry = {

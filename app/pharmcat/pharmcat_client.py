@@ -19,6 +19,7 @@ from app.reports.evidence import (
     NO_RECOMMENDATION_TEXT,
     change_genes,
     prescribing_changes,
+    prescribing_tags,
 )
 from app.utils.outside_calls_override import get_override_file_path
 
@@ -442,6 +443,9 @@ def normalize_pharmcat_results(response):
                                                 annotation
                                             ),
                                         }
+                                        recommendation.update(
+                                            prescribing_tags(annotation)
+                                        )
                                         drug_recommendations_by_drug[drug_name][
                                             "recommendations"
                                         ].append(recommendation)

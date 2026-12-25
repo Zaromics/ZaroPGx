@@ -55,6 +55,10 @@ things in the repository were read from one PharmCAT version and are checked aga
   Intermediate Metabolizer since CPIC's May 2026 correction (same recommendations).
   PharmCAT 3.5.1 differs on none. It defines NAT2 `*76` but has no phenotype for it, so
   the script lists `*76` as CPIC's only.
+- `scripts/build_medication_recommendation_codes.py <new jar>` lists the recommendation
+  sentences the new jar has that `config/medication_recommendation_codes.json` has no row
+  for, and rows whose sentence left the jar. A new sentence is uncoded until the owner
+  reviews it; change the table's `pharmcat_version` and `decisions_sha256` only then.
 
 ## Releases
 

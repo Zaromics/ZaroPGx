@@ -56,7 +56,9 @@ Cambridge Reference Sequence (NC_012920.1).
 
 test_data/ holds PharmCAT's example VCFs and the reports PharmCAT produced from
 them (https://github.com/PharmGKB/PharmCAT, MPL-2.0). The guidance text in those
-reports is ClinPGx content (CC BY-SA 4.0, below).
+reports is ClinPGx content (CC BY-SA 4.0, below), as are the 97 recommendation
+sentences quoted in config/medication_recommendation_codes.json, which sets
+ZaroPGx's own review decisions beside them.
 
 app/static/demo/NA12878.pgx-demo.cram is cut from the 1000 Genomes Project's 30x
 whole genome of NA12878 (run ERR3239334; Byrska-Bishop et al., Cell 2022,
