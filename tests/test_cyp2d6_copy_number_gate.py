@@ -313,3 +313,15 @@ def test_the_pypgx_switch_setting_survives_in_services_config(monkeypatch):
     pypgx = asyncio.run(main.services_config())["services"]["pypgx"]
     assert pypgx["enabled"] is False
     assert pypgx["report_cyp2d6_without_copy_number"] is False
+
+
+def test_the_interactive_note_ends_with_one_period():
+    """PyPGx's own reasons are fragments; the gate's note is already a sentence."""
+    from app.reports.generator import env
+
+    macros = env.get_template("_pypgx_evidence.html").module
+    row = {"gene": "CYP2D6", "diplotype": "", "tool_source": "PyPGx"}
+    row["no_call_note"] = "From small variants alone the genotype was *3/*4."
+    assert ".." not in str(macros.call_notes(row))
+    row["no_call_note"] = "no reads over the gene"
+    assert "no reads over the gene." in str(macros.call_notes(row))
