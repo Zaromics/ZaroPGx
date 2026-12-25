@@ -150,6 +150,16 @@ function createRecommendationChart() {
     const canvas = document.getElementById('recommendationChart');
     if (!canvas || typeof Chart === 'undefined') return;
     const pgxData = getPgxData();
+    if (!pgxData.recommendations.length) {
+        // Nothing to draw: say so rather than leave an empty doughnut and its legend.
+        const note = document.createElement('p');
+        note.className = 'network-note';
+        note.textContent = pgxData.leftOut
+            ? 'No recommendation is counted here.'
+            : 'This report has no recommendation to count.';
+        canvas.parentNode.replaceChildren(note);
+        return;
+    }
 
     const counts = {};
     Object.keys(PRESCRIBING_CHANGE_COLORS).forEach(c => { counts[c] = 0; });
@@ -288,12 +298,15 @@ function createNetworkVisualization() {
     note.className = 'network-note';
     container.appendChild(note);
     if (!net.links.length) {
-        note.textContent = 'No guideline in this report recommends a different drug, ' +
+        note.textContent = (pgxData.leftOut
+            ? 'No recommendation counted here calls for a different drug, '
+            : 'No guideline in this report recommends a different drug, ') +
             'a dose change or other prescribing guidance for this genotype.';
         return;
     }
-    note.textContent = `${net.drugs.length} of the ${allDrugs.size} drugs with guidance in ` +
-        `this report have a recommendation that changes prescribing for this genotype ` +
+    const scope = pgxData.leftOut ? 'counted here' : 'with guidance in this report';
+    note.textContent = `${net.drugs.length} of the ${allDrugs.size} drugs ${scope} ` +
+        `have a recommendation that changes prescribing for this genotype ` +
         `(a different drug, a dose change, or other guidance such as monitoring), ` +
         `through ${net.genes.length} gene${net.genes.length === 1 ? '' : 's'}. ` +
         `Select a drug to open its recommendations; Ctrl+scroll or pinch zooms, drag ` +
@@ -644,7 +657,10 @@ function getPgxData() {
         reportDate: pgxDataElement.dataset.reportDate,
         organizedRecommendations: JSON.parse(pgxDataElement.dataset.organizedRecommendations || '{}'),
         diplotypes: [],
-        recommendations: []
+        recommendations: [],
+        // Recommendations kept out of the charts: a withheld call may have picked
+        // their changes (app/reports/withheld.py).
+        leftOut: Number(document.getElementById('leftOut')?.dataset.leftOut || 0)
     };
     
     // Extract diplotypes data

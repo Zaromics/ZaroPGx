@@ -64,6 +64,17 @@ nothing for PharmCAT or PyPGx: ZaroPGx genotypes every PharmCAT position itself,
 does not call a gene the reads (or the gVCF's reference blocks) do not cover. (A gVCF's
 MT-RNR1 still follows the first option, as above.)
 
+Under **PyPGx**:
+
+- **Report CYP2D6 without copy number**: off by default. CYP2D6 is then called only
+  where the number of gene copies could be measured, which takes an alignment (BAM or
+  CRAM, or a FASTQ once aligned) at whole-genome depth; otherwise the report says it was
+  not called and what would resolve it. A call from small variants alone falls in the
+  wrong activity-score band for about 1 person in 9 (measured against CPIC's published
+  allele frequencies), most often because an extra or a deleted copy cannot be seen.
+  Turning this on shows such a call, with an alert. A CYP2D6 call made elsewhere and
+  given to ZaroPGx is not affected.
+
 The defaults of all these come from `.env` ({doc}`configuration`).
 
 ## While it runs

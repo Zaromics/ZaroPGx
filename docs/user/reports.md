@@ -320,6 +320,27 @@ What this does **not** do:
   reported without it, and the report states how many of their positions were examined.
 - It does not change a gene PharmCAT itself left uncalled; that keeps PharmCAT's own
   reason.
+- It does not edit PharmCAT's own HTML, JSON and TSV files, which are PharmCAT's output as
+  written. They can show a call this report withholds: for a gene named here, or for
+  *CYP2D6* without copy number ({doc}`usage`).
+
+A drug card resting on a withheld gene says so, above PharmCAT's text, which is kept as
+written:
+
+- "No genotype under this guidance": none of the card's genes has a call.
+- "This guidance was chosen with a withheld call": the text was looked up with the withheld
+  gene's result among others. The card says it cannot be applied as written, or, where that
+  result was a normal one, that it was looked up with it and this report cannot confirm it.
+  It names the genes whose results still stand.
+- "Part of this guidance has no genotype under it": the text is the same whatever the
+  withheld gene's result.
+
+The drug-gene network, the charts and the actionable findings leave out the first kind. Of
+the second, they leave out the cards whose changes may come from the withheld gene, and keep
+those looked up with a normal result for it: a *TPMT* poor metabolizer's alternative to
+azathioprine stays, with *NUDT15* withheld. The page says how many recommendations it left
+out. The FHIR bundle carries the same notes, and exports and API reads built from the
+database withhold the same calls as the report.
 
 A whole-genome or whole-exome upload is normally unaffected. The genes most often
 withheld this way come from sparse inputs — a targeted panel that covers only a few of a

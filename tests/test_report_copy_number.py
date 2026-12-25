@@ -498,15 +498,22 @@ def test_a_vcf_report_says_so_and_a_whole_genome_does_not(monkeypatch, tmp_path)
     result = _report(monkeypatch, tmp_path / "vcf", pypgx)
     page = (tmp_path / "vcf" / result["html_path"].split("/")[-1]).read_text()
     body = _clean(page.split("</style>")[-1])
-    assert (
-        "Copy number not assessed: CYP2D6, GSTM1 and UGT2B17. The input was a VCF"
-        in body
-    )
-    # PharmCAT's row for CYP2D6, an outside call from PyPGx, carries the note.
+    # CYP2D6 is not in this alert: its verdict is withheld outright instead, by
+    # app/reports/cyp2d6_copy_number_gate.py, and that alert carries the same fact
+    # more strongly. Saying both would be the same statement twice.
+    assert "Copy number not assessed: GSTM1 and UGT2B17. The input was a VCF" in body
+    assert "CYP2D6 was not called: its copy number could not be measured." in body
+    # PharmCAT's row for CYP2D6, an outside call from PyPGx, is emptied.
     rows = {r["gene"]: r for r in result["processed_data"]["genes"]}
     assert rows["CYP2D6"]["call_source"] == "OUTSIDE"
     assert rows["CYP2D6"]["called_by"] == "P"
-    assert rows["CYP2D6"]["copy_number_not_assessed"]
+    assert rows["CYP2D6"]["diplotype"] == ""
+    assert rows["CYP2D6"]["cyp2d6_withheld"]["snv_diplotype"] == "*1/*3"
+    # The softer note's key is still set on the row, as it is for any uncalled gene
+    # (test_an_uncalled_gene_gets_no_note), and the template macro is what keeps it off
+    # the page -- so the reader is not told both things about the same gene.
+    cyp2d6_row = page[page.index('id="summary-CYP2D6"') :]
+    assert "copy-number-note" not in cyp2d6_row[: cyp2d6_row.index("</tr>")]
     assert "⚠️ Copy number not assessed: see the notes" in body
     assert "ABCB1" in rows and "copy_number_not_assessed" not in rows["ABCB1"]
 
@@ -558,7 +565,7 @@ def test_an_input_type_the_job_did_not_record_is_not_asserted(monkeypatch, tmp_p
     page = (tmp_path / result["html_path"].split("/")[-1]).read_text()
     body = _clean(page.split("</style>")[-1])
     assert (
-        "Copy number not assessed: CYP2D6, GSTM1 and UGT2B17. No depth of coverage "
+        "Copy number not assessed: GSTM1 and UGT2B17. No depth of coverage "
         "reached PyPGx in this run." in body
     )
     # PyPGx's alert asserts no input type (PharmCAT's says what PharmCAT reads).
@@ -574,12 +581,16 @@ def test_the_interactive_report_has_the_alert_and_the_notes(monkeypatch, tmp_pat
     result = _report(monkeypatch, tmp_path, pypgx, interactive=True)
     page = (tmp_path / result["interactive_html_path"].split("/")[-1]).read_text()
     body = _clean(page.split("</style>")[-1])
-    assert "Copy number not assessed: CYP2D6, GSTM1 and UGT2B17." in body
+    assert "Copy number not assessed: GSTM1 and UGT2B17." in body
+    assert "CYP2D6 was not called: its copy number could not be measured." in body
     assert copy_number_call_note("GSTM1", VCF) in body
 
 
 def test_the_summary_still_fits_one_page_with_the_note(monkeypatch, tmp_path):
-    """The worst case (25 genes called, long phenotypes), CYP2D6 noted."""
+    """The worst case (25 genes called, long phenotypes), with CYP2D6's verdict
+    withheld for want of copy number -- which is the longer of the two statements and
+    moves the gene into "Genes examined without a call", so it is the case to measure.
+    """
     pytest.importorskip("weasyprint")
     from app.pharmcat.pharmcat_client import normalize_pharmcat_results
     from app.reports.pdf_fit import section_pages
@@ -599,8 +610,9 @@ def test_the_summary_still_fits_one_page_with_the_note(monkeypatch, tmp_path):
     (cyp2d6,) = [row for row in data["genes"] if row["gene"] == "CYP2D6"]
     cyp2d6.update(diplotype="*1/*4", call_source="OUTSIDE")
     page = _report_html(monkeypatch, tmp_path, data, _worst_case_tsv())
-    row = page[page.index('id="summary-CYP2D6"') :]
-    assert "Copy number not assessed: see the notes" in row[: row.index("</tr>")]
+    assert "CYP2D6 was not called: its copy number could not be measured." in page
+    # The other two keep the shorter note, so the page carries both statements at once.
+    assert "Copy number not assessed: see the notes" in page
     document, _ = generator_module.render_pdf_document(page)
     assert len(section_pages(document, "exec-summary")) == 1
 
@@ -907,7 +919,7 @@ def test_a_report_notes_pharmcats_calls_once_and_apart(monkeypatch, tmp_path):
     page = (tmp_path / result["html_path"].split("/")[-1]).read_text()
     body = unescape(_clean(page.split("</style>")[-1]))
     # Two alerts, each naming its own genes.
-    assert "Copy number not assessed: CYP2D6, GSTM1 and UGT2B17." in body
+    assert "Copy number not assessed: GSTM1 and UGT2B17." in body
     assert (
         "Structural alleles not assessed: CYP2B6, CYP2C19, CYP4F2, DPYD and SLCO1B1."
         in body

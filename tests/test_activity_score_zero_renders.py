@@ -231,6 +231,10 @@ def test_pypgx_only_gene_keeps_an_activity_score_of_zero(monkeypatch, tmp_path):
                         "details": {
                             "phenotype": "Poor Metabolizer",
                             "activity_score": 0.0,
+                            # An alignment's run: without a copy-number call the gate
+                            # withholds CYP2D6, and this test is about the merge
+                            # keeping a 0 rather than about the gate.
+                            "copy_number": "Normal",
                         },
                     }
                 }

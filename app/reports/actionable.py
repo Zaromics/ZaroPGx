@@ -13,9 +13,10 @@ of definition is made there and every count follows.
 
 from __future__ import annotations
 
-from typing import Any, Dict, Iterator, List, Mapping, Optional, Tuple
+from typing import Any, Collection, Dict, Iterator, List, Mapping, Optional, Tuple
 
 from app.reports.evidence import PRESCRIBING_CHANGES
+from app.reports.withheld import gene_symbols, rec_genes
 
 # Most decisive first, as evidence.prescribing_changes lists them.
 _CHANGES = tuple(label for _, label in PRESCRIBING_CHANGES)
@@ -43,7 +44,18 @@ def _recommendations(
             yield drug, entry
 
 
-def actionable_genes(drug_recommendations: Any) -> Dict[str, Dict[str, List[str]]]:
+def _picked_by(recommendation: Mapping[str, Any], withheld: Collection[str]) -> bool:
+    """Whether this advice's changes may be a withheld gene's, or nothing is under
+    it."""
+    stands = recommendation.get("withheld_standing")
+    if stands:
+        return not stands.get("counts")
+    return bool(set(rec_genes(recommendation)) & set(withheld))
+
+
+def actionable_genes(
+    drug_recommendations: Any, withheld: Collection[str] = ()
+) -> Dict[str, Dict[str, List[str]]]:
     """The genes this report counts as actionable findings, each with the drugs and
     the prescribing changes that make it one: gene -> {"drugs", "prescribing_changes"},
     genes in the order the recommendations name them, drugs alphabetical.
@@ -69,6 +81,10 @@ def actionable_genes(drug_recommendations: Any) -> Dict[str, Dict[str, List[str]
     recommendation entries with the same fallbacks (pgx-report.js,
     actionableNetwork): a gene is an actionable finding exactly when the network
     draws it, so the report and every count of actionable findings agree.
+
+    ``withheld``: genes a gate withheld; a change from one is not counted, nor is
+    advice picked using one (app/reports/withheld.card_standing, as stamped on the
+    recommendation; unstamped, any recommendation resting on one).
     """
     found: Dict[str, Dict[str, List[str]]] = {}
     for drug, recommendation in _recommendations(drug_recommendations):
@@ -77,7 +93,7 @@ def actionable_genes(drug_recommendations: Any) -> Dict[str, Dict[str, List[str]
             for change in recommendation.get("prescribing_changes") or []
             if change in _CHANGES
         ]
-        if not changes or not drug:
+        if not changes or not drug or _picked_by(recommendation, withheld):
             continue
         # As the network takes them: the genes the change comes from, else those the
         # recommendation rests on, else the one it is filed under.
@@ -87,7 +103,7 @@ def actionable_genes(drug_recommendations: Any) -> Dict[str, Dict[str, List[str]
             or [recommendation.get("gene", "Unknown")]
         )
         for gene in genes:
-            if not gene or gene == "Unknown":
+            if not gene or gene == "Unknown" or str(gene).upper() in withheld:
                 continue
             entry = found.setdefault(gene, {"drugs": [], "prescribing_changes": []})
             if drug not in entry["drugs"]:
@@ -119,7 +135,7 @@ def actionable_findings(genes: Any, drug_recommendations: Any) -> List[Dict[str,
     for row in genes or []:
         if isinstance(row, Mapping) and row.get("gene"):
             calls.setdefault(row["gene"], row)
-    actionable = actionable_genes(drug_recommendations)
+    actionable = actionable_genes(drug_recommendations, gene_symbols(genes))
     order = [gene for gene in calls if gene in actionable]
     order += [gene for gene in actionable if gene not in calls]
     findings = []

@@ -40,6 +40,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from app.reports.copy_number import pypgx_called
 from app.reports.marks import CAUTION_SVG
+from app.reports.withheld import was_withheld
 
 logger = logging.getLogger(__name__)
 
@@ -335,6 +336,12 @@ def summary_note(found: Mapping[str, Any]) -> str:
     )
 
 
+def _reported(row: Mapping[str, Any]) -> bool:
+    """Whether the report prints PyPGx's own call for this row: a withheld one is
+    not printed, so nothing is said about its phasing."""
+    return pypgx_called(row) and not was_withheld(row)
+
+
 def annotate_genes(
     genes: Sequence[Any], evidence: Mapping[str, Any], pypgx_results: Any
 ) -> Dict[str, dict]:
@@ -345,7 +352,7 @@ def annotate_genes(
         return {}
     found: Dict[str, dict] = {}
     for row in genes or []:
-        if not isinstance(row, dict) or not pypgx_called(row):
+        if not isinstance(row, dict) or not _reported(row):
             continue
         gene = str(row.get("gene") or "").strip().upper()
         detail = contradictions.get(gene)
@@ -455,7 +462,7 @@ def annotate_open(genes: Sequence[Any], evidence: Mapping[str, Any]) -> Dict[str
     """
     found: Dict[str, dict] = {}
     for row in genes or []:
-        if not isinstance(row, dict) or not pypgx_called(row):
+        if not isinstance(row, dict) or not _reported(row):
             continue
         if row.get("read_phase_conflict"):
             continue
@@ -520,7 +527,7 @@ def annotate_unnamed(
     }
     found: Dict[str, dict] = {}
     for row in genes or []:
-        if not isinstance(row, dict) or not pypgx_called(row):
+        if not isinstance(row, dict) or not _reported(row):
             continue
         if row.get("read_phase_conflict") or row.get("read_phase_open"):
             continue
@@ -573,7 +580,7 @@ def coverage(
 
     counts = {"asserting": 0, "agree": 0, "conflict": 0, "unchecked": 0}
     for entry in genes or []:
-        if not isinstance(entry, dict) or not pypgx_called(entry):
+        if not isinstance(entry, dict) or not _reported(entry):
             continue
         gene = str(entry.get("gene") or "").strip().upper()
         if not gene:
