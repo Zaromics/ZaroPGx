@@ -335,7 +335,8 @@ What this does **not** do:
   reason.
 - It does not edit PharmCAT's own HTML, JSON and TSV files, which are PharmCAT's output as
   written. They can show a call this report withholds: for a gene named here, or for
-  *CYP2D6* without copy number ({doc}`usage`).
+  *CYP2D6* without copy number ({doc}`usage`). The report's Alerts say so once, naming
+  the genes, and say not to rely on those files for them.
 
 A drug card resting on a withheld gene says so, above PharmCAT's text, which is kept as
 written:
