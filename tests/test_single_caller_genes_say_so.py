@@ -5,8 +5,9 @@ an outside call and does not call CYP2A6 at all. Every other gene PharmCAT calls
 alignment run is read by both callers and compared (app/reports/caller_agreement.py).
 These two were printed as flatly as the rest. On the GeT-RM genomes they are where the
 structural errors are: both of PyPGx's structural CYP2D6 misses had the total copy
-number right and the copies assigned to the wrong chromosome
-(scripts/getrm/caller-augmentation.md).
+number right, in one the copies split between the chromosomes wrongly and in the other
+an allele wrong (the second *36 read as *10), which is why the alert says "the allele
+assigned to a copy, or the arrangement of copies" (scripts/getrm/caller-augmentation.md).
 
 Stated as a clinical report states a limitation: a short flag beside the call, and the
 limitation once under Alerts and Warnings, as information. Where copy number was not
@@ -77,7 +78,8 @@ def test_the_alert_states_the_limitation_once_for_both_genes():
     )
     assert "CYP2D6/CYP2D7 hybrid alleles" in text
     assert "CYP2A6/CYP2A7 hybrid alleles" in text
-    # The copy-arrangement finding was measured on CYP2D6 only.
+    # Both ways a call can be wrong at the right copy number, measured on CYP2D6 only.
+    assert text.count("allele assigned to a copy") == 1
     assert text.count("arrangement of copies") == 1
 
 
@@ -139,6 +141,7 @@ def test_the_fhir_genotype_carries_the_limitation_in_full():
     note = row["single_caller"]["fhir_note"]
     assert {"text": note} in obs["note"]
     assert note.startswith("Not independently confirmed. PyPGx is the only caller")
+    assert "allele assigned to a copy" in note
     assert "arrangement of copies" in note
 
 

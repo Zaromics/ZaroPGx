@@ -221,12 +221,14 @@ curated: true
   - Evaluate imputation options; expose via advanced settings
   - CYP2D6 copy-number *arrangement*, not copy number. PyPGx calls `*5` well — right in
     six of the seven GeT-RM genomes carrying one, and right on tandems like
-    `*1/*36x2 + *10` — and both of its structural misses have the total copy number right
-    with the copies assigned wrongly: `*5/*36x2+*10x2` as `*36 + *10/*36 + *10` (CNV state
-    `Tandem2B`, four copies split two and two rather than none and four) and `*10/*36x2`
-    as `*10/*36 + *10` (`Tandem2A`). No depth check reaches either; they are the limits of
-    the CNV-state vocabulary, and the published CYP2D6 leaders resolve them from CYP2D7
-    breakpoints or long reads. See `scripts/getrm/caller-augmentation.md`.
+    `*1/*36x2 + *10` — and both of its structural misses have the total copy number right,
+    so no depth check reaches either, and they are different errors. `*5/*36x2+*10x2` as
+    `*36 + *10/*36 + *10` (CNV state `Tandem2B`) has the four copies split two and two
+    rather than none and four: a limit of the CNV-state vocabulary, which the published
+    CYP2D6 leaders resolve from CYP2D7 breakpoints or long reads. `*10/*36x2` as
+    `*10/*36 + *10` (`Tandem2A`) has the second `*36` read as `*10`, and the share of
+    CYP2D7-type exon 9 reads rules our call out (`scripts/getrm/exon9_share.py`). See
+    `scripts/getrm/caller-augmentation.md`.
   - Read-backed phasing for CYP2D6, which the reads support; not for CYP4F2, which they
     do not. **Built 2026-10-27** on `feat/read-phase-adjudication`: the pypgx lane
     counts the fragments carrying each pair of heterozygous defining variants within
