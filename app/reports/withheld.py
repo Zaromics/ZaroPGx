@@ -21,6 +21,8 @@ from typing import (
     Tuple,
 )
 
+from app.reports.marks import CAUTION_SVG
+
 #: In the order the gates run, so a row with two marks gives the first one's reason.
 MARKS = ("tier1_withheld", "cyp2d6_withheld")
 
@@ -156,6 +158,21 @@ def sentence(genes: Sequence[str], reason: str, partly: bool) -> Tuple[str, str]
     return (
         "No genotype under this guidance.",
         f"{had}, so no genotype-based action follows from it.",
+    )
+
+
+def pharmcat_files_alert(rows: Optional[Sequence[Any]]) -> Optional[str]:
+    """The alert that PharmCAT's own files still show what was withheld, or None.
+
+    They are delivered beside the report as PharmCAT wrote them, and PharmCAT is handed
+    PyPGx's CYP2D6 call, so they print it with its drug advice.
+    """
+    if not gene_symbols(rows):
+        return None
+    return (
+        f"<p>{CAUTION_SVG} <strong>PharmCAT's own files still show the withheld "
+        f"calls.</strong> Its HTML, JSON and TSV are delivered as PharmCAT wrote them, "
+        f"drug advice included.</p>"
     )
 
 

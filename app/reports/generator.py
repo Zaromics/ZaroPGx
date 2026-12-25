@@ -129,6 +129,7 @@ from app.reports.tier1_gate import (
 )
 from app.reports.withheld import called_genes
 from app.reports.withheld import gene_symbols as withheld_symbols
+from app.reports.withheld import pharmcat_files_alert
 from app.reports.withheld import reasons as withheld_reasons
 from app.reports.withheld import was_withheld as verdict_was_withheld
 from app.services.pharmcat_data_service import PharmCATDataService
@@ -4728,6 +4729,12 @@ def generate_report(
         logger.warning(
             "Guidance not marked for withheld verdicts: %s", e, exc_info=True
         )
+
+    # PharmCAT's files are delivered as it wrote them, so they still print what either
+    # gate emptied. Said once, whichever gate it was.
+    files_alert = pharmcat_files_alert(data.get("genes", []))
+    if files_alert:
+        workflow_warnings.append(files_alert)
 
     # PharmCAT's own messages, on the final gene rows and the recommendations;
     # those with no row to sit on are passed to the templates. A report.json that

@@ -8,11 +8,12 @@ first, so these tests run over every withholding mark.
 
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
 
-from app.reports import cyp2d6_copy_number_gate, tier1_gate
+from app.reports import cyp2d6_copy_number_gate, generator, tier1_gate, withheld
 from app.reports.generator import summary_rows
 from app.services.fhir_export_service import FHIRExportService
 
@@ -116,3 +117,38 @@ def test_every_withholding_mark_is_covered_here():
     assert found <= set(
         WITHHELD
     ), f"withholding marks with no surface tests: {found - set(WITHHELD)}"
+
+
+@pytest.mark.parametrize("mark", sorted(WITHHELD))
+def test_the_report_says_once_that_pharmcats_files_still_show_the_call(mark):
+    """PharmCAT's HTML, JSON and TSV are delivered beside the report as it wrote
+    them, so they print what a gate emptied."""
+    other = "tier1_withheld" if mark == "cyp2d6_withheld" else "cyp2d6_withheld"
+    rows = [WITHHELD[mark](), WITHHELD[other]()]
+    alert = withheld.pharmcat_files_alert(rows)
+    assert alert.count("<p>") == 1
+    assert "HTML, JSON and TSV" in alert
+
+
+def test_a_report_that_withholds_nothing_says_nothing_about_them():
+    assert withheld.pharmcat_files_alert([_cyp2d6_row()]) is None
+    assert withheld.pharmcat_files_alert(None) is None
+
+
+def test_the_generated_page_carries_it_beside_the_gate(monkeypatch, tmp_path):
+    """Through generate_report: the alert is appended where the gates run."""
+    for key in generator.REPORT_CONFIG:
+        if key.startswith(("write_", "show_pharmcat_")):
+            monkeypatch.setitem(generator.REPORT_CONFIG, key, key == "write_html")
+    data = {
+        "genes": [_cyp2d6_row()],
+        "drugRecommendations": [],
+        "pypgx_results": {
+            "results": {"CYP2D6": {"success": True, "diplotype": "*1/*1"}}
+        },
+    }
+    generator.generate_report({"data": data}, str(tmp_path), {"id": "p1"}, job_id=None)
+    (written,) = tmp_path.rglob("*_pgx_report.html")
+    page = written.read_text(encoding="utf-8")
+    assert "CYP2D6 was not called" in page
+    assert page.count("own files still show the withheld calls") == 1
