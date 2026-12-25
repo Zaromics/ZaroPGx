@@ -25,3 +25,14 @@ def test_ci_lint_tools_are_pinned_to_the_locked_versions():
         pins = re.findall(rf"uv tool install {tool}==([\w.]+)", ci)
         assert pins, f"{tool} is installed unpinned in ci.yml"
         assert pins == [_locked(tool)], (tool, pins, _locked(tool))
+
+
+def test_the_flake8_gate_the_docs_give_is_the_one_ci_runs():
+    """A developer who runs the documented command must get CI's answer."""
+    gate = r"--select=\S+ app tests docker scripts"
+    ci = re.findall(gate, (ROOT / ".github/workflows/ci.yml").read_text("utf-8"))
+    docs = re.findall(
+        gate, (ROOT / "docs/developer/development-setup.md").read_text("utf-8")
+    )
+    assert ci, "ci.yml has no flake8 gate"
+    assert docs == ci, (docs, ci)
