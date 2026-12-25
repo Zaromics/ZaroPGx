@@ -320,6 +320,9 @@ What this does **not** do:
   reported without it, and the report states how many of their positions were examined.
 - It does not change a gene PharmCAT itself left uncalled; that keeps PharmCAT's own
   reason.
+- It does not edit PharmCAT's own HTML, JSON and TSV files, which are PharmCAT's output as
+  written. They can show a call this report withholds: for a gene named here, or for
+  *CYP2D6* without copy number ({doc}`usage`).
 
 A whole-genome or whole-exome upload is normally unaffected. The genes most often
 withheld this way come from sparse inputs — a targeted panel that covers only a few of a
