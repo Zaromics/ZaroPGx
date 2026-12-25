@@ -31,10 +31,12 @@ question does not have to be re-argued from memory, as
     by chance.
 
   The third, `*1/*21` as `*2/*21`, is a phasing error. None of the three changes the
-  advice: each is Intermediate Metabolizer either way, with the same PharmCAT 3.5.1
-  guidance for every drug; only NA18565's activity score moves, 0.25 to 0.5. The same
-  miscount beside a normal allele would matter (`*1/*36x2` is Intermediate at 1.0,
-  `*1/*36+*10` Normal at 1.25), and no GeT-RM genome here carries it.
+  CPIC or DPWG advice: each is Intermediate Metabolizer either way, with the same
+  guidance for every drug (PharmCAT 3.5.1). Only NA18565 differs, in its activity
+  score (0.25 to 0.5) and in three FDA-table entries, one of which, doxepin, carries
+  different prescribing tags. The same miscount beside a normal allele would matter
+  (`*1/*36x2` is Intermediate at 1.0, `*1/*36+*10` Normal at 1.25), and no GeT-RM
+  genome here carries it.
 - **3** are NUDT15, where PharmCAT 3.4 has no `*2` definition and so calls every `*2`
   carrier `*3`.
 - the rest are single calls spread over CYP2B6, CYP4F2, CYP1A2, NAT2, UGT2B15, HLA-B

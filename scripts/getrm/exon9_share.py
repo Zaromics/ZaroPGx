@@ -70,6 +70,10 @@ def copies(diplotype: str) -> Optional[List[str]]:
     *5 is the deletion, so it adds none. GeT-RM brackets an allele one assay saw: as a
     tandem member, "(*68)+*4", it is counted; as an alternative reading, "*2 (*35)", it
     is the same number of copies of the same type and is dropped.
+
+    Every allele but *36 and *68 counts as one CYP2D6-type copy. That is an assumption
+    for any other hybrid, not checked: the two genomes GeT-RM calls with *13 (NA19785,
+    NA19790) are not among the 31 scored.
     """
     text = re.sub(r"(\*\w+)\s*\(\*\w+\)", r"\1", str(diplotype or ""))
     text = re.sub(r"[()\s]", "", text)
@@ -115,20 +119,25 @@ def interval(hits: int, total: int, z: float = Z) -> Tuple[float, float]:
 
 
 def count(cram: pathlib.Path) -> Dict[str, int]:
-    """Fragments of each type over both genes' exon 9."""
+    """Fragments of each type over both genes' exon 9. Raises ValueError for a file
+    with no chr22 (named "chr22" or "22") or no index."""
     import pysam  # here, so the arithmetic above is testable without it
 
     fragments: Dict[str, List[int]] = {}
     with pysam.AlignmentFile(str(cram)) as reads:
+        contig = next((n for n in ("chr22", "22") if n in reads.references), None)
+        if contig is None:
+            raise ValueError("no chr22 (or 22) in the alignment")
         for shift in (0, TO_CYP2D7):
             bases = {pos - 1 + shift: (own, other) for pos, own, other in SITES}
-            for read in reads.fetch("chr22", min(bases), max(bases) + 1):
+            for read in reads.fetch(contig, min(bases), max(bases) + 1):
                 if (
                     read.is_duplicate
                     or read.is_secondary
                     or read.is_supplementary
                     or read.is_qcfail
                     or read.is_unmapped
+                    or read.query_qualities is None  # no base to vouch for
                 ):
                     continue
                 tally = fragments.setdefault(read.query_name, [0, 0])
@@ -171,7 +180,11 @@ def main() -> None:
         if not cram.exists():
             print(f"{row['sample']}\tno cut")
             continue
-        found = count(cram)
+        try:
+            found = count(cram)
+        except ValueError as exc:  # one sample's file must not stop the table
+            print(f"{row['sample']}\t{exc}")
+            continue
         total = found["CYP2D6"] + found["CYP2D7"]
         if total < MIN_READS:
             print(f"{row['sample']}\t{total}\ttoo few reads")
