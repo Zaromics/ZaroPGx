@@ -250,8 +250,8 @@ the harm — reporting `*1/*1` where the truth is `*1/*8`, which falls hardest o
 whose alleles are the ones left off a sparse panel.
 
 CYP4F2 is deliberately never withheld on this basis: its `*3` is Tier 2 in AMP's table, so its
-Tier 1 set is empty. CYP2C19's list is carried but marked unverified against its primary paper,
-which is not publicly readable; see the note in `app/pharmcat/amp_tier1.py`.
+Tier 1 set is empty. CYP2C19's list was carried at first marked unverified against its primary paper,
+which was not publicly readable then; it has since been read there and agrees.
 
 ### gVCFs from DeepVariant, and gVCFs in GRCh37, are accepted
 

@@ -55,7 +55,7 @@ disk; it needs the hg38 reference the genome downloader stages).
 ```bash
 uv tool run black==26.12.0 --check app tests
 uv tool run isort==9.0.2 --check-only --profile black app tests
-uv tool run flake8==7.5.0 --select=E9,F63,F7,F82 app tests docker scripts
+uv tool run flake8==7.5.0 --select=E9,F50,F52,F60,F63,F7,F82 app tests docker scripts
 uv tool run --from shellcheck-py==0.11.0.1 shellcheck --severity=warning \
   bootstrap.sh start-docker.sh scripts/*.sh scripts/getrm/*.sh \
   pipelines/pgx/bin/input-args pipelines/pgx/bin/shared-path

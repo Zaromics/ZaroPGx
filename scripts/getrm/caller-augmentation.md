@@ -18,13 +18,25 @@ question does not have to be re-argued from memory, as
   spelling out, because the obvious reading of them is wrong. PyPGx calls `*5` well: it
   had it right in six of the seven genomes that carry one (`*1/*5` twice, `*2/*5`,
   `*4/*5`, `*5/*29`, `*68+*4/*5`), and got tandems such as `*1/*36x2 + *10`, `*1/*4x2`
-  and `*2x2/*71` right too. Both structural misses have the **total copy number right**
-  and the copies assigned wrongly, so no depth threshold would catch either:
-  `*5/*36x2+*10x2` came back `*36 + *10/*36 + *10` (CNV state `Tandem2B`: four copies
-  split two and two instead of none and four) and `*10/*36x2` came back
-  `*10/*36 + *10` (`Tandem2A`: the second copy on that allele read as `*10`, not a
-  second `*36`). Both are the limits of PyPGx's CNV-state vocabulary. The third,
-  `*1/*21` as `*2/*21`, is a phasing error.
+  and `*2x2/*71` right too. Both structural misses have the total copy number right, so
+  no depth threshold would catch either, and they are different errors:
+
+  - `*5/*36x2+*10x2` came back `*36 + *10/*36 + *10` (CNV state `Tandem2B`): the right
+    four copies, split two and two instead of none and four. Short reads cannot settle
+    this one.
+  - `*10/*36x2` (NA18565) came back `*10/*36 + *10` (`Tandem2A`): the second `*36` read
+    as `*10`. `exon9_share.py` counts the copies with CYP2D7's exon 9 and rules our call
+    out: 0.205 measured from 176 reads, 0.20 predicted by GeT-RM's call, 0.40 by ours.
+    Its 99.9% interval is used because over 31 genomes a 95% one rules out right calls
+    by chance.
+
+  The third, `*1/*21` as `*2/*21`, is a phasing error. None of the three changes the
+  CPIC or DPWG advice: each is Intermediate Metabolizer either way, with the same
+  guidance for every drug (PharmCAT 3.5.1). Only NA18565 differs, in its activity
+  score (0.25 to 0.5) and in three FDA-table entries, one of which, doxepin, carries
+  different prescribing tags. The same miscount beside a normal allele would matter
+  (`*1/*36x2` is Intermediate at 1.0, `*1/*36+*10` Normal at 1.25), and no GeT-RM
+  genome here carries it.
 - **3** are NUDT15, where PharmCAT 3.4 has no `*2` definition and so calls every `*2`
   carrier `*3`.
 - the rest are single calls spread over CYP2B6, CYP4F2, CYP1A2, NAT2, UGT2B15, HLA-B

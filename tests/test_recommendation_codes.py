@@ -134,6 +134,21 @@ def test_the_shipped_decisions_are_the_ones_that_were_signed_off():
     ) == len(table["entries"])
 
 
+def test_blocks_become_spaces_and_inline_tags_do_not():
+    assert (
+        plain_text_from_html(
+            "Text<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>"
+        )
+        == "Text A B 1 2"
+    )
+    assert (
+        plain_text_from_html("one<br/>two<br />three<br>four") == "one two three four"
+    )
+    assert plain_text_from_html("<ul><li>a</li><li>b</li></ul>c") == "a b c"
+    assert plain_text_from_html("x<sup>2</sup> <a href='u'>link</a>") == "x2 link"
+    assert plain_text_from_html("a &lt;b&gt; c") == "a <b> c"  # entities come last
+
+
 def test_the_table_was_read_from_the_pharmcat_the_stack_pins():
     """A new PharmCAT may reword, add or drop recommendations, and a sentence the table
     has no row for is simply uncoded. Raising the pin must prompt the review:

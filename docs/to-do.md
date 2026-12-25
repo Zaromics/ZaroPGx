@@ -221,12 +221,14 @@ curated: true
   - Evaluate imputation options; expose via advanced settings
   - CYP2D6 copy-number *arrangement*, not copy number. PyPGx calls `*5` well — right in
     six of the seven GeT-RM genomes carrying one, and right on tandems like
-    `*1/*36x2 + *10` — and both of its structural misses have the total copy number right
-    with the copies assigned wrongly: `*5/*36x2+*10x2` as `*36 + *10/*36 + *10` (CNV state
-    `Tandem2B`, four copies split two and two rather than none and four) and `*10/*36x2`
-    as `*10/*36 + *10` (`Tandem2A`). No depth check reaches either; they are the limits of
-    the CNV-state vocabulary, and the published CYP2D6 leaders resolve them from CYP2D7
-    breakpoints or long reads. See `scripts/getrm/caller-augmentation.md`.
+    `*1/*36x2 + *10` — and both of its structural misses have the total copy number right,
+    so no depth check reaches either, and they are different errors. `*5/*36x2+*10x2` as
+    `*36 + *10/*36 + *10` (CNV state `Tandem2B`) has the four copies split two and two
+    rather than none and four: a limit of the CNV-state vocabulary, which the published
+    CYP2D6 leaders resolve from CYP2D7 breakpoints or long reads. `*10/*36x2` as
+    `*10/*36 + *10` (`Tandem2A`) has the second `*36` read as `*10`, and the share of
+    CYP2D7-type exon 9 reads rules our call out (`scripts/getrm/exon9_share.py`). See
+    `scripts/getrm/caller-augmentation.md`.
   - Read-backed phasing for CYP2D6, which the reads support; not for CYP4F2, which they
     do not. **Built 2026-10-27** on `feat/read-phase-adjudication`: the pypgx lane
     counts the fragments carrying each pair of heterozygous defining variants within
@@ -446,26 +448,21 @@ partial data, and keeps ABCG2, IFNL3 and VKORC1.
 
 Open:
 
-- **One Tier 1 list still needs a primary read, and it is paywalled.** Eight of nine are
-  read in the paper or its PMC copy: CYP2C9, CYP2D6 (PMC8579245), CYP3A4, CYP3A5,
-  CYP4F2, DPYD, TPMT and NUDT15 (both PMC9808500). Only **CYP2C19** (`*2, *3, *17`) is
-  still `SECONDARY`, and not for want of trying: Europe PMC reports PMID 29474986 with
-  no PMCID, `isOpenAccess=N` and `inEPMC=N`, jmdjournal.org, ScienceDirect and the
-  institutional repository mirrors answer 403 or a bot challenge, and the authors' own
-  abstract states the two-tier framework without listing the alleles. Its list agrees
-  across three independent secondary sources. Unpaywall lists an open copy (checked
-  2026-12-14) in Indiana University's repository, https://hdl.handle.net/1805/15738,
-  which times out or answers 500 to automated requests: **open it in a browser** and
-  compare its Tier 1 table with `*2, *3, *17`.
-  `tests/test_amp_tier1.py` pins which genes are in which set, so the distinction cannot
-  drift. Reading the primaries paid for itself twice: a secondary summary had omitted
-  CYP2D6 `*41`, and NUDT15's Tier 1 is `*3` alone where `*2` is the better-known name
-  and is Tier 2.
+- [DONE Dec 2026, fix/cyp2c19-tier1-read-from-the-paper] **All nine Tier 1 lists are read
+  in their papers**: CYP2C9, CYP2D6 (PMC8579245), CYP3A4, CYP3A5, CYP4F2, DPYD, TPMT and
+  NUDT15 (both PMC9808500), and CYP2C19 (`*2, *3, *17`), whose journal is closed to
+  automated requests, in the authors' manuscript in Indiana University's repository
+  (https://hdl.handle.net/1805/15738). Not read in the typeset paper by anyone here:
+  its list agrees with CAP Today (Aug 2018) and Forbes et al. (Genes 2023;14:1945).
+  `tests/test_amp_tier1.py` pins which genes are in which set and CYP2C19's exact alleles,
+  so the distinction cannot drift. Reading the primaries paid for itself twice: a
+  secondary summary had omitted CYP2D6 `*41`, and NUDT15's Tier 1 is `*3` alone where
+  `*2` is the better-known name and is Tier 2.
 - [DONE Dec 2026, feat/cyp2d6-copy-number-gate] **CYP2D6 adequacy now covers copy
   number.** AMP's CYP2D6 Tier 1 also requires duplications to be interrogated, which
   `uncalledHaplotypes` cannot show, so `app/reports/cyp2d6_copy_number_gate.py`
-  withholds the verdict where PyPGx's copy-number models did not run: every VCF, gVCF,
-  panel and chip report, and an alignment too thin to measure. A call from small variants
+  withholds the verdict where PyPGx's copy-number models did not run: every VCF, BCF,
+  gVCF and panel report, and an alignment too thin to measure. A call from small variants
   alone is in the wrong activity-score band for about 1 person in 9 (CPIC's frequency
   and activity tables). Gating only where copy number could change the band was rejected:
   it could in 93.5% of the diplotypes callable that way. A call made elsewhere and given

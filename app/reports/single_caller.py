@@ -5,9 +5,9 @@ as an outside call and records no reading of its own, and does not call CYP2A6. 
 other gene PharmCAT calls on an alignment run is read by both callers and compared
 (app/reports/caller_agreement.py), so these two were the calls printed with nothing
 behind them, and on the 61 GeT-RM genomes they held 7 of the report's 38 wrong calls.
-Both of PyPGx's structural CYP2D6 misses had the total copy number right and the
-copies on the wrong chromosome (scripts/getrm/caller-augmentation.md), which no depth
-check can catch.
+Both of PyPGx's structural CYP2D6 misses had the total copy number right, which no depth
+check can catch: one had the copies on the wrong chromosome, the other read a second *36
+as *10 (scripts/getrm/caller-augmentation.md).
 
 Said the way a clinical report states a limitation: a short flag beside the call and
 the limitation itself once, under Alerts and Warnings, as information rather than a
@@ -32,7 +32,8 @@ GENES = {
     "CYP2A6": "the gene deletion, duplications and CYP2A6/CYP2A7 hybrid alleles",
 }
 
-# Measured on CYP2D6 only (GeT-RM, Tandem2A and Tandem2B), so said for it only.
+# Measured on CYP2D6 only (GeT-RM: a copy's allele wrong in Tandem2A, its chromosome in
+# Tandem2B), so said for it only.
 _ARRANGEMENT = {"CYP2D6"}
 
 CALL_NOTE = f"Single caller ({CALLER}); not independently confirmed (see Alerts)"
@@ -53,8 +54,8 @@ def _structural(gene: str) -> str:
     )
     if gene in _ARRANGEMENT:
         sentence += (
-            "; the copy number may be correct while the arrangement of copies "
-            "between the two chromosomes is not"
+            "; the copy number may be correct while the allele assigned to a copy, or "
+            "the arrangement of copies between the two chromosomes, is not"
         )
     return sentence + "."
 
