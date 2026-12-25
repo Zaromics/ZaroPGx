@@ -474,9 +474,14 @@ Open:
   it could in 93.5% of the diplotypes callable that way. A call made elsewhere and given
   to ZaroPGx is unaffected, and `REPORT_CYP2D6_WITHOUT_COPY_NUMBER` keeps the call, with
   the rate stated. Ships in 0.4.9.
+  Open: the "1 in 9" (`WRONG_BAND_RATE` in `app/reports/cyp2d6_copy_number_gate.py`) was
+  derived from CPIC's published frequency and activity tables by a study kept outside the
+  repository, as a mean over its population groups; a script here that recomputes it from
+  those tables would let anyone check it.
   Open: PharmCAT's own HTML, JSON and TSV, delivered beside the report, still carry
   the withheld call, since ZaroPGx hands it to PharmCAT as an outside call; 0.4.9 says
-  so in one report alert [DONE Dec 2026, feat/cyp2d6-says-pharmcat-files-show-it]. The
+  so in one report alert that names the genes [DONE Dec 2026,
+  feat/cyp2d6-says-pharmcat-files-show-it, fix/pharmcat-files-alert-names-the-genes]. The
   full fix is not to hand PharmCAT a call the gate will withhold, and to take the row's
   small-variant genotype and the drug-card reason from PyPGx's result (not measured;
   calls the Tier 1 gate withholds are PharmCAT's own and would still be in its files).
