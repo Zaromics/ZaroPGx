@@ -696,7 +696,7 @@ Open:
 - [DONE Dec 2026, feat/fhir-medication-recommendation-codes] A medication Task
   carries ClinPGx's three prescribing tags as inputs, and a LOINC `Task.code` only
   where a reviewed row in `config/medication_recommendation_codes.json` matches the
-  recommendation sentence; one whose every gene was withheld stays uncoded. CPIC's
+  recommendation sentence; advice a withheld call picked or left empty stays uncoded. CPIC's
   API flags are not the source: they were false on all 2,159 recommendations
   (checked 2026-12-14), including the 1,178 whose text says to avoid the drug or
   consider an alternative.

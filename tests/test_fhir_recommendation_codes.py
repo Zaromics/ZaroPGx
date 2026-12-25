@@ -144,7 +144,13 @@ def test_three_bool_tags_are_inputs_and_an_unreviewed_sentence_has_no_code():
 _REVIEWED_ONDANSETRON = "Select alternative drug not predominantly metabolized by CYP2D6 (i.e., granisetron)."
 
 
-def _coded_bundle(gene_extra=None, genes=None, recommendation_genes=None):
+def _coded_bundle(
+    gene_extra=None,
+    genes=None,
+    recommendation_genes=None,
+    conditions=None,
+    change_genes=None,
+):
     gene_rows = []
     for symbol in genes or ["CYP2D6"]:
         row = {"gene": symbol, "diplotype": "*1/*1", "phenotype": "Normal Metabolizer"}
@@ -160,6 +166,11 @@ def _coded_bundle(gene_extra=None, genes=None, recommendation_genes=None):
     }
     if recommendation_genes is not None:
         recommendation["recommendation_genes"] = recommendation_genes
+    if conditions is not None:
+        recommendation["conditions"] = conditions
+    if change_genes is not None:
+        recommendation["change_genes"] = change_genes
+        recommendation["prescribing_changes"] = ["alternative drug"]
     data = {
         "pharmcat_version": "3.5.1",
         "genes": gene_rows,
@@ -193,6 +204,30 @@ def test_a_withheld_call_does_not_receive_the_reviewed_code():
         for item in task["input"]
         if item.get("type", {}).get("coding", [{}])[0].get("code") == "alternate-drug"
     )
+
+
+def test_a_call_the_copy_number_gate_withheld_does_not_receive_the_code_either():
+    """The other gate that empties a verdict (app/reports/cyp2d6_copy_number_gate.py).
+
+    Its mark is cyp2d6_withheld, and the set of withheld genes was built from
+    tier1_withheld alone, so a recommendation resting on CYP2D6 kept "Consider
+    alternative medication" over a verdict the report had withheld. Three of the
+    reviewed sentences are CYP2D6's own ("not predominantly metabolized by CYP2D6").
+    """
+    bundle = _coded_bundle(
+        gene_extra={
+            "CYP2D6": {
+                "cyp2d6_withheld": {
+                    "gene": "CYP2D6",
+                    "snv_diplotype": "*1/*1",
+                    "misses": "a *5 deletion",
+                }
+            }
+        }
+    )
+    task = _task(bundle)
+    assert "code" not in task
+    assert task["description"] == _REVIEWED_ONDANSETRON
 
 
 def test_a_recommendation_keeps_its_code_while_one_of_its_genes_still_has_a_call():
@@ -279,3 +314,63 @@ def test_a_loader_error_omits_the_code_and_logs(monkeypatch, caplog):
     assert "code" not in task
     assert task["input"][1:] == _TAG_INPUTS
     assert "No medication recommendation code" in caplog.text
+
+
+def test_advice_on_a_withheld_and_an_uncalled_gene_is_not_coded_either():
+    """Nothing genotype-based is under it, as its own note says."""
+    bundle = _coded_bundle(
+        genes=["CYP2C19", "CYP2D6"],
+        gene_extra={
+            "CYP2C19": {"diplotype": "Unknown/Unknown"},
+            "CYP2D6": {"cyp2d6_withheld": {"gene": "CYP2D6"}},
+        },
+    )
+    assert "code" not in _task(bundle)
+    assert _task(bundle)["note"][0]["text"].startswith("No genotype under")
+
+
+def test_a_sentence_picked_with_a_withheld_call_is_not_coded():
+    """A called gene beside it does not make "not metabolized by CYP2D6" the called
+    gene's advice."""
+    bundle = _coded_bundle(
+        genes=["CYP2C19", "CYP2D6"],
+        gene_extra={"CYP2D6": {"cyp2d6_withheld": {"gene": "CYP2D6"}}},
+        conditions=[
+            ("CYP2C19", "Normal Metabolizer", ["*1/*1"]),
+            ("CYP2D6", "Ultrarapid Metabolizer", ["*1x2/*1"]),
+        ],
+    )
+    assert "code" not in _task(bundle)
+
+
+def test_a_sentence_kept_for_the_called_gene_keeps_its_code():
+    """The report counts it for the called gene (the withheld gene's result it was
+    looked up with was a normal one), so its Task carries the code like the page."""
+    bundle = _coded_bundle(
+        genes=["CYP2C19", "CYP2D6"],
+        gene_extra={"CYP2D6": {"cyp2d6_withheld": {"gene": "CYP2D6"}}},
+        conditions=[
+            ("CYP2C19", "Poor Metabolizer", ["*2/*2"]),
+            ("CYP2D6", "Normal Metabolizer", ["*1/*1"]),
+        ],
+        change_genes=["CYP2C19"],
+    )
+    assert _task(bundle)["code"]
+    assert (
+        "looked up with a normal result for CYP2D6" in _task(bundle)["note"][0]["text"]
+    )
+
+
+def test_a_sentence_whose_only_change_is_the_withheld_genes_is_not_coded():
+    """The page leaves such a card out of its charts even where the result it was
+    looked up with was a normal one; the Task's code follows the page."""
+    bundle = _coded_bundle(
+        genes=["CYP2C19", "CYP2D6"],
+        gene_extra={"CYP2D6": {"cyp2d6_withheld": {"gene": "CYP2D6"}}},
+        conditions=[
+            ("CYP2C19", "Normal Metabolizer", ["*1/*1"]),
+            ("CYP2D6", "Normal Metabolizer", ["*1/*1"]),
+        ],
+        change_genes=["CYP2D6"],
+    )
+    assert "code" not in _task(bundle)

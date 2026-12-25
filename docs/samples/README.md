@@ -122,7 +122,7 @@ these results terms of their own, or the risk rows go back to text.
 - `reasonReference` → links to the corresponding Therapeutic Implication
 - `input` items for the medication assessed (`51963-7`) and CPIC's strength of recommendation (Strong, Moderate, Optional, No recommendation, or Unspecified for a guideline without one), as text under a text type: LOINC has no code for it, and its "Level of evidence" is another thing. None is sent when PharmCAT gave none
 - ClinPGx's three prescribing tags (`alternate-drug`, `dosing-information`, `other-prescribing-guidance`) as boolean inputs, system `urn:zaropgx:clinpgx-prescribing-tag`, when the recommendation has all three
-- A LOINC `code` only when a reviewed row in `config/medication_recommendation_codes.json` matches the recommendation text. Otherwise, and when every gene behind the recommendation was withheld, there is none Only the 97 sentences whose one ClinPGx tag is alternate drug were reviewed (21 are coded, 76 rejected); a sentence that also carries dosing or other guidance is never coded, so a missing code does not mean the text suggests no alternative.
+- A LOINC `code` only when a reviewed row in `config/medication_recommendation_codes.json` matches the recommendation text, and never on advice a withheld call picked or left empty (the report's own rule for which drug cards it keeps). Only the 97 sentences whose one ClinPGx tag is alternate drug were reviewed (21 are coded, 76 rejected); a sentence that also carries dosing or other guidance is never coded, so a missing code does not mean the text suggests no alternative.
 
 ### 7. Procedure — Genomic Study
 - **Profile:** `genomic-study`
@@ -209,6 +209,7 @@ Errors: none. The validator's remaining warnings, and why they stay:
 - **No performer** (every observation): ZaroPGx does not know the laboratory or clinician, and does not invent one.
 - **Recommendation matches two profiles**: the IG's `recommended-action` extension allows a medication or a follow-up recommendation, and a Task without a code fits both.
 - **ZaroPGx's tag system is unknown to the validator**: three warnings per medication Task ("CodeSystem is unknown and can't be validated" for `urn:zaropgx:clinpgx-prescribing-tag`). The system is ZaroPGx's own, and no terminology server carries it.
+- **A coded Task, on a validator with no terminology server**: HAPI's `$validate` without one, such as the bundled HAPI server, cannot expand LOINC's answer list `LL4049-4` and reports every `Task.code` as outside it, valid or not. With tx.fhir.org the code validates (`LA26421-0` is in `LL4049-4`, LOINC 2.83).
 - **HGNC codes cannot be checked**: no terminology server the validator can reach carries HGNC. The ids are HGNC's own (rest.genenames.org).
 - **A phenotype without a code** ("No code provided, and a code should be provided from the value set 'Genetic Therapeutic Implications'"): the value set is extensible, so text is allowed where it has no equivalent; the table above says which phenotypes those are.
 
