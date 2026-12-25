@@ -130,6 +130,37 @@ def test_the_report_says_once_that_pharmcats_files_still_show_the_call(mark):
     assert "HTML, JSON and TSV" in alert
 
 
+def _withheld_gene(gene, mark="tier1_withheld"):
+    return {"gene": gene, "diplotype": "", mark: {"reason": "x"}}
+
+
+def test_the_alert_names_the_gene_and_says_not_to_rely_on_the_files_for_it():
+    alert = withheld.pharmcat_files_alert([_withheld_by_copy_number()])
+    assert "still show the withheld call for CYP2D6.</strong>" in alert
+    assert "drug advice included; do not rely on them for CYP2D6.</p>" in alert
+    assert "calls for" not in alert
+
+
+def test_the_alert_names_every_withheld_gene_once_and_in_order():
+    rows = [
+        _withheld_gene("DPYD"),
+        _cyp2d6_row(),  # called: not named
+        _withheld_by_copy_number(),
+        _withheld_gene("CYP2C9"),
+        _withheld_gene("CYP2C9", "cyp2d6_withheld"),  # twice: named once
+    ]
+    alert = withheld.pharmcat_files_alert(rows)
+    assert (
+        "still show the withheld calls for CYP2C9, CYP2D6 and DPYD.</strong>" in alert
+    )
+    assert "do not rely on them for CYP2C9, CYP2D6 and DPYD.</p>" in alert
+
+
+def test_a_gene_name_is_escaped_in_the_alert():
+    alert = withheld.pharmcat_files_alert([_withheld_gene("A<B")])
+    assert "A&lt;B" in alert and "A<B" not in alert
+
+
 def test_a_report_that_withholds_nothing_says_nothing_about_them():
     assert withheld.pharmcat_files_alert([_cyp2d6_row()]) is None
     assert withheld.pharmcat_files_alert(None) is None
@@ -151,4 +182,4 @@ def test_the_generated_page_carries_it_beside_the_gate(monkeypatch, tmp_path):
     (written,) = tmp_path.rglob("*_pgx_report.html")
     page = written.read_text(encoding="utf-8")
     assert "CYP2D6 was not called" in page
-    assert page.count("own files still show the withheld calls") == 1
+    assert page.count("own files still show the withheld call for CYP2D6") == 1

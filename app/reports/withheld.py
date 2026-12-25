@@ -9,6 +9,7 @@ gate's genes came back as calls. A new gate adds its key to MARKS.
 
 from __future__ import annotations
 
+from html import escape
 from typing import (
     Any,
     Dict,
@@ -360,14 +361,19 @@ def pharmcat_files_alert(rows: Optional[Sequence[Any]]) -> Optional[str]:
     """The alert that PharmCAT's own files still show what was withheld, or None.
 
     They are delivered beside the report as PharmCAT wrote them, and PharmCAT is handed
-    PyPGx's CYP2D6 call, so they print it with its drug advice.
+    PyPGx's CYP2D6 call, so they print it with its drug advice. The alert names the
+    genes, once each, and says not to rely on those files for them.
     """
-    if not gene_symbols(rows):
+    genes = sorted(gene_symbols(rows))
+    if not genes:
         return None
+    named = escape(_and(genes))
+    calls = "call" if len(genes) == 1 else "calls"
     return (
         f"<p>{CAUTION_SVG} <strong>PharmCAT's own files still show the withheld "
-        f"calls.</strong> Its HTML, JSON and TSV are delivered as PharmCAT wrote them, "
-        f"drug advice included.</p>"
+        f"{calls} for {named}.</strong> Its HTML, JSON and TSV are delivered as "
+        f"PharmCAT wrote them, drug advice included; do not rely on them for "
+        f"{named}.</p>"
     )
 
 
