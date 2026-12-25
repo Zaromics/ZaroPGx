@@ -1430,3 +1430,18 @@ def test_several_other_readings_are_counted_in_a_sentence(tmp_path):
     assert row["pharmcat_phase"]["call_note"] == (
         "Pairing not measured; 3 other readings are possible."
     )
+
+
+def test_a_call_the_report_does_not_print_is_not_counted_in_the_paragraph(tmp_path):
+    """A withheld gene's warning is dropped with its call, and the paragraph went on
+    saying PharmCAT names the other reading "in its own words"."""
+    warning = (
+        "The assigned genotype is *1/*80+*28; however, *28/*80 cannot be ruled out."
+    )
+    gene = _near_gene(messages=[{"exception_type": "ambiguity", "message": warning}])
+    path = _digest(tmp_path, {"UGT1A1": UGT1A1_NEAR})
+    row = _near_row(diplotype="")
+    result = phase.annotate_genes([row], _report(gene), path)
+    assert phase.coverage_note(result) is None
+    result = phase.annotate_genes([_near_row()], _report(gene), path)
+    assert "in its own words" in phase.coverage_note(result)

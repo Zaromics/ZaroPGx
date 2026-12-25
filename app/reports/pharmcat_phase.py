@@ -107,6 +107,7 @@ import os
 from pathlib import Path
 from typing import (
     Any,
+    Collection,
     Dict,
     Iterator,
     List,
@@ -544,13 +545,15 @@ def unmeasured(
     report: Optional[Mapping[str, Any]],
     path: Optional[Path] = None,
     reads: Optional[Mapping[str, Any]] = None,
+    hidden: Collection[str] = (),
 ) -> Dict[str, Any]:
     """Every call PharmCAT made that rests on an arrangement the file did not settle.
 
     ``{"status": ..., "genes": {gene: finding}, "reads": {gene: verdict}, "counts":
     {...}}``. "genes" leaves out what PharmCAT warned about itself; "reads" does not,
     and holds the calls the run's read_phase.json decides. "none" where no definitions
-    have been published or the report carries no genes of PharmCAT's own.
+    have been published or the report carries no genes of PharmCAT's own. ``hidden``:
+    genes whose call the report does not print (withheld), left out of everything.
     """
     genes = (report or {}).get("genes")
     if not isinstance(genes, Mapping):
@@ -581,6 +584,8 @@ def unmeasured(
     for block in iter_gene_blocks(genes):
         symbol, gene = block.gene_symbol, block.gene_data
         if symbol in counted or block.call_source != "MATCHER":
+            continue
+        if str(symbol).upper() in hidden:
             continue
         counted.add(symbol)  # before any count: the payload is the same under each
         printed = _printed(gene)
@@ -906,7 +911,13 @@ def annotate_genes(
     always shown it, and the point it makes -- these alleles, paired the other way -- is
     not the point a disagreement makes, which is different alleles.
     """
-    result = unmeasured(report, path, reads)
+    hidden = {
+        str(row.get("gene") or "").strip().upper()
+        for row in rows or []
+        if isinstance(row, dict)
+        and not (row.get("diplotype_display") or row.get("diplotype"))
+    }
+    result = unmeasured(report, path, reads, hidden)
     # PharmCAT's own sentence, for the calls it warned about itself, moved up into the
     # same slot. Done whatever ``unmeasured`` found, including when it found nothing:
     # a run can have warnings to place and no alternatives of its own to name.
