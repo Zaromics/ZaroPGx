@@ -101,9 +101,10 @@ def apply(
                 note = guidance_note(genes, why, called)
                 if note:
                     rec["withheld_note"] = note
-        data["actionable_findings"] = actionable_findings(
-            rows, data.get("drugRecommendations")
-        )
+        if "actionable_findings" in data:
+            data["actionable_findings"] = actionable_findings(
+                rows, data.get("drugRecommendations")
+            )
     except Exception as e:
         logger.warning("Gates not applied to stored rows: %s", e, exc_info=True)
     return data
