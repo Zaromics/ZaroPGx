@@ -77,17 +77,11 @@ from typing import Any, Dict, FrozenSet, Iterable, Optional, Tuple
 #: distinction earned itself: an early secondary summary of CYP2D6 omitted *41, and
 #: reading the paper (PMC8579245) settled that it belongs in Tier 1.
 #:
-#: ONE entry is still SECONDARY: CYP2C19 (*2, *3, *17). It is paywalled rather than
-#: merely awkward to reach -- Europe PMC reports PMID 29474986 with no PMCID,
-#: isOpenAccess=N and inEPMC=N, and jmdjournal.org, ScienceDirect and the institutional
-#: repository mirrors answer 403 or a bot challenge. Its list agrees across three
-#: independent secondary sources, so it is not a guess, but nobody here has read it in
-#: the paper and this field is what says so. The authors' own abstract was checked too
-#: and states the two-tier framework and its criteria without listing the alleles, so
-#: no PMC copy carries them. Unpaywall does list an open copy (checked 2026-12-14):
-#: Indiana University's repository, https://hdl.handle.net/1805/15738, which timed out
-#: or answered 500 to this machine's requests. A browser can probably read it there.
-#: Every route is recorded here so the search is not repeated from scratch.
+#: Every list here has now been read in its paper. CYP2C19's was the last: the journal
+#: is closed to this machine, and it was read in the authors' accepted manuscript in
+#: Indiana University's repository (https://hdl.handle.net/1805/15738), not in the
+#: typeset version.
+
 #: The PharmCAT whose ``uncallableHaplotypes`` spellings the TIER1 table below was read
 #: from. Bump it only after re-reading those names out of the new jar -- see the module
 #: docstring, and tests/test_tier1_names_track_pharmcat.py, which fails when this and the
@@ -140,13 +134,15 @@ TIER1: Dict[str, Tier1Set] = {
         source=PRIMARY,
     ),
     "CYP2C19": Tier1Set(
+        # Read in the paper: "CYP2C19 variant alleles considered as Tier 1 by the AMP
+        # PGx Working Group include *2, *3, and *17."
         alleles=frozenset({"*2", "*3", "*17"}),
         citation=(
             "Pratt VM et al. Recommendations for Clinical CYP2C19 Genotyping Allele "
             "Selection: A Report of the Association for Molecular Pathology. "
             "J Mol Diagn 2018;20(3):269-276."
         ),
-        source=SECONDARY,
+        source=PRIMARY,
     ),
     "CYP2D6": Tier1Set(
         # Read in the paper (PMC8579245): Tier 1 is "CYP2D6 *2 to *6, *9, *10, *17,
