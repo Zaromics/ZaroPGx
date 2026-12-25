@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.reports import stored_data
 from app.reports.actionable import actionable_genes
-from app.reports.withheld import called_genes
+from app.reports.withheld import called_genes, counted
 from app.reports.withheld import gene_symbols as withheld_symbols
 from app.reports.withheld import note_for
 from app.reports.withheld import notes as withheld_notes
@@ -37,25 +37,6 @@ from app.services.fhir.recommendation_codes import code_for, plain_text_from_htm
 from app.services.pharmcat_data_service import PharmCATDataService
 
 logger = logging.getLogger(__name__)
-
-
-def _every_gene_withheld(
-    recommendation: Dict[str, Any],
-    drug_genes: Optional[List[Any]],
-    withheld_genes: set,
-) -> bool:
-    """True when every gene this recommendation rests on had its verdict withheld.
-
-    The same rule as the report: one gene that still has a call keeps the guidance.
-    A recommendation that names no gene is not treated as withheld.
-    """
-    genes = recommendation.get("recommendation_genes") or drug_genes or []
-    if isinstance(genes, str):
-        genes = [genes]
-    symbols = {
-        str(gene or "").strip().upper() for gene in genes if str(gene or "").strip()
-    }
-    return bool(symbols) and symbols <= withheld_genes
 
 
 #: ClinPGx's prescribing tags: the recommendation's key, the tag code, its display.
@@ -722,15 +703,6 @@ class FHIRExportService:
                     }
                 )
 
-        # Genes whose verdict the Tier 1 gate withheld. The report marks the
-        # template rows; the FHIR export is built from these gene rows.
-        withheld_genes = {
-            str(gene.get("gene") or "").strip().upper()
-            for gene in pharmcat_data.get("genes", [])
-            if isinstance(gene, dict) and gene.get("tier1_withheld")
-        }
-        withheld_genes.discard("")
-
         # Create Therapeutic Implications and Medication Recommendations
         if include_recommendations:
             drug_recommendations = pharmcat_data.get("drugRecommendations", [])
@@ -797,8 +769,16 @@ class FHIRExportService:
                             "medication-recommendation", implication_id, index
                         ),
                         drug_id=drug_rec.get("drugId"),
-                        drug_genes=drug_rec.get("genes"),
-                        withheld_genes=withheld_genes,
+                        # As the page counts it (app/reports/withheld.counted): no code
+                        # where its changes are not the called genes' to keep.
+                        picked_by_withheld=bool(
+                            rec.get("withheld_standing")
+                            and not counted(
+                                rec,
+                                rec["withheld_standing"],
+                                set(rec["withheld_standing"]["genes"]),
+                            )
+                        ),
                     )
                     entries.append(
                         {
@@ -1732,8 +1712,7 @@ class FHIRExportService:
         run_id: str,
         resource_id: Optional[str] = None,
         drug_id: Optional[str] = None,
-        drug_genes: Optional[List[Any]] = None,
-        withheld_genes: Optional[set] = None,
+        picked_by_withheld: bool = False,
     ) -> Dict[str, Any]:
         """
         Create a FHIR Task for medication recommendation.
@@ -1811,17 +1790,14 @@ class FHIRExportService:
                     }
                 )
 
-        # A reviewed sentence is not a call: no code where every gene behind it was
-        # withheld.
-        call_withheld = _every_gene_withheld(
-            recommendation, drug_genes, withheld_genes or set()
-        )
+        # A reviewed sentence is not a call: no code where its changes may be a withheld
+        # gene's, or nothing genotype-based is left under it.
         try:
             # The sentence as PharmCAT wrote it: the lookup reads it as the map's keys
             # were built, and rec_text has already had its entities unescaped.
             coded = (
                 None
-                if call_withheld or not isinstance(written, str)
+                if picked_by_withheld or not isinstance(written, str)
                 else code_for(written)
             )
         except ValueError as exc:
