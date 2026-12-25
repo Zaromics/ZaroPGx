@@ -20,7 +20,10 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-_BREAK_TAGS = ("<br>", "</p>", "</li>", "</ol>", "</ul>")
+# Tags that end or start a line of text, whichever side of them the words are on.
+_BLOCK_TAG = re.compile(
+    r"</?(?:p|br|ul|ol|li|table|thead|tbody|tr|td|th)\b[^>]*>", re.IGNORECASE
+)
 _REMAINING_TAG = re.compile(r"<[^>]*>")
 _WHITESPACE_RUN = re.compile(r"\s+")
 
@@ -33,13 +36,13 @@ def normalize_recommendation_text(text: str) -> str:
 def plain_text_from_html(html: str) -> str:
     """Turn recommendation HTML into the plain sentence the report carries.
 
-    ``<br>``, ``</p>``, ``</li>``, ``</ol>``, and ``</ul>`` become spaces.
-    The remaining tags are removed, entities are unescaped, and the result
-    is the recommendation text key.
+    A line break, a paragraph, a list or its items, and a table or its rows and cells
+    become spaces, so list items and table cells do not run together. The
+    remaining tags (links, emphasis, superscripts) are removed, then entities are
+    unescaped (in that order, so an escaped ``&lt;`` is text and not the start of a
+    tag), and the result is the recommendation text key.
     """
-    text = html
-    for tag in _BREAK_TAGS:
-        text = text.replace(tag, " ")
+    text = _BLOCK_TAG.sub(" ", html)
     text = _REMAINING_TAG.sub("", text)
     return normalize_recommendation_text(unescape(text))
 

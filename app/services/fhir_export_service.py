@@ -33,7 +33,7 @@ from app.services.fhir import (
     terminology,
     xml_format,
 )
-from app.services.fhir.recommendation_codes import code_for
+from app.services.fhir.recommendation_codes import code_for, plain_text_from_html
 from app.services.pharmcat_data_service import PharmCATDataService
 
 logger = logging.getLogger(__name__)
@@ -130,6 +130,13 @@ def _text(value: Any) -> Optional[str]:
         return None
     text = str(value).strip()
     return text or None
+
+
+def _guidance_text(value: Any) -> Optional[str]:
+    """PharmCAT's guidance as the plain string FHIR takes. Its report JSON keeps the
+    guideline's HTML for the HTML report: lists, line breaks, tables and entities
+    such as &quot; and &lt;."""
+    return _text(plain_text_from_html(value) if isinstance(value, str) else value)
 
 
 class FHIRExportService:
@@ -1606,7 +1613,8 @@ class FHIRExportService:
         # Get the first recommendation for the main implication
         primary_rec = recommendations[0] if recommendations else {}
         recommendation_text = (
-            _text(primary_rec.get("recommendation")) or "See report for details"
+            _guidance_text(primary_rec.get("recommendation"))
+            or "See report for details"
         )
         guideline_source = _text(primary_rec.get("guideline_source")) or ""
 
@@ -1734,9 +1742,8 @@ class FHIRExportService:
         """
         task_id = resource_id or str(uuid.uuid4())
         drug_name = _text(drug_name) or "Unknown"
-        rec_text = (
-            _text(recommendation.get("recommendation")) or "See report for details"
-        )
+        written = recommendation.get("recommendation")
+        rec_text = _guidance_text(written) or "See report for details"
         classification = _text(recommendation.get("classification"))
 
         # The profile requires Task.code from LOINC's medication usage suggestions
@@ -1810,7 +1817,13 @@ class FHIRExportService:
             recommendation, drug_genes, withheld_genes or set()
         )
         try:
-            coded = None if call_withheld else code_for(rec_text)
+            # The sentence as PharmCAT wrote it: the lookup reads it as the map's keys
+            # were built, and rec_text has already had its entities unescaped.
+            coded = (
+                None
+                if call_withheld or not isinstance(written, str)
+                else code_for(written)
+            )
         except ValueError as exc:
             logger.warning(
                 f"No medication recommendation code on the Task for {rec_text!r}: {exc}"
