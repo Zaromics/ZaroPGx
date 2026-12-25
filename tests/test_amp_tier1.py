@@ -115,7 +115,7 @@ def test_which_tier_1_lists_have_been_read_in_the_paper():
 
     These are clinical allele sets. A list nobody has read in the primary paper still
     gates, but it must not quietly come to look as settled as one that was read. Today
-    every list has been read (CYP2C19's last, in the accepted manuscript); adding a
+    every list has been read (CYP2C19's last, in the authors' manuscript); adding a
     gene from secondary sources is a deliberate act that edits this test.
     """
     read_in_the_paper = {
@@ -133,6 +133,15 @@ def test_which_tier_1_lists_have_been_read_in_the_paper():
     assert read_in_the_paper == set(TIER1)
     for gene in read_in_the_paper:
         assert TIER1[gene].source == PRIMARY, gene
+
+
+def test_cyp2c19_tier_1_is_star_2_3_and_17():
+    """The set the PRIMARY label on CYP2C19 vouches for. Pratt et al. 2018 lists *2, *3
+    and *17 as Tier 1 (and *4A, *4B, *5 to *10 and *35 as Tier 2); CAP Today (Aug 2018)
+    and Forbes et al., Genes 2023;14:1945, repeat the same Tier 1 list. Dropping an
+    allele would let a run that never assessed it pass as adequate; adding one would
+    withhold calls the paper does not."""
+    assert TIER1["CYP2C19"].alleles == frozenset({"*2", "*3", "*17"})
 
 
 def test_cyp2d6_tier_1_carries_star_41():

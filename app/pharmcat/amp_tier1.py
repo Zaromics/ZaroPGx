@@ -52,9 +52,10 @@ THE ALLELE NAMES ARE PHARMCAT'S, NOT AMP'S. Every string below was taken from a 
 PharmCAT ``uncallableHaplotypes`` list on this stack, not transcribed from the papers, and
 re-read for 3.5.1 (2026-12-18): with the positions that define them left out of the
 input, all 25 names PharmCAT's matcher reports appear verbatim, and CYP2D6's 10, which it
-calls only as outside calls, are unchanged in its allele definitions: AMP writes DPYD's Tier 1 as ``c.1905+1G>A`` and PharmCAT writes
-``c.1905+1G>A (*2A)``, and a table keyed on the paper's spelling would match nothing and
-fail open -- every gene adequate, silently. tests/test_amp_tier1.py pins the spellings
+calls only as outside calls, are unchanged in its allele definitions. They are not transcribed from the papers
+because the spellings differ: AMP writes DPYD's Tier 1 as ``c.1905+1G>A`` and PharmCAT
+writes ``c.1905+1G>A (*2A)``, and a table keyed on the paper's spelling would match
+nothing and fail open -- every gene adequate, silently. tests/test_amp_tier1.py pins the spellings
 against the fixtures.
 
 Which is why ``VERIFIED_AGAINST`` exists. A PharmCAT that renames an allele does not
@@ -78,9 +79,11 @@ from typing import Any, Dict, FrozenSet, Iterable, Optional, Tuple
 #: reading the paper (PMC8579245) settled that it belongs in Tier 1.
 #:
 #: Every list here has now been read in its paper. CYP2C19's was the last: the journal
-#: is closed to this machine, and it was read in the authors' accepted manuscript in
+#: is closed to this machine, and it was read (2026-12-24) in the authors' manuscript in
 #: Indiana University's repository (https://hdl.handle.net/1805/15738), not in the
-#: typeset version.
+#: typeset version, whose list could differ. Its set, *2, *3 and *17, is the one CAP
+#: Today (Aug 2018) and Forbes et al. (Genes 2023;14:1945) report from the published
+#: paper, and tests/test_amp_tier1.py pins it.
 
 #: The PharmCAT whose ``uncallableHaplotypes`` spellings the TIER1 table below was read
 #: from. Bump it only after re-reading those names out of the new jar -- see the module
@@ -134,8 +137,7 @@ TIER1: Dict[str, Tier1Set] = {
         source=PRIMARY,
     ),
     "CYP2C19": Tier1Set(
-        # Read in the paper: "CYP2C19 variant alleles considered as Tier 1 by the AMP
-        # PGx Working Group include *2, *3, and *17."
+        # Read in the authors' manuscript (see PRIMARY above): Tier 1 is *2, *3 and *17.
         alleles=frozenset({"*2", "*3", "*17"}),
         citation=(
             "Pratt VM et al. Recommendations for Clinical CYP2C19 Genotyping Allele "
