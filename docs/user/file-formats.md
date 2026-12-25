@@ -63,7 +63,7 @@ VCF → [liftover, if GRCh37] → PyPGx and [mtDNA] → PharmCAT → reports
 ## Binary Call Format (BCF)
 BCF is the binary encoding of a VCF. It holds exactly the same variant records, so nothing is lost by converting one — but the analysis tools in the stack decide what a file is from its *name*, so ZaroPGx converts it for real (`bcftools view -O z`, plus a tabix index) before anything else sees it, rather than relabelling it. The conversion runs inside ZaroPGx and fails the job loudly if it produces an empty or malformed VCF.
 
-Because the file that gets analyzed is a VCF, every VCF caveat applies to a BCF upload: no HLA typing, degraded accuracy for *CYP2D6*, and degraded accuracy for genes whose phenotypes depend on structural or copy-number variants. A GRCh37/hg19 BCF is converted first and then lifted over to GRCh38, exactly as a GRCh37 VCF is.
+Because the file that gets analyzed is a VCF, every VCF caveat applies to a BCF upload: no HLA typing, no *CYP2D6* call by default (its copy number cannot be measured from a VCF; see {doc}`usage`), and degraded accuracy for genes whose phenotypes depend on structural or copy-number variants. A GRCh37/hg19 BCF is converted first and then lifted over to GRCh38, exactly as a GRCh37 VCF is.
 
 A gVCF that has been written as a BCF is routed to the gVCF lane below rather than this one — the `##GVCFBlock` records are read out of the binary header to catch it.
 
@@ -85,9 +85,10 @@ with confidence"* — which agrees with counting the file's own blocks against P
 positions directly. The calls match GeT-RM's consensus for that sample for every gene a
 gVCF can determine: CYP2C9 \*1/\*2, CYP2C19 \*1/\*2, CYP3A5 \*3/\*3, NAT2 \*4/\*5,
 SLCO1B1 \*1/\*15, TPMT \*1/\*1, and CYP2B6, CYP3A4 and CYP4F2 \*1/\*1. CYP2D6 comes
-back \*3/\*4 against GeT-RM's \*3/(\*68)+\*4, the hybrid being structural and invisible
-without reads, and HLA is not called at all, there being no reads to type it from — both
-expected, and both the limits a gVCF shares with any variant-only input.
+back \*3/\*4 from the small variants against GeT-RM's \*3/(\*68)+\*4, the hybrid being
+structural and invisible without reads, so the report does not print it without copy
+number ({doc}`usage`), and HLA is not called at all, there being no reads to type it
+from — both expected, and both the limits a gVCF shares with any variant-only input.
 
 Measured on 1000 Genomes' DRAGEN 3.7.6 gVCFs of NA07048 and NA07055 (2026-12-15), made
 against GRCh38 with the decoy and HLA contigs: those 2,911 contigs are not in ZaroPGx's
@@ -126,7 +127,7 @@ Refused, with the reason:
   Renaming is not available here: there is no allele to rename, and these blocks record no genotype likelihood for a non-reference allele (`GT:DP`, no `PL`), so `GenotypeGVCFs` has nothing to genotype. Genotype the file with your caller's own tool and upload the VCF. Do not filter the reference blocks out by hand: that deletes your variants too.
 - **A gVCF carrying no recognizable reference block** in the records that were read. Renaming cannot add an allele that is not there, and `GenotypeGVCFs` genotypes every record and stops on the first one without the allele *after* writing part of its output — so this is refused at upload rather than partway through a run.
 
-Every VCF caveat applies: no HLA typing, and degraded accuracy for *CYP2D6* and for structural and copy-number variants. One sample only.
+Every VCF caveat applies: no HLA typing, no *CYP2D6* call by default (its copy number cannot be measured; see {doc}`usage`), and degraded accuracy for other structural and copy-number variants. One sample only.
 
 ### Processing path: gVCF
 ```

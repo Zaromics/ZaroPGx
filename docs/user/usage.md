@@ -68,10 +68,12 @@ Under **PyPGx**:
 
 - **Report CYP2D6 without copy number**: off by default. CYP2D6 is then called only
   where the number of gene copies could be measured, which takes an alignment (BAM or
-  CRAM, or a FASTQ once aligned) at whole-genome depth; otherwise the report says it was
-  not called and what would resolve it. A call from small variants alone falls in the
-  wrong activity-score band for about 1 person in 9 (measured against CPIC's published
-  allele frequencies), most often because an extra or a deleted copy cannot be seen.
+  CRAM) at whole-genome depth; a FASTQ is aligned first, but a whole genome is over its
+  default upload limit ({doc}`file-formats`). Otherwise the report says it was not called
+  and what would resolve it. A call from small variants alone falls in the wrong
+  activity-score band for about 1 person in 9 (measured against CPIC's published allele
+  frequencies, averaged over its population groups, from about 1 in 20 to 1 in 4
+  between them), most often because an extra or a deleted copy cannot be seen.
   Turning this on shows such a call, with an alert. A CYP2D6 call made elsewhere and
   given to ZaroPGx is not affected.
 

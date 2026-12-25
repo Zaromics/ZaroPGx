@@ -83,7 +83,8 @@ A note beside the call, and a Methodology paragraph counting them. Not an alert:
 definition's other reading contradicts nothing, which is the distinction Alerts and
 Warnings carries (see ``generator.py``'s channel docstring and
 ``read_phase.annotate_open``, which also writes only a call note). Reads that contradict
-a call are a note here too, marked, and nothing more. The call note names the
+a call are a note here too, marked, and also one entry under Alerts and Warnings
+(``alert``), as a PyPGx contradiction is. The call note names the
 alternative and its phenotype where that differs; the paragraph carries the reassurance
 that which alleles were found is not in question, only how they are paired.
 
