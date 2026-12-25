@@ -59,6 +59,23 @@ from typing import Any, Dict, Iterable, List, Optional
 AMBIGUITY = "cannot be ruled out"
 
 
+#: Words with which PharmCAT states the sample's call, or an allele it matched.
+_CALL_WORDS = ("assigned genotype", "haplotype matches")
+#: Rules whose text states a call without those words.
+_CALL_RULES = frozenset({"prefer-sample-data", "combo-partial"})
+
+
+def names_a_call(message: Mapping[str, Any]) -> bool:
+    """Whether a message states the sample's call or an allele it matched, in either
+    shape ``is_ambiguity`` takes. A warning about positions or risk does not."""
+    if (message.get("rule_name") or message.get("rule")) in _CALL_RULES:
+        return True
+    text = message.get("message")
+    if text is None:
+        text = " ".join(message.get("paragraphs") or [])
+    return any(words in str(text or "").lower() for words in _CALL_WORDS)
+
+
 def is_ambiguity(message: Mapping[str, Any]) -> bool:
     """Whether this is PharmCAT's ambiguity message, in either shape: a raw message
     from report.json (``exception_type``/``message``) or an entry ``_entry`` built

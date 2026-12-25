@@ -42,9 +42,8 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Set
 from app.pharmcat.amp_tier1 import adequacy, statement
 from app.pharmcat.report_json import iter_gene_blocks
 from app.reports.marks import CAUTION_SVG
-from app.reports.withheld import REASONS
+from app.reports.withheld import REASONS, card_standing
 from app.reports.withheld import holds_a_call as _holds_a_call
-from app.reports.withheld import standing
 
 #: Keys that carry the call itself, cleared together. A row that kept its phenotype
 #: while losing its diplotype would read as a phenotype with no genotype behind it,
@@ -202,71 +201,56 @@ def mark_recommendations_without_a_call(
 ) -> int:
     """Annotate guidance resting on a withheld gene; how many have no genotype left.
 
-    In place, per drug card: the templates print one card for one text of one guideline,
-    headed with every gene its recommendations rest on, and its note has to answer for
-    all of them. Where none of those genes holds a call the card gets ``tier1_no_call``.
-    While one still does -- CPIC's warfarin guidance reads CYP2C9 and VKORC1 together,
-    and losing CYP2C9 does not make the VKORC1 half untrue -- it gets
-    ``partly_withheld``, which says only that part of it has nothing under it.
+    In place, per drug card (app/reports/withheld.card_standing): ``tier1_no_call``
+    where no gene on the card holds a call; ``chosen_with_withheld`` where its text was
+    picked using a withheld call -- CPIC's amitriptyline "avoid" for a CYP2D6 poor and
+    CYP2C19 intermediate metabolizer says nothing about CYP2C19 on its own;
+    ``partly_withheld`` where the text would be the same whatever the withheld gene's
+    result, as CPIC's warfarin reads CYP2C9 and VKORC1 together.
 
     Annotated, not removed, and the text is not rewritten: PharmCAT's words stay
-    PharmCAT's. What the interactive report's drug network reads (``change_genes``,
-    ``prescribing_changes``) drops what only a withheld call supported.
+    PharmCAT's. What the interactive report's charts read drops what only a withheld
+    call supported (``left_out``, ``change_genes``, ``prescribing_changes``).
 
     ``reason`` replaces the template's default clause (this gate's: alleles the data
     could not assess); ``why`` gives it per gene, for advice whose genes different
-    gates withheld. ``called``: the genes with a call (app/reports/withheld.py).
+    gates withheld. ``called``: the genes with a call.
     """
     names = {str(gene or "").strip().upper() for gene in (withheld or []) if gene}
     if not names:
         return 0
     default = reason or REASONS["tier1_withheld"]
     reasons_by_gene = {name: (why or {}).get(name, default) for name in names}
-
-    cards: Dict[tuple, List[Dict[str, Any]]] = {}
-    for rec in recommendations or []:
-        if isinstance(rec, dict):
-            key = (
-                rec.get("drug"),
-                rec.get("recommendation") or "",
-                rec.get("classification") or "",
-                rec.get("guideline_source") or "General",
-            )
-            cards.setdefault(key, []).append(rec)
-
+    recs = [rec for rec in recommendations or [] if isinstance(rec, dict)]
+    states = card_standing(
+        [(rec.get("drug"), rec) for rec in recs], reasons_by_gene, called
+    )
     marked = 0
-    for recs in cards.values():
-        genes: List[Any] = []
-        for rec in recs:
-            found = (
-                rec.get("recommendation_genes") or rec.get("genes") or rec.get("gene")
-            )
-            if isinstance(found, str):
-                found = [found]
-            if isinstance(found, (list, tuple)):
-                genes += found
-        stands = standing(genes, reasons_by_gene, called)
+    for rec, stands in zip(recs, states):
         if not stands:
             continue
-        for rec in recs:
-            if stands["partly"]:
-                rec["partly_withheld"] = stands["genes"]
-                rec["partly_withheld_reason"] = stands["reason"]
-            else:
-                rec["tier1_no_call"] = stands["genes"]
-                # This gate's own clause is the templates' default.
-                if stands["reason"] != REASONS["tier1_withheld"]:
-                    rec["tier1_no_call_reason"] = stands["reason"]
-                marked += 1
-            _drop_from_network(rec, names)
+        if stands["state"] == "part":
+            rec["partly_withheld"] = stands["genes"]
+            rec["partly_withheld_reason"] = stands["reason"]
+        elif stands["state"] == "chosen":
+            rec["chosen_with_withheld"] = stands["genes"]
+            rec["chosen_with_withheld_reason"] = stands["reason"]
+        else:
+            rec["tier1_no_call"] = stands["genes"]
+            # This gate's own clause is the templates' default.
+            if stands["reason"] != REASONS["tier1_withheld"]:
+                rec["tier1_no_call_reason"] = stands["reason"]
+            marked += 1
+        _drop_from_charts(rec, names, stands["state"])
     return marked
 
 
-def _drop_from_network(rec: Dict[str, Any], names: Set[str]) -> None:
-    """The network ties a drug to the genes a change comes from: drop the withheld
-    ones, and the change itself where no other gene gave it or no genotype is left."""
+def _drop_from_charts(rec: Dict[str, Any], names: Set[str], state: str) -> None:
+    """The network ties a drug to the genes a change comes from, and the charts count
+    changes: drop what a withheld call gave, and leave out advice it picked."""
     source = rec.get("change_genes") or rec.get("recommendation_genes") or []
     kept = [gene for gene in source if str(gene).strip().upper() not in names]
     rec["change_genes"] = kept
-    if rec.get("tier1_no_call") or not kept:
+    if state != "part" or (rec.get("prescribing_changes") and not kept):
         rec["prescribing_changes"] = []
+        rec["left_out"] = True

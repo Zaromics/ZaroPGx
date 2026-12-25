@@ -19,10 +19,11 @@ from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
+from app.reports import stored_data
 from app.reports.actionable import actionable_genes
 from app.reports.withheld import called_genes
 from app.reports.withheld import gene_symbols as withheld_symbols
-from app.reports.withheld import guidance_note
+from app.reports.withheld import note_for
 from app.reports.withheld import notes as withheld_notes
 from app.reports.withheld import reasons as withheld_reasons
 from app.services.fhir import (
@@ -686,9 +687,12 @@ class FHIRExportService:
         if include_recommendations:
             drug_recommendations = pharmcat_data.get("drugRecommendations", [])
             # Advice resting on a gene a gate withheld says so, as the report's card
-            # does (app/reports/withheld.py).
-            why_withheld = withheld_reasons(pharmcat_data.get("genes", []))
-            called = called_genes(pharmcat_data.get("genes", []))
+            # does (app/reports/withheld.card_standing).
+            stored_data.stamp(
+                drug_recommendations,
+                withheld_reasons(pharmcat_data.get("genes", [])),
+                called_genes(pharmcat_data.get("genes", [])),
+            )
             for drug_rec in drug_recommendations:
                 # A row that names no gene and no recommendation states nothing a
                 # therapeutic implication could say: the IG requires the genotype it
@@ -716,11 +720,7 @@ class FHIRExportService:
                 # Advice on a withheld gene says so, as the report's card does. The
                 # implication's text is the first recommendation's.
                 first = (drug_rec.get("recommendations") or [{}])[0]
-                note = guidance_note(
-                    first.get("recommendation_genes") or drug_rec.get("genes"),
-                    why_withheld,
-                    called,
-                )
+                note = note_for(first.get("withheld_standing"))
                 if note:
                     implication_obs.setdefault("note", []).append({"text": note})
                 entries.append(
@@ -756,11 +756,7 @@ class FHIRExportService:
                             "resource": med_task,
                         }
                     )
-                    note = guidance_note(
-                        rec.get("recommendation_genes") or drug_rec.get("genes"),
-                        why_withheld,
-                        called,
-                    )
+                    note = note_for(rec.get("withheld_standing"))
                     if note:
                         med_task["note"] = [{"text": note}]
                     task_references.append(

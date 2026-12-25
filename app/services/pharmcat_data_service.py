@@ -8,7 +8,7 @@ It handles data retrieval, transformation, and linking between workflows and Pha
 import logging
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 
 from sqlalchemy.orm import Session
 
@@ -26,7 +26,7 @@ from app.pharmcat.report_json import (
     guideline_source_rank,
     recommendation_call_for_display,
 )
-from app.reports import database_gates
+from app.reports import stored_data
 from app.reports.actionable import actionable_findings
 from app.reports.evidence import (
     NO_RECOMMENDATION_TEXT,
@@ -35,6 +35,7 @@ from app.reports.evidence import (
     prescribing_changes,
 )
 from app.reports.provenance import resolve_called_by
+from app.reports.withheld import gene_symbols
 from app.utils.literature import format_literature_reference
 
 logger = logging.getLogger(__name__)
@@ -94,7 +95,7 @@ class PharmCATDataService:
     """
 
     def __init__(self, db: Session, gated: bool = True):
-        """``gated``: withhold what the report withholds (app/reports/database_gates.py)
+        """``gated``: withhold what the report withholds (app/reports/stored_data.py)
         from everything handed out. The report itself reads the rows as stored and
         applies the gates to them with PyPGx's."""
         self.db = db
@@ -114,11 +115,17 @@ class PharmCATDataService:
     ) -> Optional[Dict[str, Any]]:
         if not (self.gated and data):
             return data
-        return database_gates.apply(
+        return stored_data.apply(
             data,
             job.job_metadata if job else None,
             str(job.id) if job else None,
         )
+
+    def withheld_genes(self, run_id: str) -> Set[str]:
+        """The genes of a run whose verdict is withheld, for the routes that read the
+        parser's rows directly."""
+        data = self.get_pharmcat_data_by_run_id(run_id)
+        return gene_symbols(data.get("genes", [])) if data else set()
 
     def get_pharmcat_data_for_workflow(
         self, workflow_id: str

@@ -16,7 +16,7 @@ from __future__ import annotations
 from typing import Any, Collection, Dict, Iterator, List, Mapping, Optional, Tuple
 
 from app.reports.evidence import PRESCRIBING_CHANGES
-from app.reports.withheld import gene_symbols
+from app.reports.withheld import gene_symbols, rec_genes
 
 # Most decisive first, as evidence.prescribing_changes lists them.
 _CHANGES = tuple(label for _, label in PRESCRIBING_CHANGES)
@@ -42,6 +42,14 @@ def _recommendations(
                     yield drug, recommendation
         else:
             yield drug, entry
+
+
+def _picked_by(recommendation: Mapping[str, Any], withheld: Collection[str]) -> bool:
+    """Whether a withheld call picked this advice, or left nothing under it."""
+    stands = recommendation.get("withheld_standing")
+    if stands:
+        return stands.get("state") != "part"
+    return bool(set(rec_genes(recommendation)) & set(withheld))
 
 
 def actionable_genes(
@@ -73,7 +81,9 @@ def actionable_genes(
     actionableNetwork): a gene is an actionable finding exactly when the network
     draws it, so the report and every count of actionable findings agree.
 
-    ``withheld``: genes a gate withheld; a change from one is not counted.
+    ``withheld``: genes a gate withheld; a change from one is not counted, nor is
+    advice picked using one (app/reports/withheld.card_standing, as stamped on the
+    recommendation; unstamped, any recommendation resting on one).
     """
     found: Dict[str, Dict[str, List[str]]] = {}
     for drug, recommendation in _recommendations(drug_recommendations):
@@ -82,7 +92,7 @@ def actionable_genes(
             for change in recommendation.get("prescribing_changes") or []
             if change in _CHANGES
         ]
-        if not changes or not drug:
+        if not changes or not drug or _picked_by(recommendation, withheld):
             continue
         # As the network takes them: the genes the change comes from, else those the
         # recommendation rests on, else the one it is filed under.

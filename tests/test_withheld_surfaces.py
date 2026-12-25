@@ -346,3 +346,107 @@ def test_advice_chosen_by_a_withheld_result_still_says_it_depends_on_it():
     recs = [_rec(["CYP2D6", "CYP2C19"], conditions=[("CYP2D6", "PM", ["*4/*4"])])]
     generator.drop_withheld_conditions(recs, {"CYP2D6"})
     assert "applies_if" not in recs[0]
+
+
+_D6_PM = ("CYP2D6", "Poor Metabolizer", ["*4/*4"])
+_D6_NM = ("CYP2D6", "Normal Metabolizer", ["*1/*1"])
+_C19 = ("CYP2C19", "Intermediate Metabolizer", ["*1/*2"])
+_D6_AND_C19 = [_withheld_row("CYP2D6"), _called_row("CYP2C19")]
+
+
+def _combined(text="Avoid amitriptyline", conditions=(_D6_PM, _C19), **extra):
+    return _rec(
+        ["CYP2D6", "CYP2C19"],
+        text,
+        conditions=list(conditions),
+        prescribing_changes=["alternative drug"],
+        change_genes=["CYP2D6", "CYP2C19"],
+        **extra,
+    )
+
+
+def test_advice_picked_with_a_withheld_call_is_not_handed_to_the_other_gene():
+    """CPIC's "avoid" for CYP2D6 poor / CYP2C19 intermediate: dropping CYP2D6 from
+    the network left it standing as CYP2C19's."""
+    recs = [_combined()]
+    assert _mark(recs, _D6_AND_C19) == 0
+    assert recs[0]["chosen_with_withheld"] == ["CYP2D6"]
+    assert recs[0]["prescribing_changes"] == [] and recs[0]["left_out"]
+    assert "partly_withheld" not in recs[0] and "tier1_no_call" not in recs[0]
+
+
+def test_a_text_that_covers_every_result_of_the_withheld_gene_was_not_picked_by_it():
+    recs = [_combined("Same", (_D6_PM, _C19)), _combined("Same", (_D6_NM, _C19))]
+    _mark(recs, _D6_AND_C19)
+    for rec in recs:
+        assert rec["partly_withheld"] == ["CYP2D6"]
+        assert "chosen_with_withheld" not in rec
+    generator.drop_withheld_conditions(recs, {"CYP2D6"})
+    assert not any("particular" in rec.get("applies_if", "") for rec in recs)
+
+
+@pytest.mark.parametrize(
+    "template", ["report_template.html", "interactive_report.html"]
+)
+def test_the_card_says_its_text_was_picked_with_a_withheld_call(template):
+    recs = [_combined(evidence_class="evidence-strong")]
+    _mark(recs, _D6_AND_C19)
+    page = generator.env.get_template(template).render(
+        diplotypes=[],
+        recommendations=recs,
+        organized_recommendations={},
+        patient_id="p",
+        report_id="r",
+    )
+    body = " ".join(page.split())
+    assert "This guidance was chosen with a withheld call." in body
+    assert "CYP2D6 had its verdict withheld" in body
+
+
+def test_the_saved_data_says_what_the_pages_say():
+    """The FHIR source and the job keep the report's data: the ungated count, the
+    withheld conditions, PharmCAT's implications and its call-naming notes."""
+    from app.reports import stored_data
+
+    rec = {
+        "recommendation_genes": ["CYP2D6", "CYP2C19"],
+        "recommendation": "Avoid amitriptyline",
+        "conditions": [_D6_PM, _C19],
+        "implications": "CYP2D6: Greatly reduced metabolism",
+        "prescribing_changes": ["alternative drug"],
+        "change_genes": ["CYP2D6", "CYP2C19"],
+    }
+    star = _message("x", "ambiguity", "Haplotype matches *17.", "CYP2D6")
+    coverage = _message("y", "ambiguity", "CYP2D6 *3 missing: test it.", "CYP2D6")
+    data = {
+        "drugRecommendations": [
+            {"drug": "amitriptyline", "genes": [], "recommendations": [rec]}
+        ],
+        "messages": [
+            dict(star, gene_symbol="CYP2D6"),
+            dict(coverage, gene_symbol="CYP2D6"),
+        ],
+        "warning_messages": [dict(star, gene_symbol="CYP2D6")],
+        "actionable_findings": [{"gene_symbol": "CYP2D6"}],
+    }
+    stored_data.scrub(data, _D6_AND_C19)
+    assert rec["conditions"] == [_C19] and "implications" not in rec
+    assert rec["withheld_standing"]["state"] == "chosen"
+    assert [m["rule_name"] for m in data["messages"]] == ["y"]
+    assert data["warning_messages"] == []
+    assert data["actionable_findings"] == []
+
+
+@pytest.mark.parametrize(
+    "text, names",
+    [
+        ("The assigned genotype is *1/*2; however, *2/*35 cannot be ruled out.", True),
+        ("Warning! Haplotype matches *17; *4 cannot be ruled out.", True),
+        ("CYP3A5 *3 missing: further testing may be warranted.", False),
+    ],
+)
+def test_only_a_note_that_states_the_call_is_dropped(text, names):
+    from app.pharmcat.pharmcat_messages import names_a_call
+
+    assert names_a_call({"exception_type": "ambiguity", "message": text}) is names
+    assert names_a_call({"kind": "ambiguity", "paragraphs": [text]}) is names

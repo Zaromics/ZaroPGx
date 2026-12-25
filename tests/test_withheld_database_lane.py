@@ -13,7 +13,7 @@ import pytest
 
 from app.api.models import JobCreate
 from app.pharmcat.pharmcat_parser import PharmCATParser
-from app.reports import database_gates
+from app.reports import stored_data
 from app.services.fhir_export_service import FHIRExportService
 from app.services.job_service import JobService
 from app.services.pharmcat_data_service import PharmCATDataService
@@ -41,6 +41,20 @@ def job(db_session, tmp_path, monkeypatch, request):
     )
     report["genes"]["CYP2D6"]["callSource"] = "OUTSIDE"
     report["genes"]["CYP2C19"]["uncalledHaplotypes"] = ["*2", "*3", "*17"]
+    report["genes"]["CYP2C19"]["messages"] = [
+        {
+            "rule_name": "CYP2C19 *17 check for *4B",
+            "exception_type": "ambiguity",
+            "matches": {"gene": "CYP2C19"},
+            "message": "Warning! Haplotype matches *17; *4 cannot be ruled out.",
+        },
+        {
+            "rule_name": "CYP2C19 *3 missing",
+            "exception_type": "ambiguity",
+            "matches": {"gene": "CYP2C19"},
+            "message": "CYP2C19 *3 missing: further testing may be warranted.",
+        },
+    ]
     PharmCATParser(db_session).parse_and_load(report, run_id=RUN_ID)
 
     jobs = JobService(db_session)
@@ -57,7 +71,7 @@ def job(db_session, tmp_path, monkeypatch, request):
     (out / "pypgx_result.json").write_text(
         json.dumps({"results": {"CYP2D6": pypgx}}), encoding="utf-8"
     )
-    monkeypatch.setattr(database_gates, "REPORT_DIR", tmp_path)
+    monkeypatch.setattr(stored_data, "REPORT_DIR", tmp_path)
     return str(created.id)
 
 
@@ -96,3 +110,21 @@ def test_the_runs_override_keeps_cyp2d6_and_says_so(db_session, job):
     row = _rows(data)["CYP2D6"]
     assert row["diplotype"] == "*1/*4"
     assert "without copy number" in row["copy_number_override"]["fhir_note"]
+
+
+def test_the_api_routes_that_read_the_parser_withhold_too(client, db_session, job):
+    """/diplotypes served CYP2C19's and CYP2D6's calls, /messages and the summary
+    PharmCAT's notes naming them."""
+    diplotypes = client.get(f"/api/pharmcat/diplotypes/{RUN_ID}").json()
+    for row in diplotypes:
+        assert row["gene_symbol"] in {"CYP2D6", "CYP2C19"}
+        assert row["diplotype_label"] is None and row["allele1_name"] is None
+        assert row["phenotype"] is None and row["activity_score"] is None
+    assert diplotypes
+    data = client.get(f"/api/pharmcat/workflow/{job}/data").json()
+    (drug,) = data["drugRecommendations"]
+    rec = drug["recommendations"][0]
+    assert not rec.get("conditions") and "implications" not in rec
+    for path in (f"messages/{RUN_ID}", f"summary/{RUN_ID}"):
+        body = client.get(f"/api/pharmcat/{path}").text
+        assert "Haplotype matches" not in body and "further testing" in body

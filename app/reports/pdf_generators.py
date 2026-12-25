@@ -94,16 +94,17 @@ def _plain(fragment: Any) -> str:
 
 def _rests_on(rec: dict) -> str:
     """The card note of the templates, as paragraph markup, or ""."""
-    partly = not rec.get("tier1_no_call")
-    genes = rec.get("partly_withheld" if partly else "tier1_no_call")
-    if not genes:
-        return ""
-    reason = (
-        rec.get("partly_withheld_reason" if partly else "tier1_no_call_reason")
-        or REASONS["tier1_withheld"]
-    )
-    lead, rest = sentence(genes, reason, partly)
-    return f"<b>{lead}</b> {html.escape(rest)}<br/>"
+    for key, state in (
+        ("tier1_no_call", "none"),
+        ("chosen_with_withheld", "chosen"),
+        ("partly_withheld", "part"),
+    ):
+        genes = rec.get(key)
+        if genes:
+            reason = rec.get(f"{key}_reason") or REASONS["tier1_withheld"]
+            lead, rest = sentence(genes, reason, state)
+            return f"<b>{lead}</b> {html.escape(rest)}<br/>"
+    return ""
 
 
 def _diplotype_line(diplotype: dict) -> str:

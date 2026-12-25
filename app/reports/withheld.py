@@ -111,18 +111,29 @@ def reason_clause(genes: Sequence[str], why: Mapping[str, str]) -> str:
     return "; ".join(f"{gene}: {why[gene]}" for gene in genes)
 
 
+def _symbols(genes: Iterable[Any]) -> List[str]:
+    if isinstance(genes, str):
+        genes = [genes]
+    return sorted({str(g or "").strip().upper() for g in genes or []} - {""})
+
+
+def rec_genes(rec: Mapping[str, Any]) -> List[str]:
+    """The genes one recommendation rests on, upper-cased."""
+    return _symbols(
+        rec.get("recommendation_genes") or rec.get("genes") or rec.get("gene")
+    )
+
+
 def standing(
     genes: Iterable[Any], why: Mapping[str, str], called: Optional[Set[str]] = None
 ) -> Optional[Dict[str, Any]]:
     """How guidance resting on ``genes`` stands once the gates have run: None where
     none of them was withheld; else the withheld ones ("genes"), why ("reason") and
-    whether another of them still has a call under it ("partly").
+    whether another of them still has a call under it ("state": "part", else "none").
 
     ``called``: the genes with a call; None takes every gene not withheld to have one.
     """
-    if isinstance(genes, str):
-        genes = [genes]
-    symbols = sorted({str(g or "").strip().upper() for g in genes or []} - {""})
+    symbols = _symbols(genes)
     withheld = [symbol for symbol in symbols if symbol in why]
     if not withheld:
         return None
@@ -133,32 +144,91 @@ def standing(
     if uncalled and not partly:
         was = "was" if len(uncalled) == 1 else "were"
         clause += f", and {', '.join(uncalled)} {was} not called"
-    return {"genes": withheld, "reason": clause, "partly": partly}
+    return {"genes": withheld, "reason": clause, "state": "part" if partly else "none"}
 
 
-def guidance_note(
-    genes: Iterable[Any], why: Mapping[str, str], called: Optional[Set[str]] = None
-) -> Optional[str]:
-    """What to say with advice resting on a withheld gene, or None: the report's card
-    note, for the bundle."""
-    found = standing(genes, why, called)
-    if not found:
-        return None
-    lead, rest = sentence(found["genes"], found["reason"], found["partly"])
-    return f"{lead} {rest}"
+def card_key(drug: Any, rec: Mapping[str, Any]) -> tuple:
+    """One card of the report: one text of one drug's guideline, as the templates
+    group recommendations."""
+    return (
+        drug,
+        rec.get("recommendation") or "",
+        rec.get("classification") or "",
+        rec.get("guideline_source") or "General",
+    )
 
 
-def sentence(genes: Sequence[str], reason: str, partly: bool) -> Tuple[str, str]:
-    """The card note's lead and what follows it, for the surfaces that are not
-    Jinja templates."""
+def gene_options(
+    recs: Sequence[Tuple[Any, Mapping[str, Any]]],
+) -> Dict[tuple, Set[tuple]]:
+    """{(drug, guideline source, GENE): the results its conditions were written for},
+    over (drug, recommendation) pairs."""
+    found: Dict[tuple, Set[tuple]] = {}
+    for drug, rec in recs:
+        for gene, phenotype, diplotypes in rec.get("conditions") or []:
+            key = (drug, rec.get("guideline_source") or "General", str(gene).upper())
+            found.setdefault(key, set()).add((phenotype, tuple(diplotypes)))
+    return found
+
+
+def card_standing(
+    recs: Sequence[Tuple[Any, Mapping[str, Any]]],
+    why: Mapping[str, str],
+    called: Optional[Set[str]] = None,
+) -> List[Optional[Dict[str, Any]]]:
+    """For each (drug, recommendation), how the card holding it stands, or None.
+
+    A card is headed with every gene its recommendations rest on, and its note answers
+    for all of them. "none": no gene on it holds a call. "chosen": its text was picked
+    using a withheld call -- the card's results for that gene are not all of the
+    drug's, or there is only the one. "part": a withheld gene is on it while another
+    holds a call, and nothing says its result picked the text (CPIC's warfarin).
+    """
+    options = gene_options(recs)
+    cards: Dict[tuple, List[int]] = {}
+    for index, (drug, rec) in enumerate(recs):
+        cards.setdefault(card_key(drug, rec), []).append(index)
+    found: List[Optional[Dict[str, Any]]] = [None] * len(recs)
+    for indexes in cards.values():
+        card = [recs[i] for i in indexes]
+        stands = standing([g for _, rec in card for g in rec_genes(rec)], why, called)
+        if not stands:
+            continue
+        if stands["state"] == "part":
+            drug, source = card[0][0], card[0][1].get("guideline_source") or "General"
+            mine = gene_options(card)
+            for gene in stands["genes"]:
+                key = (drug, source, gene)
+                if key in mine and (
+                    len(options[key]) == 1 or mine[key] != options[key]
+                ):
+                    stands = dict(stands, state="chosen")
+                    break
+        for i in indexes:
+            found[i] = stands
+    return found
+
+
+def sentence(genes: Sequence[str], reason: str, state: str) -> Tuple[str, str]:
+    """The card note's lead and what follows it (the templates say the same)."""
     whose = "its" if len(genes) == 1 else "their"
     had = f"{', '.join(genes)} had {whose} verdict withheld: {reason}"
-    if partly:
+    if state == "part":
         return "Part of this guidance has no genotype under it.", f"{had}."
-    return (
-        "No genotype under this guidance.",
-        f"{had}, so no genotype-based action follows from it.",
+    lead = (
+        "No genotype under this guidance."
+        if state == "none"
+        else "This guidance was chosen with a withheld call."
     )
+    return lead, f"{had}, so no genotype-based action follows from it."
+
+
+def note_for(stands: Optional[Mapping[str, Any]]) -> Optional[str]:
+    """The card note for the bundle and the API, or None."""
+    if not stands:
+        return None
+    lead, rest = sentence(stands["genes"], stands["reason"], stands["state"])
+    return f"{lead} {rest}"
 
 
 def pharmcat_files_alert(rows: Optional[Sequence[Any]]) -> Optional[str]:
