@@ -273,9 +273,10 @@ def chosen_tail(
 ) -> str:
     """What follows the reason in a "chosen" card's note, without its full stop.
 
-    ``counts``: the card's changes were kept for the called genes, because the
-    withheld gene's result it was looked up with was a normal one -- which is what the
-    withheld call said, and this report cannot confirm.
+    ``counts``: the withheld gene's result it was looked up with was a normal one --
+    which is what the withheld call said, and this report cannot confirm. The card's
+    changes are kept for the called genes either way (``charted``); a normal result
+    is also what lets its bundle Task keep a code (``counted``).
     """
     if counts:
         a, s = ("a ", "") if len(genes) == 1 else ("", "s")
@@ -304,13 +305,14 @@ def _credited(
     kept = [g for g in source if str(g).strip().upper() not in names]
     if changes and not kept:
         return False
-    return not (stands["state"] == "chosen" and not changes)
+    return not (stands.get("state") == "chosen" and not changes)
 
 
 def counted(rec: Mapping[str, Any], stands: Mapping[str, Any], names: Any) -> bool:
-    """Whether the page counts this recommendation's changes for the called genes: the
-    rule behind the bundle's codes. A "chosen" card whose withheld result was not a
-    normal one is not, though the charts keep it (``charted``)."""
+    """Whether this recommendation's changes are the called genes' to count, as a
+    Task's code requires: the rule behind the bundle's codes. A "chosen" card whose
+    withheld result was not a normal one is not, though the charts keep it
+    (``charted``), so a card can be charted and left uncoded, never the reverse."""
     return _credited(rec, stands, names, stands.get("counts"))
 
 

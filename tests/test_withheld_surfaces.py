@@ -6,6 +6,10 @@ advice resting on it shown with nothing beside it.
 
 from __future__ import annotations
 
+import html
+import json
+import re
+
 import pytest
 
 from app.reports import evidence, generator, withheld
@@ -400,6 +404,39 @@ def test_a_card_resting_on_no_called_gene_is_left_out():
     assert recs[0]["tier1_no_call"] == ["CYP2D6"] and recs[0]["left_out"]
 
 
+def test_a_card_whose_other_gene_is_not_called_is_left_out_though_it_is_not_withheld():
+    """CYP2C19 is uncalled, not withheld, so a change credited to it is nobody's."""
+    recs = [
+        _rec(
+            ["CYP2D6", "CYP2C19"],
+            prescribing_changes=["dose change"],
+            change_genes=["CYP2C19"],
+        )
+    ]
+    rows = [_withheld_row("CYP2D6"), {"gene": "CYP2C19", "diplotype": "Unknown"}]
+    assert _mark(recs, rows) == 1
+    assert recs[0]["left_out"] and recs[0]["prescribing_changes"] == []
+
+
+def test_a_chosen_card_reaches_the_page_counted_for_the_called_gene():
+    """Through interactive_report.html: the card the network draws, and no note that
+    anything was left out."""
+    recs = [_combined(evidence_class="evidence-strong")]
+    _mark(recs, _D6_AND_C19)
+    page = generator.env.get_template("interactive_report.html").render(
+        diplotypes=[],
+        recommendations=recs,
+        organized_recommendations={},
+        patient_id="p",
+        report_id="r",
+    )
+    (genes,) = re.findall(r"data-change-genes='([^']*)'", page)
+    (changes,) = re.findall(r"data-prescribing-changes='([^']*)'", page)
+    assert json.loads(html.unescape(genes)) == ["CYP2C19"]
+    assert json.loads(html.unescape(changes)) == ["alternative drug"]
+    assert "data-left-out" not in page
+
+
 def test_a_text_that_covers_every_result_of_the_withheld_gene_was_not_picked_by_it():
     recs = [_combined("Same", (_D6_PM, _C19)), _combined("Same", (_D6_NM, _C19))]
     _mark(recs, _D6_AND_C19)
@@ -471,6 +508,26 @@ def test_a_called_genes_action_is_kept_beside_a_withheld_normal_result():
     data = {"drugRecommendations": [drug], "actionable_findings": []}
     stored_data.scrub(data, _TPMT_ONLY)
     assert [f["gene_symbol"] for f in data["actionable_findings"]] == ["TPMT"]
+
+
+def test_a_standing_read_before_the_conditions_came_out_is_kept():
+    """scrub drops the withheld gene's conditions, which are what made the card
+    "chosen"; a second pass over the same data must not read it as "part" and, with
+    that, give its Task a code."""
+    from app.reports import stored_data
+
+    rec = _combined()
+    data = {
+        "drugRecommendations": [
+            {"drug": "amitriptyline", "genes": [], "recommendations": [rec]}
+        ]
+    }
+    stored_data.scrub(data, _D6_AND_C19)
+    assert rec["withheld_standing"]["state"] == "chosen"
+    assert rec["conditions"] == [_C19]
+    stored_data.scrub(data, _D6_AND_C19)
+    assert rec["withheld_standing"]["state"] == "chosen"
+    assert not rec["withheld_standing"]["counts"]
 
 
 def test_a_chosen_card_is_an_actionable_finding_for_the_called_gene_only():
