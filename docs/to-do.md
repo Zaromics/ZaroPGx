@@ -464,8 +464,8 @@ Open:
 - [DONE Dec 2026, feat/cyp2d6-copy-number-gate] **CYP2D6 adequacy now covers copy
   number.** AMP's CYP2D6 Tier 1 also requires duplications to be interrogated, which
   `uncalledHaplotypes` cannot show, so `app/reports/cyp2d6_copy_number_gate.py`
-  withholds the verdict where PyPGx's copy-number models did not run: every VCF, gVCF,
-  panel and chip report, and an alignment too thin to measure. A call from small variants
+  withholds the verdict where PyPGx's copy-number models did not run: every VCF, BCF,
+  gVCF and panel report, and an alignment too thin to measure. A call from small variants
   alone is in the wrong activity-score band for about 1 person in 9 (CPIC's frequency
   and activity tables). Gating only where copy number could change the band was rejected:
   it could in 93.5% of the diplotypes callable that way. A call made elsewhere and given

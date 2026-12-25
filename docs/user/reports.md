@@ -90,7 +90,7 @@ For an aligned-read or FASTQ upload, the reads are counted over such a pair wher
 positions are close enough for one sequencing fragment to carry both and are among those
 PyPGx's alleles are defined at. Where they decide the pairing, a line says so, after
 PharmCAT's note or in place of "Pairing not measured": "Reads agree with this pairing; they
-rule out \*28/\*80." or "Reads contradict this pairing; they read \*28/\*80, Indeterminate."
+rule out \*28/\*80." or "Reads contradict this pairing; they read \*28/\*80, Indeterminate (see Alerts)."
 The printed call does not change. Where they count the pair without settling it, the line
 reads "Reads do not settle this pairing" and names only the readings they leave possible.
 
@@ -115,7 +115,9 @@ other input, PyPGx calls the 13 genes it defines such alleles for from small var
 alone, and the call cannot show them: a *CYP2D6* \*1/\*5 (an intermediate metabolizer) or
 \*1/\*1x2 (ultrarapid) reads \*1/\*1, and *GSTM1* \*A/\*A does not say how many copies of
 the gene the sample has, if any. Each such call of PyPGx's (Call P) is marked "Copy number
-not assessed", with what it cannot show and why: the input was a VCF, BCF or gVCF; the
+not assessed", with what it cannot show and why (*CYP2D6* is the exception by default: it
+is not called at all without copy number, so it has no call to mark; see {doc}`usage`): the
+input was a VCF, BCF or gVCF; the
 alignment's median depth was too low for a whole genome; it is not on GRCh38; PyPGx could
 not measure the depth; or, where the run did not record the reason (a report rebuilt
 later), only that no read depth reached PyPGx. One entry under Alerts and Warnings names
@@ -353,8 +355,8 @@ azathioprine stays, with *NUDT15* withheld. The page says how many recommendatio
 out. The FHIR bundle carries the same notes, and exports and API reads built from the
 database withhold the same calls as the report.
 
-A whole-genome or whole-exome upload is normally unaffected. The genes most often
-withheld this way come from sparse inputs — a targeted panel that covers only a few of a
+A whole-genome or whole-exome upload is normally unaffected by this check. The genes most
+often withheld by it come from sparse inputs — a targeted panel that covers only a few of a
 gene's positions, or a consumer genotyping array.
 
 ## The interactive report
