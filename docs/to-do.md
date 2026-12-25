@@ -219,16 +219,20 @@ curated: true
   - Batch execution (done) and advanced parallelization controls (CPU/RAM/storage)
   - BAM-to-VCF preprocessing check
   - Evaluate imputation options; expose via advanced settings
-  - CYP2D6 copy-number *arrangement*, not copy number. PyPGx calls `*5` well — right in
-    six of the seven GeT-RM genomes carrying one, and right on tandems like
-    `*1/*36x2 + *10` — and both of its structural misses have the total copy number right,
-    so no depth check reaches either, and they are different errors. `*5/*36x2+*10x2` as
-    `*36 + *10/*36 + *10` (CNV state `Tandem2B`) has the four copies split two and two
-    rather than none and four: a limit of the CNV-state vocabulary, which the published
-    CYP2D6 leaders resolve from CYP2D7 breakpoints or long reads. `*10/*36x2` as
-    `*10/*36 + *10` (`Tandem2A`) has the second `*36` read as `*10`, and the share of
-    CYP2D7-type exon 9 reads rules our call out (`scripts/getrm/exon9_share.py`). See
-    `scripts/getrm/caller-augmentation.md`.
+  - CYP2D6 structural calls. PyPGx calls `*5` well — right in six of the seven
+    GeT-RM genomes carrying one, and right on tandems like `*1/*36x2 + *10`. Both
+    structural misses have the total copy number right, so no depth check reaches
+    either, and they are different errors. `*5/*36x2+*10x2` as
+    `*36 + *10/*36 + *10` (CNV state `Tandem2B`) is the same four copies split two and
+    two instead of none and four: a limit of the CNV-state vocabulary, which the
+    published CYP2D6 leaders resolve from CYP2D7 breakpoints or long reads.
+    `*10/*36x2` as `*10/*36 + *10` (`Tandem2A`) has the second `*36` read as `*10`, and
+    short reads settle it: [DONE Dec 2026, fix/cyp2d6-hybrid-copies-are-counted]
+    `scripts/getrm/exon9_share.py` counts the copies with CYP2D7's exon 9 (0.205 measured
+    from 176 reads for NA18565, 0.20 predicted by GeT-RM's call, 0.40 by ours).
+    Correcting PyPGx's call from that count is not started and is worth little: every
+    CYP2D6 miss is Intermediate Metabolizer either way, with the same CPIC and DPWG
+    guidance. See `scripts/getrm/caller-augmentation.md`.
   - Read-backed phasing for CYP2D6, which the reads support; not for CYP4F2, which they
     do not. **Built 2026-10-27** on `feat/read-phase-adjudication`: the pypgx lane
     counts the fragments carrying each pair of heterozygous defining variants within
@@ -312,21 +316,23 @@ curated: true
     for placing it). The Methodology paragraph says "in its own words beside the call"
     only where every one of them reached a row. NA18526's NUDT15 `*1/*3` (Intermediate Metabolizer) reads just
     as well as `*3/*6` (Poor Metabolizer), 7,937 bp apart, and nothing in the report said
-    so. **Still open:** 42 of the 82 pairs lie within one 2x150 fragment, so the reads
-    could settle them. **And 13 of the 14 have both their positions in PyPGx's own panel
-    already** (`lexicon/allele-table.csv`, GRCh38Core and GRCh38Tag), so for those the
-    existing `read_phase.json` already counts the fragments over the very pair the call
-    rests on: the app can read the verdict out of a file the run already writes, with no
-    image rebuild. 6 of the 13 lie within one fragment (NAT2 4, UGT1A1 2), so those are
-    the ones a verdict would reach. To cover the rest, `docker/pypgx/read_phase.py` can
-    be handed PharmCAT's own panel: the pypgx container mounts `/reference`, where
-    `pharmcat/pharmcat_positions.vcf` carries every position PharmCAT genotypes with its
-    gene in `PX=`, so the lane can ask the question without waiting for PharmCAT to run.
-    What a note would need beyond the counts: which arrangement the printed call asserts
-    for that pair (cis or trans), which `app/reports/pharmcat_phase.arrangements` knows
-    and currently discards — it keeps the names and the score, not the assignment.
-    **Yield is small and unmeasurable here**: the 61 GeT-RM runs were VCF inputs, so none
-    has a `read_phase.json` at all, and their BAMs were deleted.
+    so.
+  - [DONE Dec 2026, feat/pharmcat-read-phase-verdict] The reads' answer for the calls
+    PharmCAT makes. Where `read_phase.json` decided a pair made of two of a call's
+    heterozygous positions, the report says beside the call whether the reads agree with
+    the printed pairing or contradict it, after PharmCAT's own ambiguity note where it
+    wrote one (`app/reports/pharmcat_phase.py`). The printed call does not change.
+    NA12878's UGT1A1 `*1/*80+*28` is one: PharmCAT says `*28/*80` cannot be ruled out,
+    and 6 fragments to 1 put *80 and *28 together. A contradiction is also alerted and
+    marked on the Executive Summary. Still open:
+    - [ANSWERED Dec 2026: no] Counting PharmCAT's panel too. The lane counts PyPGx's
+      `GRCh38Core` positions, 746 of PharmCAT's 1,235, but over the 61 GeT-RM reports
+      the reads could at best settle 39 of 99 open pairings with PharmCAT's positions
+      and 38 without: one NAT2 call, not worth a pypgx image rebuild.
+    - No answer for calls PharmCAT prints as "A or B", for DPYD and RYR1, or for a
+      printed call its definitions do not score highest (NA12878's NAT2 `*4/*5`).
+    - How often it speaks is unmeasured: the 61 GeT-RM runs were VCF inputs. Positions
+      alone bound it at 38 of their 99 open pairings.
   - [DONE Nov 2026, fix/bam-upload-index] The read-phase check never ran on a BAM
     upload: it builds no index, and nothing indexed a BAM uploaded alone where it is
     read (each step indexed its own link to it), so every BAM report said nothing about
@@ -468,20 +474,63 @@ Open:
   it could in 93.5% of the diplotypes callable that way. A call made elsewhere and given
   to ZaroPGx is unaffected, and `REPORT_CYP2D6_WITHOUT_COPY_NUMBER` keeps the call, with
   the rate stated. Ships in 0.4.9.
-- **TPMT/NUDT15: the Tier 1 set stands; PharmCAT's TPMT phenotypes lag CPIC.** The 2025
-  CPIC thiopurine update (published Jan 2026) revises allele function and dosing, not
-  AMP's allele selection, and AMP has published nothing newer than its 2022 report.
-  CPIC's May 2026 correction makes a no-function allele with `*8` an Intermediate
-  Metabolizer; PharmCAT 3.4.0's data still says Possible Intermediate Metabolizer on
-  those 38 diplotypes (same recommendations). `scripts/pharmcat_vs_cpic.py` finds this
-  and any later difference. PharmCAT 3.5.1 (Dec 2026) agrees with CPIC on every
-  diplotype, these included.
+  Open: PharmCAT's own HTML, JSON and TSV, delivered beside the report, still carry
+  the withheld call, since ZaroPGx hands it to PharmCAT as an outside call; 0.4.9 says
+  so in one report alert [DONE Dec 2026, feat/cyp2d6-says-pharmcat-files-show-it]. The
+  full fix is not to hand PharmCAT a call the gate will withhold, and to take the row's
+  small-variant genotype and the drug-card reason from PyPGx's result (not measured;
+  calls the Tier 1 gate withholds are PharmCAT's own and would still be in its files).
+  On /reprocess-report a lab's CYP2D6 outside call identical to PyPGx's is taken as
+  PyPGx's and withheld; telling them apart needs the override's use recorded at the
+  PharmCAT call. An exome
+  deep enough to reach 15x would be read as a whole genome; PyPGx is given no capture
+  platform.
+- [DONE Dec 2026, fix/withheld-cyp2d6-reaches-every-surface] A verdict either gate
+  withholds is withheld on everything ZaroPGx writes: the Executive Summary no longer rebuilds it from
+  PharmCAT's TSV, and the exported genotype says why it has none. [DONE Dec 2026,
+  fix/withheld-guidance-stays-uncoded] A medication Task for advice a withheld call
+  picked or left empty stays uncoded, whichever gate withheld it. [DONE Dec 2026,
+  fix/withheld-cyp2d6-reaches-every-surface] Such advice also says no genotype is under
+  it, in the bundle as on the page (0.4.8 sent a Tier 1-withheld gene's advice bare),
+  and advice whose genes different gates withheld is marked on the page; a card with
+  another gene still called says part of it has none. [DONE Dec 2026, same branch] An
+  adversarial review found the withheld call still in the allele fields of exports, in
+  database-built exports and the PharmCAT API, in "Applies if" labels, PharmCAT's
+  notes, the fallback PDF, the rare-variant alert and a reprocessed report's summary; a
+  second review found advice picked by a withheld call credited to another gene in the
+  network and the actionable count, and the calls still in the saved report data and
+  the /diplotypes and /messages routes; a third and a fourth found the rule too eager
+  (one annotation per drug is no sign a result picked its text) and PharmCAT notes by
+  rule name that still stated a call, and left the rest below.
+  Open: which card a withheld result picked is inferred from the data, as one
+  annotation per drug (`app/reports/withheld.card_standing`). Checked against PharmCAT
+  3.5.1's own `prescribing_guidance.json` (381 guidelines, 34 over several genes): it
+  is exact for every gene a gate can withhold, since only CPIC's warfarin looks a gene
+  up by "Any Result" (it has no text and is handled), and the guidelines whose
+  recommendations key on different genes (FDA's F2/F5, RYR1/CACNA1S) are for genes no
+  gate covers. Each annotation carries a `lookupKey` naming the genes its text was
+  looked up by, so reading that, instead of inferring, is the fix if a gate ever
+  withholds those or PharmCAT adds such a guideline.
+- [DONE Dec 2026] **TPMT/NUDT15: the Tier 1 set stands, and PharmCAT's phenotypes no
+  longer lag CPIC.** The 2025 CPIC thiopurine update (published Jan 2026) revises allele
+  function and dosing, not AMP's allele selection, and AMP has published nothing newer
+  than its 2022 report, so the Tier 1 set is unchanged. The lag was in the phenotypes:
+  CPIC's May 2026 correction made a no-function allele with `*8` an Intermediate
+  Metabolizer and PharmCAT 3.4.0 still said Possible Intermediate Metabolizer on those 38
+  diplotypes (the recommendations were the same either way). The 3.5.1 bump closed it:
+  re-measured 2026-12-21 against the shipped `pharmcat:0.4.8` image (PharmCAT 3.5.1),
+  `scripts/pharmcat_vs_cpic.py` reports **0 phenotype differences on all 1,225 TPMT
+  diplotypes**, and none on any other gene either. Run it on every PharmCAT bump: a
+  later CPIC correction would reopen this silently. The two alleles it still lists as
+  CPIC's alone are known: NAT2 `*76`, which PharmCAT defines without a phenotype
+  ({doc}`../developer/contributing`), and NUDT15 `*2`, which it does not define (above).
 - **Genes with no AMP minimum set are not gated** (SLCO1B1, CFTR, G6PD, RYR1, NAT2,
   CYP2B6, UGT1A1, F2, F5, ABCG2, IFNL3, CACNA1S). They are reported as before; AMP has
-  published no minimum for them. If AMP publishes more, add them here.
-- **A re-read on every PharmCAT bump.** The Tier 1 names must still match what PharmCAT
-  emits; a renamed allele makes the gate fail open silently. Same hazard class as
-  `pharmcat_positions.vcf`.
+  published no minimum for them. If AMP publishes more, add them here (checked Dec
+  2026: the newest set is DPYD's, 2024, which is gated).
+- [DONE Nov 2026] A PharmCAT bump fails CI until the Tier 1 names are re-read from it
+  (`tests/test_tier1_names_track_pharmcat.py`): a renamed allele would make the gate fail
+  open silently. Same hazard class as `pharmcat_positions.vcf`.
 
 
 - [DONE Oct 2026] Unified report: PharmCAT's recommendations with PyPGx's calls for the
@@ -655,7 +704,11 @@ Open:
 - [DONE] JSONB where appropriate (job, step and result metadata); escaping for special
   characters.
 - Begin persisting normalized results; build lexicon layer translating between caller spelling
-- Consolidating reference and sample material (FASTA/CPIC dumps) into a single `references/` area
+- [DONE Dec 2026, refactor/reference-layout] Reference material lives in one tree,
+  `reference/`, laid out by build (`GRCh38/`, `GRCh37/`, then `liftover/`, `pharmcat/`,
+  `annotation/`, the CRAM caches). `config/references.json` names every file with its
+  build, source, SHA-256 and the services that read it; the genome downloader moves an
+  older tree into place and leaves links at the old names.
 
 ## FHIR & Exporting
 
@@ -756,6 +809,11 @@ Open:
 - Add cookie/consent footer for public deployments with per-user access gating (configurable via `.env`)
 - Add Privacy Policy and legal page
 
+## Installation
+
+- **0.5: a native installer**, so ZaroPGx is easier to run and reaches a broader
+  audience. Not started.
+
 ## Docker & CI/CD
 
 - [DONE Oct 2026] 0.4.0 is published: the `v0.4.0` tag main's `bootstrap.sh` clones, and
@@ -775,6 +833,9 @@ Open:
 - [DONE Oct 2026, fix/downloader-drop-archives] The genome downloader removes each
   archive once its FASTA is indexed (3.7 GB: the three .fa.gz and PharmCAT's tarball),
   on existing installs too.
+- [DONE Dec 2026, fix/annotation-bundle-memory] The genome downloader's annotation build
+  stays inside its 2 GB limit. It held each gnomAD range whole, 3 GB on chr19, and was
+  killed and restarted where Docker could not swap enough.
 - [DONE Oct 2026, fix/nextflow-no-docker-socket] nextflow no longer mounts the Docker
   socket: no process declares a container, so nothing used it, and it made the
   container that runs the unauthenticated POST /run root-equivalent on the host. Rootless
@@ -783,7 +844,11 @@ Open:
   `REF_PATH`, so a CRAM posted to it directly can be decoded.
 
 - [DONE] Clean compose stack; prefer `compose.yml` naming and remove legacy `docker-compose.yml` if redundant
-- Implement CI/CD github action to dockerhub image build
+- [ANSWERED Dec 2026: no, feat/release-script] Build the Docker Hub images in a GitHub
+  action. A release publishes the images that were run: `scripts/release.py candidate`
+  builds all eight once from the release commit, the local install runs them, and
+  `publish` pushes those same images and checks the registry's digests against them.
+  An action would publish images nobody ran. CI builds them for its e2e run only.
 - [DONE Dec 2026, chore/dev-mode-is-gone] Clean up deprecated flags. `ZAROPGX_DEV_MODE` was
   the last: it is out of the templates and no longer read, except to warn an older `.env`.
 - [DONE Nov 2026, fix/downloader-global-noop] CI's flake8 syntax check covers `docker/`
