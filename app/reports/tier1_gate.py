@@ -44,6 +44,7 @@ from app.pharmcat.report_json import iter_gene_blocks
 from app.reports.marks import CAUTION_SVG
 from app.reports.withheld import REASONS, card_standing
 from app.reports.withheld import holds_a_call as _holds_a_call
+from app.reports.withheld import still_stands
 
 #: Keys that carry the call itself, cleared together. A row that kept its phenotype
 #: while losing its diplotype would read as a phenotype with no genotype behind it,
@@ -203,10 +204,9 @@ def mark_recommendations_without_a_call(
 
     In place, per drug card (app/reports/withheld.card_standing): ``tier1_no_call``
     where no gene on the card holds a call; ``chosen_with_withheld`` where its text was
-    picked using a withheld call -- CPIC's amitriptyline "avoid" for a CYP2D6 poor and
-    CYP2C19 intermediate metabolizer says nothing about CYP2C19 on its own;
-    ``partly_withheld`` where the text would be the same whatever the withheld gene's
-    result, as CPIC's warfarin reads CYP2C9 and VKORC1 together.
+    looked up with a withheld result -- CPIC's amitriptyline "avoid" for a CYP2D6 poor
+    and CYP2C19 intermediate metabolizer says nothing about CYP2C19 on its own;
+    ``partly_withheld`` where no result of the withheld gene picked the text.
 
     Annotated, not removed, and the text is not rewritten: PharmCAT's words stay
     PharmCAT's. What the interactive report's charts read drops what only a withheld
@@ -235,22 +235,31 @@ def mark_recommendations_without_a_call(
         elif stands["state"] == "chosen":
             rec["chosen_with_withheld"] = stands["genes"]
             rec["chosen_with_withheld_reason"] = stands["reason"]
+            rec["chosen_with_withheld_still"] = still_stands(stands["called"])
         else:
             rec["tier1_no_call"] = stands["genes"]
             # This gate's own clause is the templates' default.
             if stands["reason"] != REASONS["tier1_withheld"]:
                 rec["tier1_no_call_reason"] = stands["reason"]
             marked += 1
-        _drop_from_charts(rec, names, stands["state"])
+        _drop_from_charts(rec, names, stands)
     return marked
 
 
-def _drop_from_charts(rec: Dict[str, Any], names: Set[str], state: str) -> None:
+def _drop_from_charts(
+    rec: Dict[str, Any], names: Set[str], stands: Mapping[str, Any]
+) -> None:
     """The network ties a drug to the genes a change comes from, and the charts count
-    changes: drop what a withheld call gave, and leave out advice it picked."""
+    changes: drop what a withheld call gave, and leave out advice whose changes may be
+    the withheld gene's, or that would be counted as changing nothing."""
     source = rec.get("change_genes") or rec.get("recommendation_genes") or []
     kept = [gene for gene in source if str(gene).strip().upper() not in names]
     rec["change_genes"] = kept
-    if state != "part" or (rec.get("prescribing_changes") and not kept):
+    changes = rec.get("prescribing_changes")
+    if (
+        not stands["counts"]
+        or (changes and not kept)
+        or (stands["state"] == "chosen" and not changes)
+    ):
         rec["prescribing_changes"] = []
         rec["left_out"] = True

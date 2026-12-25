@@ -325,10 +325,21 @@ What this does **not** do:
   *CYP2D6* without copy number ({doc}`usage`).
 
 A drug card resting on a withheld gene says so, above PharmCAT's text, which is kept as
-written: "No genotype under this guidance" where none of the card's genes has a call, "Part
-of this guidance has no genotype under it" where another still does. The FHIR bundle
-carries the same note, and exports and API reads built from the database withhold the same
-calls as the report.
+written:
+
+- "No genotype under this guidance": none of the card's genes has a call.
+- "This guidance was chosen with a withheld call": the text was looked up with the withheld
+  gene's result among others, so it cannot be applied as written. The card names the genes
+  whose results still stand.
+- "Part of this guidance has no genotype under it": the text is the same whatever the
+  withheld gene's result.
+
+The drug-gene network, the charts and the actionable findings leave out the first kind. Of
+the second, they leave out the cards whose changes may come from the withheld gene, and keep
+those looked up with a normal result for it: a *TPMT* poor metabolizer's alternative to
+azathioprine stays, with *NUDT15* withheld. The page says how many recommendations it left
+out. The FHIR bundle carries the same notes, and exports and API reads built from the
+database withhold the same calls as the report.
 
 A whole-genome or whole-exome upload is normally unaffected. The genes most often
 withheld this way come from sparse inputs — a targeted panel that covers only a few of a

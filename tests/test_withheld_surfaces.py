@@ -401,6 +401,61 @@ def test_the_card_says_its_text_was_picked_with_a_withheld_call(template):
     body = " ".join(page.split())
     assert "This guidance was chosen with a withheld call." in body
     assert "CYP2D6 had its verdict withheld" in body
+    assert "cannot be applied as written; the result for CYP2C19 still stands." in body
+
+
+_TPMT_PM = ("TPMT", "Poor Metabolizer", ["*3A/*3A"])
+_NUDT15_NM = ("NUDT15", "Normal Metabolizer", ["*1/*1"])
+_TPMT_ONLY = [_withheld_row("NUDT15"), _called_row("TPMT")]
+
+
+def _thiopurine(**extra):
+    return _rec(
+        ["TPMT", "NUDT15"],
+        "Use an alternative",
+        conditions=[_TPMT_PM, _NUDT15_NM],
+        prescribing_changes=["alternative drug"],
+        change_genes=["TPMT", "NUDT15"],
+        **extra,
+    )
+
+
+def test_a_called_genes_action_is_kept_beside_a_withheld_normal_result():
+    """One annotation per drug looks "picked" by both genes. NUDT15 withheld must not
+    take a TPMT poor metabolizer's alternative drug out of the findings."""
+    from app.reports import stored_data
+
+    recs = [_thiopurine()]
+    _mark(recs, _TPMT_ONLY)
+    assert recs[0]["chosen_with_withheld"] == ["NUDT15"]
+    assert recs[0]["prescribing_changes"] == ["alternative drug"]
+    assert recs[0]["change_genes"] == ["TPMT"] and not recs[0].get("left_out")
+    drug = {"drug": "azathioprine", "genes": [], "recommendations": [_thiopurine()]}
+    data = {"drugRecommendations": [drug], "actionable_findings": []}
+    stored_data.scrub(data, _TPMT_ONLY)
+    assert [f["gene_symbol"] for f in data["actionable_findings"]] == ["TPMT"]
+
+
+def test_a_chosen_card_that_changes_nothing_is_not_counted_as_no_change():
+    recs = [_combined("Standard dose", (_D6_NM, _C19))]
+    recs[0]["prescribing_changes"] = []
+    _mark(recs, _D6_AND_C19)
+    assert recs[0]["chosen_with_withheld"] == ["CYP2D6"] and recs[0]["left_out"]
+
+
+def test_the_interactive_report_says_how_many_it_left_out():
+    """With everything left out, the network said no guideline recommends a change."""
+    recs = [_combined(evidence_class="evidence-strong")]
+    _mark(recs, _D6_AND_C19)
+    page = generator.env.get_template("interactive_report.html").render(
+        diplotypes=[],
+        recommendations=recs,
+        organized_recommendations={},
+        patient_id="p",
+        report_id="r",
+    )
+    assert 'data-left-out="1"' in page
+    assert "Each guideline recommendation counted here," in page
 
 
 def test_the_saved_data_says_what_the_pages_say():
@@ -450,3 +505,30 @@ def test_only_a_note_that_states_the_call_is_dropped(text, names):
 
     assert names_a_call({"exception_type": "ambiguity", "message": text}) is names
     assert names_a_call({"kind": "ambiguity", "paragraphs": [text]}) is names
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        "reference-allele",
+        "pcat-dpyd-hapB3-exonic-only",
+        "pcat-dpyd-hapB3-intronic-mismatch-exonic",
+        "pcat-combo-naming",
+        "CYP2C19 *1 missing",
+        "UGT1A1*80 without *28 or *37 warning",
+    ],
+)
+def test_a_note_that_states_or_fires_on_the_call_is_dropped_by_its_rule(rule):
+    """None of these says "assigned genotype": "The CYP2C19 *38 allele assignment
+    is ...", "This genotype was assigned based on ...", a warning fired only by *38."""
+    from app.pharmcat.pharmcat_messages import names_a_call
+
+    assert names_a_call({"rule_name": rule, "message": "Some text."})
+    assert names_a_call({"rule": rule, "kind": "note", "paragraphs": ["Some text."]})
+
+
+def test_a_partial_calls_note_is_dropped_by_its_type():
+    from app.pharmcat.pharmcat_messages import names_a_call
+
+    assert names_a_call({"rule_name": "x", "exception_type": "combo-partial"})
+    assert names_a_call({"rule": "x", "kind": "combo-partial", "paragraphs": []})

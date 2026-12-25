@@ -128,8 +128,9 @@ def standing(
     genes: Iterable[Any], why: Mapping[str, str], called: Optional[Set[str]] = None
 ) -> Optional[Dict[str, Any]]:
     """How guidance resting on ``genes`` stands once the gates have run: None where
-    none of them was withheld; else the withheld ones ("genes"), why ("reason") and
-    whether another of them still has a call under it ("state": "part", else "none").
+    none of them was withheld; else the withheld ones ("genes"), why ("reason"), the
+    others with a call ("called") and whether there are any ("state": "part", else
+    "none"). "counts": whether its prescribing changes are the called genes' to count.
 
     ``called``: the genes with a call; None takes every gene not withheld to have one.
     """
@@ -144,7 +145,13 @@ def standing(
     if uncalled and not partly:
         was = "was" if len(uncalled) == 1 else "were"
         clause += f", and {', '.join(uncalled)} {was} not called"
-    return {"genes": withheld, "reason": clause, "state": "part" if partly else "none"}
+    return {
+        "genes": withheld,
+        "reason": clause,
+        "state": "part" if partly else "none",
+        "called": [s for s in rest if s not in uncalled],
+        "counts": partly,
+    }
 
 
 def card_key(drug: Any, rec: Mapping[str, Any]) -> tuple:
@@ -171,6 +178,18 @@ def gene_options(
     return found
 
 
+def _normal(recs: Sequence[Tuple[Any, Mapping[str, Any]]], gene: str) -> bool:
+    """Whether every result these recommendations were looked up with for ``gene``
+    is a normal one. A gene they name no result for counts as normal."""
+    return all(
+        part.strip().lower().startswith("normal")
+        for _, rec in recs
+        for name, phenotype, _ in rec.get("conditions") or []
+        if str(name).upper() == gene
+        for part in str(phenotype).split(" or ")
+    )
+
+
 def card_standing(
     recs: Sequence[Tuple[Any, Mapping[str, Any]]],
     why: Mapping[str, str],
@@ -179,10 +198,17 @@ def card_standing(
     """For each (drug, recommendation), how the card holding it stands, or None.
 
     A card is headed with every gene its recommendations rest on, and its note answers
-    for all of them. "none": no gene on it holds a call. "chosen": its text was picked
-    using a withheld call -- the card's results for that gene are not all of the
-    drug's, or there is only the one. "part": a withheld gene is on it while another
-    holds a call, and nothing says its result picked the text (CPIC's warfarin).
+    for all of them. "none": no gene on it holds a call. "chosen": its text was looked
+    up with a withheld result -- the card's results for that gene are not all of the
+    drug's, or there is only the one, which is all PharmCAT writes for most drugs.
+    "part": a withheld gene is on it while another holds a call, and no result of
+    the withheld gene picked the text.
+
+    A "chosen" card still "counts" where every withheld result it was looked up with
+    is a normal one: whatever it changes then comes from the called genes (a TPMT poor
+    metabolizer's alternative drug, beside a NUDT15 normal that was withheld), and a
+    result that is not normal after all would add to it. Otherwise the change may be
+    the withheld gene's own, and is counted for no gene.
     """
     options = gene_options(recs)
     cards: Dict[tuple, List[int]] = {}
@@ -202,32 +228,47 @@ def card_standing(
                 if key in mine and (
                     len(options[key]) == 1 or mine[key] != options[key]
                 ):
-                    stands = dict(stands, state="chosen")
+                    counts = all(_normal(card, g) for g in stands["genes"])
+                    stands = dict(stands, state="chosen", counts=counts)
                     break
         for i in indexes:
             found[i] = stands
     return found
 
 
-def sentence(genes: Sequence[str], reason: str, state: str) -> Tuple[str, str]:
+def still_stands(called: Sequence[str]) -> str:
+    """What a "chosen" card's note keeps: the called genes' results."""
+    if not called:
+        return ""
+    s, verb = ("", "stands") if len(called) == 1 else ("s", "stand")
+    return f"; the result{s} for {', '.join(called)} still {verb}"
+
+
+def sentence(
+    genes: Sequence[str], reason: str, state: str, still: str = ""
+) -> Tuple[str, str]:
     """The card note's lead and what follows it (the templates say the same)."""
     whose = "its" if len(genes) == 1 else "their"
     had = f"{', '.join(genes)} had {whose} verdict withheld: {reason}"
     if state == "part":
         return "Part of this guidance has no genotype under it.", f"{had}."
-    lead = (
-        "No genotype under this guidance."
-        if state == "none"
-        else "This guidance was chosen with a withheld call."
-    )
-    return lead, f"{had}, so no genotype-based action follows from it."
+    if state == "none":
+        lead = "No genotype under this guidance."
+        return lead, f"{had}, so no genotype-based action follows from it."
+    lead = "This guidance was chosen with a withheld call."
+    return lead, f"{had}, so it cannot be applied as written{still}."
 
 
 def note_for(stands: Optional[Mapping[str, Any]]) -> Optional[str]:
     """The card note for the bundle and the API, or None."""
     if not stands:
         return None
-    lead, rest = sentence(stands["genes"], stands["reason"], stands["state"])
+    lead, rest = sentence(
+        stands["genes"],
+        stands["reason"],
+        stands["state"],
+        still_stands(stands.get("called") or []),
+    )
     return f"{lead} {rest}"
 
 

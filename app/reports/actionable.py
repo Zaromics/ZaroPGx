@@ -45,10 +45,11 @@ def _recommendations(
 
 
 def _picked_by(recommendation: Mapping[str, Any], withheld: Collection[str]) -> bool:
-    """Whether a withheld call picked this advice, or left nothing under it."""
+    """Whether this advice's changes may be a withheld gene's, or nothing is under
+    it."""
     stands = recommendation.get("withheld_standing")
     if stands:
-        return stands.get("state") != "part"
+        return not stands.get("counts")
     return bool(set(rec_genes(recommendation)) & set(withheld))
 
 
