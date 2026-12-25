@@ -131,7 +131,10 @@ def standing(
     """How guidance resting on ``genes`` stands once the gates have run: None where
     none of them was withheld; else the withheld ones ("genes"), why ("reason"), the
     others with a call ("called") and whether there are any ("state": "part", else
-    "none"). "counts": whether its prescribing changes are the called genes' to count.
+    "none"). "counts": whether its prescribing changes are the called genes' to count
+    (the bundle's code). "charts": whether the network, the charts and the actionable
+    findings keep the card, as any card a gene with a call is on, labelled (the
+    owner's call, 2026-12-25; 0.4.8 kept them unlabelled).
 
     ``called``: the genes with a call; None takes every gene not withheld to have one.
     """
@@ -152,6 +155,7 @@ def standing(
         "state": "part" if partly else "none",
         "called": [s for s in rest if s not in uncalled],
         "counts": partly,
+        "charts": partly,
     }
 
 
@@ -210,7 +214,9 @@ def card_standing(
     is a normal one: whatever it changes then comes from the called genes (a TPMT poor
     metabolizer's alternative drug, beside a NUDT15 normal that was withheld), and a
     result that is not normal after all would add to it. Otherwise the change may be
-    the withheld gene's own, and is counted for no gene.
+    the withheld gene's own, and the bundle's Task is left without its code. The
+    network, the charts and the actionable findings keep the card either way
+    ("charts"), counting it for the called genes and never for the withheld one.
     """
     options = gene_options(recs)
     cards: Dict[tuple, List[int]] = {}
@@ -285,14 +291,13 @@ def chosen_tail(
     return tail
 
 
-def counted(rec: Mapping[str, Any], stands: Mapping[str, Any], names: Any) -> bool:
-    """Whether the page counts this recommendation's changes for the called genes:
-    its standing allows it (``counts``), some change is one of theirs rather than a
-    withheld gene's, and a "chosen" card that changes nothing is not read as no
-    change. The one rule behind the network, the charts and the bundle's codes;
-    ``actionable.actionable_genes`` applies it through ``_picked_by`` and its own
-    per-gene skip."""
-    if not stands.get("counts"):
+def _credited(
+    rec: Mapping[str, Any], stands: Mapping[str, Any], names: Any, allowed: Any
+) -> bool:
+    """Whether some change is one of the called genes' rather than a withheld gene's,
+    where the standing ``allowed`` it; and a "chosen" card that changes nothing is not
+    read as no change."""
+    if not allowed:
         return False
     changes = rec.get("prescribing_changes")
     source = rec.get("change_genes") or rec.get("recommendation_genes") or []
@@ -300,6 +305,21 @@ def counted(rec: Mapping[str, Any], stands: Mapping[str, Any], names: Any) -> bo
     if changes and not kept:
         return False
     return not (stands["state"] == "chosen" and not changes)
+
+
+def counted(rec: Mapping[str, Any], stands: Mapping[str, Any], names: Any) -> bool:
+    """Whether the page counts this recommendation's changes for the called genes: the
+    rule behind the bundle's codes. A "chosen" card whose withheld result was not a
+    normal one is not, though the charts keep it (``charted``)."""
+    return _credited(rec, stands, names, stands.get("counts"))
+
+
+def charted(rec: Mapping[str, Any], stands: Mapping[str, Any], names: Any) -> bool:
+    """Whether the network and the charts keep this recommendation, counting its
+    changes for the called genes: the rule ``tier1_gate`` applies, and
+    ``actionable.actionable_genes`` through ``_picked_by`` and its own per-gene skip.
+    A standing stamped before "charts" existed reads by its ``counts``."""
+    return _credited(rec, stands, names, stands.get("charts", stands.get("counts")))
 
 
 def sentence(

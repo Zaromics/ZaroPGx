@@ -122,7 +122,7 @@ these results terms of their own, or the risk rows go back to text.
 - `reasonReference` → links to the corresponding Therapeutic Implication
 - `input` items for the medication assessed (`51963-7`) and CPIC's strength of recommendation (Strong, Moderate, Optional, No recommendation, or Unspecified for a guideline without one), as text under a text type: LOINC has no code for it, and its "Level of evidence" is another thing. None is sent when PharmCAT gave none
 - ClinPGx's three prescribing tags (`alternate-drug`, `dosing-information`, `other-prescribing-guidance`) as boolean inputs, system `urn:zaropgx:clinpgx-prescribing-tag`, when the recommendation has all three
-- A LOINC `code` only when a reviewed row in `config/medication_recommendation_codes.json` matches the recommendation text, and never on advice a withheld call picked or left empty (the report's own rule for which drug cards it keeps). Only the 97 sentences whose one ClinPGx tag is alternate drug were reviewed (21 are coded, 76 rejected); a sentence that also carries dosing or other guidance is never coded, so a missing code does not mean the text suggests no alternative.
+- A LOINC `code` only when a reviewed row in `config/medication_recommendation_codes.json` matches the recommendation text, and not on advice a withheld call may have picked or left empty (the page may still count such advice for a gene that has a call). Only the 97 sentences whose one ClinPGx tag is alternate drug were reviewed (21 are coded, 76 rejected); a sentence that also carries dosing or other guidance is never coded, so a missing code does not mean the text suggests no alternative.
 
 ### 7. Procedure — Genomic Study
 - **Profile:** `genomic-study`

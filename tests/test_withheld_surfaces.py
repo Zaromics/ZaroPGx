@@ -365,14 +365,39 @@ def _combined(text="Avoid amitriptyline", conditions=(_D6_PM, _C19), **extra):
     )
 
 
-def test_advice_picked_with_a_withheld_call_is_not_handed_to_the_other_gene():
-    """CPIC's "avoid" for CYP2D6 poor / CYP2C19 intermediate: dropping CYP2D6 from
-    the network left it standing as CYP2C19's."""
+def test_advice_picked_with_a_withheld_call_stays_in_the_charts_for_the_called_gene():
+    """The owner's call (2026-12-25), "label only": CPIC's "avoid" for CYP2D6 poor /
+    CYP2C19 intermediate is labelled, and counted as 0.4.8 counted it, for the gene
+    that still has a call. Never for the withheld CYP2D6."""
     recs = [_combined()]
     assert _mark(recs, _D6_AND_C19) == 0
     assert recs[0]["chosen_with_withheld"] == ["CYP2D6"]
-    assert recs[0]["prescribing_changes"] == [] and recs[0]["left_out"]
+    assert recs[0]["prescribing_changes"] == ["alternative drug"]
+    assert recs[0]["change_genes"] == ["CYP2C19"]
+    assert not recs[0].get("left_out")
     assert "partly_withheld" not in recs[0] and "tier1_no_call" not in recs[0]
+
+
+def test_a_chosen_card_with_no_called_gene_to_credit_is_left_out():
+    """Everything it changes is the withheld gene's: nobody to count it for."""
+    recs = [
+        _rec(
+            ["CYP2D6", "CYP2C19"],
+            "Avoid amitriptyline",
+            conditions=[_D6_PM, _C19],
+            prescribing_changes=["alternative drug"],
+            change_genes=["CYP2D6"],
+        )
+    ]
+    _mark(recs, _D6_AND_C19)
+    assert recs[0]["chosen_with_withheld"] == ["CYP2D6"]
+    assert recs[0]["prescribing_changes"] == [] and recs[0]["left_out"]
+
+
+def test_a_card_resting_on_no_called_gene_is_left_out():
+    recs = [_rec(["CYP2D6"], prescribing_changes=["alternative drug"])]
+    assert _mark(recs, [_withheld_row("CYP2D6")]) == 1
+    assert recs[0]["tier1_no_call"] == ["CYP2D6"] and recs[0]["left_out"]
 
 
 def test_a_text_that_covers_every_result_of_the_withheld_gene_was_not_picked_by_it():
@@ -446,6 +471,31 @@ def test_a_called_genes_action_is_kept_beside_a_withheld_normal_result():
     data = {"drugRecommendations": [drug], "actionable_findings": []}
     stored_data.scrub(data, _TPMT_ONLY)
     assert [f["gene_symbol"] for f in data["actionable_findings"]] == ["TPMT"]
+
+
+def test_a_chosen_card_is_an_actionable_finding_for_the_called_gene_only():
+    from app.reports import stored_data
+
+    drug = {"drug": "amitriptyline", "genes": [], "recommendations": [_combined()]}
+    data = {"drugRecommendations": [drug], "actionable_findings": []}
+    stored_data.scrub(data, _D6_AND_C19)
+    assert [f["gene_symbol"] for f in data["actionable_findings"]] == ["CYP2C19"]
+
+
+@pytest.mark.parametrize(
+    "stands, picked",
+    [
+        ({"state": "none", "counts": False, "charts": False}, True),
+        ({"state": "chosen", "counts": False, "charts": True}, False),
+        # stamped before "charts" existed: counts is what there is
+        ({"state": "chosen", "counts": False}, True),
+        ({"state": "chosen", "counts": True}, False),
+    ],
+)
+def test_a_card_is_picked_by_its_charts_standing_else_by_its_counts(stands, picked):
+    from app.reports.actionable import _picked_by
+
+    assert _picked_by({"withheld_standing": stands}, {"CYP2D6"}) is picked
 
 
 def test_a_chosen_card_that_changes_nothing_is_not_counted_as_no_change():
@@ -529,7 +579,7 @@ def test_the_page_and_the_note_name_the_same_genes_the_card_was_looked_up_with()
     assert "a normal result for CYP2D6, which" in withheld.note_for(stands)
 
 
-def test_the_page_and_the_bundle_count_a_card_by_one_rule():
+def test_a_card_whose_only_change_gene_is_withheld_is_counted_by_neither():
     """A card whose only change gene is withheld is left out even where the result it
     was looked up with was normal; the bundle's Task must not keep a code the page
     does not."""
@@ -545,14 +595,56 @@ def test_the_page_and_the_bundle_count_a_card_by_one_rule():
     (stands,) = withheld.card_standing([("amitriptyline", rec)], why, called)
     assert stands["counts"] and stands["state"] == "chosen"
     assert not withheld.counted(rec, stands, set(why))
+    assert not withheld.charted(rec, stands, set(why))
     _mark([rec], rows)
     assert rec["left_out"]
 
 
+@pytest.mark.parametrize("conditions", [(_D6_PM, _C19), (_D6_NM, _C19)])
+@pytest.mark.parametrize(
+    "change_genes", [["CYP2D6"], ["CYP2C19"], ["CYP2D6", "CYP2C19"]]
+)
+@pytest.mark.parametrize("changes", [[], ["alternative drug"]])
+def test_the_bundle_never_codes_what_the_charts_leave_out(
+    conditions, change_genes, changes
+):
+    """The charts keep a chosen card for the called genes (`charted`) while its Task is
+    left uncoded unless the withheld result was a normal one (`counted`). The reverse
+    must never hold: a code on a card the charts do not count."""
+    rec = _rec(
+        ["CYP2D6", "CYP2C19"],
+        "x",
+        conditions=list(conditions),
+        change_genes=change_genes,
+        prescribing_changes=changes,
+    )
+    why, called = withheld.reasons(_D6_AND_C19), withheld.called_genes(_D6_AND_C19)
+    (stands,) = withheld.card_standing([("amitriptyline", rec)], why, called)
+    if withheld.counted(rec, stands, set(why)):
+        assert withheld.charted(rec, stands, set(why))
+
+
+def test_a_chosen_card_is_charted_but_its_task_is_not_coded():
+    """CYP2D6's result it was looked up with is not a normal one: the page counts the
+    card for CYP2C19, and the bundle leaves the code off (the owner kept that as is)."""
+    rec = _combined()
+    why, called = withheld.reasons(_D6_AND_C19), withheld.called_genes(_D6_AND_C19)
+    (stands,) = withheld.card_standing([("amitriptyline", rec)], why, called)
+    assert stands["state"] == "chosen" and not stands["counts"] and stands["charts"]
+    assert withheld.charted(rec, stands, set(why))
+    assert not withheld.counted(rec, stands, set(why))
+
+
 def test_the_interactive_report_says_how_many_it_left_out():
     """With everything left out, the network said no guideline recommends a change."""
-    recs = [_combined(evidence_class="evidence-strong")]
-    _mark(recs, _D6_AND_C19)
+    recs = [
+        _rec(
+            ["CYP2D6"],
+            prescribing_changes=["alternative drug"],
+            evidence_class="evidence-strong",
+        )
+    ]
+    _mark(recs, [_withheld_row("CYP2D6")])
     page = generator.env.get_template("interactive_report.html").render(
         diplotypes=[],
         recommendations=recs,
@@ -598,7 +690,8 @@ def test_the_saved_data_says_what_the_pages_say():
     assert rec["withheld_standing"]["state"] == "chosen"
     assert [m["rule_name"] for m in data["messages"]] == ["y"]
     assert data["warning_messages"] == []
-    assert data["actionable_findings"] == []
+    # The card stays for the gene that still has a call, never the withheld one.
+    assert [f["gene_symbol"] for f in data["actionable_findings"]] == ["CYP2C19"]
 
 
 @pytest.mark.parametrize(

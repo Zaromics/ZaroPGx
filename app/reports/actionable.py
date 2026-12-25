@@ -45,11 +45,13 @@ def _recommendations(
 
 
 def _picked_by(recommendation: Mapping[str, Any], withheld: Collection[str]) -> bool:
-    """Whether this advice's changes may be a withheld gene's, or nothing is under
-    it."""
+    """Whether nothing is under this advice: no gene on its card holds a call. A card
+    chosen with a withheld result is not picked out here, and its changes are counted
+    for the called genes only (the per-gene skip below); one stamped before "charts"
+    existed reads by its ``counts``."""
     stands = recommendation.get("withheld_standing")
     if stands:
-        return not stands.get("counts")
+        return not stands.get("charts", stands.get("counts"))
     return bool(set(rec_genes(recommendation)) & set(withheld))
 
 
@@ -83,8 +85,8 @@ def actionable_genes(
     draws it, so the report and every count of actionable findings agree.
 
     ``withheld``: genes a gate withheld; a change from one is not counted, nor is
-    advice picked using one (app/reports/withheld.card_standing, as stamped on the
-    recommendation; unstamped, any recommendation resting on one).
+    advice on which no gene holds a call (app/reports/withheld.card_standing, as
+    stamped on the recommendation; unstamped, any recommendation resting on one).
     """
     found: Dict[str, Dict[str, List[str]]] = {}
     for drug, recommendation in _recommendations(drug_recommendations):
