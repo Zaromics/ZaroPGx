@@ -66,6 +66,73 @@ def test_html_becomes_the_plain_sentence_the_report_carries():
     )
 
 
+def _shipped_entries():
+    return json.loads(recommendation_codes.TABLE.read_text(encoding="utf-8"))["entries"]
+
+
+def test_a_sentence_in_pharmcats_list_markup_still_finds_its_row():
+    """PharmCAT deletes only <p> and </p> from the guidance it writes into its report
+    (it keeps <ol>, <ul>, <li>, <br/>), and the map's keys were built with every tag
+    stripped. DPWG's simvastatin sentence for SLCO1B1 is a list in the jar."""
+    statin = next(
+        e for e in _shipped_entries() if "PA166299084" in e["recommendation_ids"]
+    )
+    first, rest = statin["text"].split(". ", 1)
+    as_pharmcat_writes_it = f"<ol>\n<li>{first}.\n{rest}</li>\n</ol>"
+    assert code_for(as_pharmcat_writes_it) == _REVIEWED_ANSWER
+
+
+def test_an_escaped_angle_bracket_is_text_not_a_tag():
+    table = {
+        "entries": [
+            {
+                "text": "Use a dose below 70% < of the usual one.",
+                "status": "reviewed",
+                "loinc": "LA26422-8",
+                "display": "Decrease dose",
+            }
+        ]
+    }
+    assert code_for("Use a dose below 70% &lt; of the usual one.", table) == {
+        "code": "LA26422-8",
+        "display": "Decrease dose",
+    }
+
+
+def test_two_rows_holding_the_same_sentence_are_refused():
+    """A rejected row must not be overridden by a reviewed duplicate, or the reverse."""
+    duplicated = {
+        "entries": [
+            {"text": "Avoid use", "status": "rejected", "rationale": "x"},
+            {
+                "text": "Avoid  use ",
+                "status": "reviewed",
+                "loinc": "LA26421-0",
+                "display": "Consider alternative medication",
+            },
+        ]
+    }
+    try:
+        code_for("Avoid use", duplicated)
+    except ValueError as exc:
+        assert "same sentence" in str(exc)
+    else:
+        raise AssertionError("a duplicated sentence was accepted")
+
+
+def test_the_shipped_decisions_are_the_ones_that_were_signed_off():
+    """Editing a row's status or code, or adding one, must be a deliberate act: the
+    digest in the table's review block changes with it, and updating it says the
+    owner has looked at the change (see the block's own scope)."""
+    table = json.loads(recommendation_codes.TABLE.read_text(encoding="utf-8"))
+    assert recommendation_codes.decisions_sha256(table["entries"]) == (
+        table["review"]["decisions_sha256"]
+    ), "a medication recommendation code row changed since the owner signed off"
+    assert len(
+        {normalize_recommendation_text(e["text"]) for e in table["entries"]}
+    ) == len(table["entries"])
+
+
 def test_a_contained_sentence_is_not_the_same_key():
     assert normalize_recommendation_text("Avoid use") != normalize_recommendation_text(
         "Avoid use if the patient is a child"
@@ -366,6 +433,17 @@ def test_an_escaped_report_sentence_and_the_jar_html_share_one_key(tmp_path):
         encoding="utf-8",
     )
     assert queue.report_mismatches(str(report_path), known) == []
+
+    # PharmCAT keeps a list's markup in the report; the guard must read it as the jar's.
+    listed_html = "<ol>\n<li>Choose an alternative.\nConsider the risks.</li>\n</ol>\n"
+    report_path.write_text(
+        json.dumps({"annotations": [{"drugRecommendation": listed_html.strip()}]}),
+        encoding="utf-8",
+    )
+    assert (
+        queue.report_mismatches(str(report_path), {plain_text_from_html(listed_html)})
+        == []
+    )
 
     reviewed = {
         "entries": [

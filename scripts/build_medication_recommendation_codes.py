@@ -19,9 +19,14 @@ marked ``ids-changed``. A sentence already reviewed or rejected, with the
 same ids, stays off the queue. ``--out`` may write only under ``dev-notes/``.
 With no ``--out``, the queue goes to stdout. ``--report`` requires every
 ``drugRecommendation`` in that report to equal some converted guidance
-sentence after HTML entities are unescaped and whitespace is normalized,
-and exits 1 when one does not. A null ``drugRecommendation`` is not a
-sentence to match.
+sentence once ``plain_text_from_html`` has read it (PharmCAT keeps a
+list's markup in its report), and exits 1 when one does not. A null
+``drugRecommendation`` is not a sentence to match.
+
+The script reads the map's sentences and recommendation ids, never its
+decisions. A changed status or code is caught by the digest in the map's
+``review`` block (``recommendation_codes.decisions_sha256``), which a test
+compares.
 """
 
 from __future__ import annotations
@@ -30,7 +35,6 @@ import argparse
 import json
 import sys
 import zipfile
-from html import unescape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -279,8 +283,7 @@ def _drug_recommendations(node: object, found: list[str]) -> None:
 def report_mismatches(path: str, known: set[str]) -> list[str]:
     """Report sentences that are not a converted guidance sentence.
 
-    Each string is unescaped before whitespace normalization, the same
-    unescape ``plain_text_from_html`` already applied to the jar HTML.
+    Each string is read with ``plain_text_from_html``, as the jar's HTML was.
     ``known`` is that plain text. A null recommendation is not a sentence.
     """
     try:
@@ -292,7 +295,7 @@ def report_mismatches(path: str, known: set[str]) -> list[str]:
     missing: list[str] = []
     seen: set[str] = set()
     for raw in found:
-        key = normalize_recommendation_text(unescape(raw))
+        key = plain_text_from_html(raw)
         if key in known or key in seen:
             continue
         seen.add(key)

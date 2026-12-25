@@ -6,7 +6,8 @@
  "review": {
   "signed_off": "2026-12-22",
   "signed_off_by": "the ZaroPGx project owner",
-  "scope": "The entries below as they stand on this date: 21 coded to LA26421-0 and 76 rejected, each carrying its own rationale. The owner was told, before signing off, that the status and rationale of every row were a model's judgment until they said otherwise. This does not sign off the mapping rule in general: an entry added or changed after this date is unreviewed until the owner looks at it again, and scripts/build_medication_recommendation_codes.py is what lists those rows."
+  "decisions_sha256": "2243d7457fc874e11345892d4ac19312946d45316cdb8b39d08143759d089d72",
+  "scope": "The entries below as they stand on this date: 21 coded to LA26421-0 and 76 rejected, each carrying its own rationale. The owner was told, before signing off, that the status and rationale of every row were a model's judgment until they said otherwise. This does not sign off the mapping rule in general: an entry added or changed after this date is unreviewed until the owner looks at it again. decisions_sha256 digests every row's sentence, status and code (recommendation_codes.decisions_sha256) and a test fails when the table no longer matches it, so a changed decision cannot pass unnoticed; whoever updates it is saying the owner has looked. scripts/build_medication_recommendation_codes.py lists the jar's sentences that have no row and the rows whose sentence left the jar or whose recommendation ids changed; it does not read decisions."
  },
  "entries": [
   {

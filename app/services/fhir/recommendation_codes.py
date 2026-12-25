@@ -2,12 +2,15 @@
 
 ``code_for`` answers only when a reviewed row of
 ``config/medication_recommendation_codes.json`` holds the recommendation's sentence,
-compared with entities unescaped and whitespace collapsed. ``plain_text_from_html``
-turns the PharmCAT jar's guidance HTML into the same sentence, for building the map.
+compared as ``plain_text_from_html`` reads it: tags stripped, entities unescaped,
+whitespace collapsed. That function built the map's keys from the PharmCAT jar's
+guidance HTML, and PharmCAT's report keeps that HTML but for <p> and </p>, so the
+sentence it writes into a report (lists included) reads as the same key.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
@@ -89,15 +92,41 @@ def _validate_entry(entry: object) -> None:
 
 
 def _entries(table: object) -> list:
-    """Every row, validated before any sentence is looked up."""
+    """Every row, validated before any sentence is looked up. Two rows may not hold
+    the same sentence: a rejected row would otherwise be overridden by a reviewed one.
+    """
     if not isinstance(table, dict):
         raise ValueError("medication recommendation code table must be an object")
     entries = table.get("entries")
     if not isinstance(entries, list):
         raise ValueError("medication recommendation code table needs an entries list")
+    seen = set()
     for entry in entries:
         _validate_entry(entry)
+        key = normalize_recommendation_text(entry["text"])
+        if key in seen:
+            raise ValueError(
+                "two medication recommendation code rows hold the same sentence: "
+                f"{key[:60]!r}"
+            )
+        seen.add(key)
     return entries
+
+
+def decisions_sha256(entries: list) -> str:
+    """A digest of every row's sentence, status and code: what the owner's sign-off
+    covered (the table's ``review`` block). A test compares it with the table's own, so
+    a changed decision cannot pass unnoticed."""
+    rows = sorted(
+        [
+            normalize_recommendation_text(entry["text"]),
+            entry["status"],
+            entry.get("loinc") or "",
+        ]
+        for entry in entries
+    )
+    blob = json.dumps(rows, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 
 
 @lru_cache(maxsize=1)
@@ -118,16 +147,17 @@ def code_for(text: str, table: dict | None = None) -> dict | None:
     """The LOINC answer for this sentence, or None when no reviewed row matches.
 
     ``table`` supplies the map in tests. ``None`` loads the shipped file once.
-    The report sentence is unescaped, then whitespace-normalized. A reviewed
-    row copied from the queue is already plain text, so its text is not
-    unescaped again. Every entry is validated before the lookup, so a bad row
-    fails even when this sentence does not match it.
+    The sentence is read as the map's keys were built (``plain_text_from_html``): give
+    it as PharmCAT wrote it, not already unescaped, or an escaped ``&lt;`` reads as a
+    tag. A reviewed row copied from the queue is already plain text, so its text is
+    only whitespace-normalized. Every entry is validated before the lookup, so a bad
+    row fails even when this sentence does not match it.
     """
     if table is None:
         table = _loaded_table()
         if table is None:
             return None
-    key = normalize_recommendation_text(unescape(text))
+    key = plain_text_from_html(text)
     for entry in _entries(table):
         if entry["status"] != "reviewed":
             continue

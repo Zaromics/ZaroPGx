@@ -1,8 +1,8 @@
 """Medication Tasks carry ClinPGx's three tags, and a LOINC code only when reviewed.
 
 The tags are the annotation booleans already on the lane recommendation. A code
-comes from ``code_for`` and nowhere else: the shipped map has no reviewed row,
-so a test that needs one points ``code_for`` at its own table.
+comes from ``code_for`` and nowhere else; most tests here point it at their own table
+(the shipped one holds 21 reviewed rows, tests/test_recommendation_codes.py).
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from app.services.fhir_export_service import FHIRExportService
 from tests.test_recommendation_codes import REVIEWED
 
 GR = "http://hl7.org/fhir/uv/genomics-reporting/StructureDefinition/"
-TAG_SYSTEM = "https://zaropgx.org/fhir/CodeSystem/clinpgx-prescribing-tag"
+TAG_SYSTEM = "urn:zaropgx:clinpgx-prescribing-tag"
 REVIEWED_SENTENCE = REVIEWED["entries"][0]["text"]
 
 _TAGS = {
