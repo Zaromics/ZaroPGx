@@ -349,7 +349,7 @@ written:
   withheld gene's result.
 
 The drug-gene network, the charts and the actionable findings leave out the first kind.
-They keep the other two, labelled, and count their changes for the genes that still have a
+They keep the other two, labeled, and count their changes for the genes that still have a
 call, never for the withheld one: a *TPMT* poor metabolizer's alternative to azathioprine
 stays, with *NUDT15* withheld, and so does advice a withheld result chose, though its card
 says it cannot be applied as written. They leave out a card of the second kind that changes

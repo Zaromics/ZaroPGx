@@ -211,7 +211,7 @@ def mark_recommendations_without_a_call(
     PharmCAT's. What the interactive report's charts read drops what only a withheld
     call supported (``left_out``, ``change_genes``, ``prescribing_changes``): a card no
     called gene is on, and one whose every change is a withheld gene's. A card chosen
-    with a withheld result stays, labelled, and counts for the called genes.
+    with a withheld result stays, labeled, and counts for the called genes.
 
     ``reason`` replaces the template's default clause (this gate's: alleles the data
     could not assess); ``why`` gives it per gene, for advice whose genes different

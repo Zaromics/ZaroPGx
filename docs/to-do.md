@@ -503,7 +503,7 @@ Open:
   (one annotation per drug is no sign a result picked its text) and PharmCAT notes by
   rule name that still stated a call, and left the rest below. [DONE Dec 2026,
   fix/chosen-cards-stay-in-the-charts] The owner chose to keep advice a withheld result
-  picked in the network, the charts and the actionable findings, labelled and counted
+  picked in the network, the charts and the actionable findings, labeled and counted
   for the called genes only, as 0.4.8 counted it; its Task stays uncoded.
   Open: which card a withheld result picked is inferred from the data, as one
   annotation per drug (`app/reports/withheld.card_standing`). Checked against PharmCAT

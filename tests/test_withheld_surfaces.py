@@ -367,7 +367,7 @@ def _combined(text="Avoid amitriptyline", conditions=(_D6_PM, _C19), **extra):
 
 def test_advice_picked_with_a_withheld_call_stays_in_the_charts_for_the_called_gene():
     """The owner's call (2026-12-25), "label only": CPIC's "avoid" for CYP2D6 poor /
-    CYP2C19 intermediate is labelled, and counted as 0.4.8 counted it, for the gene
+    CYP2C19 intermediate is labeled, and counted as 0.4.8 counted it, for the gene
     that still has a call. Never for the withheld CYP2D6."""
     recs = [_combined()]
     assert _mark(recs, _D6_AND_C19) == 0

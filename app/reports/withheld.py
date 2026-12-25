@@ -133,8 +133,8 @@ def standing(
     others with a call ("called") and whether there are any ("state": "part", else
     "none"). "counts": whether its prescribing changes are the called genes' to count
     (the bundle's code). "charts": whether the network, the charts and the actionable
-    findings keep the card, as any card a gene with a call is on, labelled (the
-    owner's call, 2026-12-25; 0.4.8 kept them unlabelled).
+    findings keep the card, as any card a gene with a call is on, labeled (the
+    owner's call, 2026-12-25; 0.4.8 kept them unlabeled).
 
     ``called``: the genes with a call; None takes every gene not withheld to have one.
     """
