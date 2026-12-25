@@ -30,8 +30,9 @@ it. A reviewer should not need the conversation that produced it.
 
 ## Code
 
-- Formatting is black and isort (profile black); flake8 must find no syntax errors or
-  undefined names. Run the commands in {doc}`development-setup` before pushing.
+- Formatting is black and isort (profile black); flake8's gate must find no syntax
+  errors, undefined names, duplicate dictionary keys or broken `%` and `.format` strings.
+  Run the commands in {doc}`development-setup` before pushing.
 - A fix should come with a test that fails without it.
 - Tests run against PostgreSQL ({doc}`testing`). Use the public fixtures in `test_data/`;
   never commit a real person's genotypes, sample identifiers or file names.
