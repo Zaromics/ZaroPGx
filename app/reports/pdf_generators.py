@@ -102,7 +102,7 @@ def _rests_on(rec: dict) -> str:
         genes = rec.get(key)
         if genes:
             reason = rec.get(f"{key}_reason") or REASONS["tier1_withheld"]
-            lead, rest = sentence(genes, reason, state, rec.get(f"{key}_still", ""))
+            lead, rest = sentence(genes, reason, state, rec.get(f"{key}_tail", ""))
             return f"<b>{lead}</b> {html.escape(rest)}<br/>"
     return ""
 

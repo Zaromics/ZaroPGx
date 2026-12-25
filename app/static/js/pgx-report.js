@@ -150,6 +150,16 @@ function createRecommendationChart() {
     const canvas = document.getElementById('recommendationChart');
     if (!canvas || typeof Chart === 'undefined') return;
     const pgxData = getPgxData();
+    if (!pgxData.recommendations.length) {
+        // Nothing to draw: say so rather than leave an empty doughnut and its legend.
+        const note = document.createElement('p');
+        note.className = 'network-note';
+        note.textContent = pgxData.leftOut
+            ? 'No recommendation is counted here.'
+            : 'This report has no recommendation to count.';
+        canvas.parentNode.replaceChildren(note);
+        return;
+    }
 
     const counts = {};
     Object.keys(PRESCRIBING_CHANGE_COLORS).forEach(c => { counts[c] = 0; });

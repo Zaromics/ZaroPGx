@@ -1244,7 +1244,7 @@
                                        {{ group_data['rec'].chosen_with_withheld|join(', ') }} had
                                        {{ 'its' if group_data['rec'].chosen_with_withheld|length == 1 else 'their' }}
                                        verdict withheld: {{ group_data['rec'].chosen_with_withheld_reason }},
-                                       so the advice below cannot be applied as written{{ group_data['rec'].chosen_with_withheld_still }}.</p>
+                                       {{ group_data['rec'].chosen_with_withheld_tail }}.</p>
                                     {% elif group_data['rec'].partly_withheld %}
                                     <p style="margin: 4px 0;" class="tier1-no-call"><strong>Part of this guidance has no genotype under it.</strong>
                                        {{ group_data['rec'].partly_withheld|join(', ') }} had
@@ -1280,7 +1280,7 @@
                 <h3>Interactive Visualizations</h3>
                 {% set left_out = recommendations|selectattr('left_out')|list|length %}
                 {% if left_out %}
-                <p class="network-note" id="leftOut" data-left-out="{{ left_out }}">{{ left_out }} recommendation{{ 's' if left_out != 1 }} resting on a withheld call {{ 'are' if left_out != 1 else 'is' }} not counted in these charts (see Alerts).</p>
+                <p class="network-note" id="leftOut" data-left-out="{{ left_out }}">{{ left_out }} recommendation{{ 's' if left_out != 1 }} that a withheld call may have decided {{ 'are' if left_out != 1 else 'is' }} not counted in these charts (see Alerts).</p>
                 {% endif %}
                 <div class="chart-container sized-by-content">
                     <h4>Drug-Gene Interaction Network</h4>

@@ -430,6 +430,18 @@ def test_a_called_genes_action_is_kept_beside_a_withheld_normal_result():
     assert recs[0]["chosen_with_withheld"] == ["NUDT15"]
     assert recs[0]["prescribing_changes"] == ["alternative drug"]
     assert recs[0]["change_genes"] == ["TPMT"] and not recs[0].get("left_out")
+    assert recs[0]["chosen_with_withheld_tail"] == (
+        "so the advice below was looked up with a normal result for NUDT15, which "
+        "this report cannot confirm; the result for TPMT still stands"
+    )
+    note = withheld.note_for(
+        withheld.card_standing(
+            [("azathioprine", _thiopurine())],
+            withheld.reasons(_TPMT_ONLY),
+            withheld.called_genes(_TPMT_ONLY),
+        )[0]
+    )
+    assert "looked up with a normal result for NUDT15" in note
     drug = {"drug": "azathioprine", "genes": [], "recommendations": [_thiopurine()]}
     data = {"drugRecommendations": [drug], "actionable_findings": []}
     stored_data.scrub(data, _TPMT_ONLY)
@@ -441,6 +453,29 @@ def test_a_chosen_card_that_changes_nothing_is_not_counted_as_no_change():
     recs[0]["prescribing_changes"] = []
     _mark(recs, _D6_AND_C19)
     assert recs[0]["chosen_with_withheld"] == ["CYP2D6"] and recs[0]["left_out"]
+    assert "normal result for CYP2D6" in recs[0]["chosen_with_withheld_tail"]
+
+
+def test_a_card_with_no_text_of_its_own_was_picked_by_no_result():
+    """CPIC's warfarin entry is a pointer to its dosing algorithm: the same whatever
+    CYP2C9's result is, and PharmCAT writes it as the one annotation."""
+    poor = ("CYP2C9", "Poor Metabolizer", ["*3/*3"])
+    vkorc1 = ("VKORC1", "Decreased Function", ["rs9923231 T/T"])
+    recs = [
+        _rec(
+            ["CYP2C9", "VKORC1"],
+            None,
+            drug="warfarin",
+            conditions=[poor, vkorc1],
+            prescribing_changes=["dose change"],
+            change_genes=["CYP2C9", "VKORC1"],
+        )
+    ]
+    _mark(recs, [_withheld_row("CYP2C9"), _called_row("VKORC1")])
+    assert recs[0]["partly_withheld"] == ["CYP2C9"]
+    assert "chosen_with_withheld" not in recs[0]
+    assert recs[0]["prescribing_changes"] == ["dose change"]
+    assert recs[0]["change_genes"] == ["VKORC1"] and not recs[0].get("left_out")
 
 
 def test_the_interactive_report_says_how_many_it_left_out():
@@ -455,6 +490,9 @@ def test_the_interactive_report_says_how_many_it_left_out():
         report_id="r",
     )
     assert 'data-left-out="1"' in page
+    assert (
+        "1 recommendation that a withheld call may have decided is not counted" in page
+    )
     assert "Each guideline recommendation counted here," in page
 
 

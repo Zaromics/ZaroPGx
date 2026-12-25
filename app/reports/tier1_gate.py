@@ -42,9 +42,8 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Set
 from app.pharmcat.amp_tier1 import adequacy, statement
 from app.pharmcat.report_json import iter_gene_blocks
 from app.reports.marks import CAUTION_SVG
-from app.reports.withheld import REASONS, card_standing
+from app.reports.withheld import REASONS, card_standing, chosen_tail
 from app.reports.withheld import holds_a_call as _holds_a_call
-from app.reports.withheld import still_stands
 
 #: Keys that carry the call itself, cleared together. A row that kept its phenotype
 #: while losing its diplotype would read as a phenotype with no genotype behind it,
@@ -235,7 +234,9 @@ def mark_recommendations_without_a_call(
         elif stands["state"] == "chosen":
             rec["chosen_with_withheld"] = stands["genes"]
             rec["chosen_with_withheld_reason"] = stands["reason"]
-            rec["chosen_with_withheld_still"] = still_stands(stands["called"])
+            rec["chosen_with_withheld_tail"] = chosen_tail(
+                stands["genes"], stands["called"], stands["counts"], "the advice below"
+            )
         else:
             rec["tier1_no_call"] = stands["genes"]
             # This gate's own clause is the templates' default.

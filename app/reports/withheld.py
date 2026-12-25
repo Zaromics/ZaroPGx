@@ -180,7 +180,8 @@ def gene_options(
 
 def _normal(recs: Sequence[Tuple[Any, Mapping[str, Any]]], gene: str) -> bool:
     """Whether every result these recommendations were looked up with for ``gene``
-    is a normal one. A gene they name no result for counts as normal."""
+    is a normal one. A gene they hold no condition for counts as normal; a condition
+    with no phenotype does not."""
     return all(
         part.strip().lower().startswith("normal")
         for _, rec in recs
@@ -220,7 +221,10 @@ def card_standing(
         stands = standing([g for _, rec in card for g in rec_genes(rec)], why, called)
         if not stands:
             continue
-        if stands["state"] == "part":
+        # No text of its own: CPIC's warfarin entry points to its dosing algorithm,
+        # the same whatever a gene's result is, and PharmCAT writes it as the one
+        # annotation that "only one option" would read as a pick.
+        if stands["state"] == "part" and card[0][1].get("recommendation"):
             drug, source = card[0][0], card[0][1].get("guideline_source") or "General"
             mine = gene_options(card)
             for gene in stands["genes"]:
@@ -236,16 +240,30 @@ def card_standing(
     return found
 
 
-def still_stands(called: Sequence[str]) -> str:
-    """What a "chosen" card's note keeps: the called genes' results."""
-    if not called:
-        return ""
-    s, verb = ("", "stands") if len(called) == 1 else ("s", "stand")
-    return f"; the result{s} for {', '.join(called)} still {verb}"
+def chosen_tail(
+    genes: Sequence[str], called: Sequence[str], counts: bool, subject: str = "it"
+) -> str:
+    """What follows the reason in a "chosen" card's note, without its full stop.
+
+    ``counts``: the card's changes were kept for the called genes, because the
+    withheld gene's result it was looked up with was a normal one -- which is what the
+    withheld call said, and this report cannot confirm.
+    """
+    if counts:
+        tail = (
+            f"so {subject} was looked up with a normal result for "
+            f"{', '.join(genes)}, which this report cannot confirm"
+        )
+    else:
+        tail = f"so {subject} cannot be applied as written"
+    if called:
+        s, verb = ("", "stands") if len(called) == 1 else ("s", "stand")
+        tail += f"; the result{s} for {', '.join(called)} still {verb}"
+    return tail
 
 
 def sentence(
-    genes: Sequence[str], reason: str, state: str, still: str = ""
+    genes: Sequence[str], reason: str, state: str, tail: str = ""
 ) -> Tuple[str, str]:
     """The card note's lead and what follows it (the templates say the same)."""
     whose = "its" if len(genes) == 1 else "their"
@@ -256,7 +274,7 @@ def sentence(
         lead = "No genotype under this guidance."
         return lead, f"{had}, so no genotype-based action follows from it."
     lead = "This guidance was chosen with a withheld call."
-    return lead, f"{had}, so it cannot be applied as written{still}."
+    return lead, f"{had}, {tail}."
 
 
 def note_for(stands: Optional[Mapping[str, Any]]) -> Optional[str]:
@@ -267,7 +285,9 @@ def note_for(stands: Optional[Mapping[str, Any]]) -> Optional[str]:
         stands["genes"],
         stands["reason"],
         stands["state"],
-        still_stands(stands.get("called") or []),
+        chosen_tail(
+            stands["genes"], stands.get("called") or [], bool(stands.get("counts"))
+        ),
     )
     return f"{lead} {rest}"
 
