@@ -27,7 +27,8 @@ no dosing guideline.
 **Only a row whose printed call is PyPGx's own is marked** (CYP2D6, and a gene in
 ``pypgx_preferred_over_pharmcat``). For a gene the report prints PharmCAT's call for,
 PyPGx's arrangement is not the printed one, so a note about it would question a call
-the reader cannot see; the evidence is kept in the run's file either way.
+the reader cannot see. ``app/reports/pharmcat_phase.py`` reads the same file's counts
+against PharmCAT's own call.
 """
 
 from __future__ import annotations
