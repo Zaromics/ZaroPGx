@@ -83,15 +83,16 @@ words and under its name: "PharmCAT: The assigned genotype is \*1/\*6; however, 
 cannot be ruled out without phased data." So a call whose pairing is open carries PharmCAT's
 line where PharmCAT wrote one and this report's, read from the same allele definitions,
 where it did not. PharmCAT's sentence is not repeated in its list of notes below the table.
-For the calls PyPGx makes, the reads are counted instead, and reads that contradict one are
-also listed under Alerts and Warnings.
+For the calls PyPGx makes, the reads are counted too (below). Reads that contradict either
+kind of call are also listed under Alerts and Warnings and marked on the Executive Summary.
 
 For an aligned-read or FASTQ upload, the reads are counted over such a pair where its two
 positions are close enough for one sequencing fragment to carry both and are among those
 PyPGx's alleles are defined at. Where they decide the pairing, a line says so, after
 PharmCAT's note or in place of "Pairing not measured": "Reads agree with this pairing; they
 rule out \*28/\*80." or "Reads contradict this pairing; they read \*28/\*80, Indeterminate."
-The printed call does not change. Where they do not decide it, nothing is added.
+The printed call does not change. Where they count the pair without settling it, the line
+reads "Reads do not settle this pairing" and names only the readings they leave possible.
 
 The Methodology section says how many of the run's calls rested on such a pairing, how many
 PharmCAT named itself, how many this report named, and for which genes the reads agree

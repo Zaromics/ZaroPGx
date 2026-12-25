@@ -4836,6 +4836,11 @@ def generate_report(
     except Exception as e:  # naming an alternative must not cost the report
         logger.warning("PharmCAT arrangements not read: %s", e, exc_info=True)
         _pharmcat_phase = {}
+    # Reads that contradict PharmCAT's pairing are alerted, as PyPGx's are.
+    _pharmcat_reads_alert = pharmcat_phase.alert(_pharmcat_phase)
+    if _pharmcat_reads_alert:
+        workflow_warnings = list(workflow_warnings) + [_pharmcat_reads_alert]
+        template_data["workflow_warnings"] = workflow_warnings
     try:
         _pharmcat_phase_coverage = pharmcat_phase.coverage_note(_pharmcat_phase)
     except Exception as e:  # describing the check must not cost the report

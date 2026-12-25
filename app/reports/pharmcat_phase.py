@@ -13,7 +13,7 @@ Most of those it says something about. 26 it could not resolve at all and printe
 alternatives, which the report already shows (``app/pharmcat/report_json.py``'s
 ``unresolved_call`` joins them with "or"), and for others it raises an ``ambiguity``
 message -- "The assigned genotype is ``*1/*6``; however, ``*4/*9`` cannot be ruled out".
-**Where PharmCAT has said it, this module says nothing**: a second copy of one fact is
+**Where PharmCAT has said it, this module does not say it again**: a second copy is
 the mistake #226 fixed for the rarity alert. ``place_warnings`` puts PharmCAT's own
 sentence where this one goes, beside the call, so the reader meets the qualification in
 one place whichever of the two wrote it; it is PharmCAT's text, unabridged and named as
@@ -119,6 +119,7 @@ from typing import (
 from app.pharmcat.pharmcat_messages import is_ambiguity
 from app.pharmcat.report_json import iter_gene_blocks
 from app.reports.copy_number import pharmcat_called
+from app.reports.marks import CAUTION_SVG
 
 logger = logging.getLogger(__name__)
 
@@ -428,14 +429,15 @@ def _shown_by_reads(
     symbol: str,
     printed: frozenset,
     reads: Optional[Mapping[str, Any]],
-) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
-    """What the run's reads show about one call's pairing: ("agrees", []) where every
-    split they allow is the printed call, ("contradicts", what they read) where none is.
+) -> Optional[Dict[str, Any]]:
+    """What the run's reads show about one call's pairing, or None where
+    read_phase.json counted no pair of this call's positions.
 
-    None where read_phase.json says nothing decisive about it: the check did not run,
-    counted no pair of this call's positions, could not decide the pair (its own
-    thresholds: "shows" is empty), or left the printed call among other readings. What
-    they read is empty where a split they allow has no name.
+    ``shows`` is "agrees" where every split the decided pairs allow is the printed call,
+    "contradicts" (with ``readings``, empty where one has no name) where none is, and
+    None where they do not settle it: too few fragments, pairs that disagree (the lane's
+    own thresholds leave ``shows`` empty), or the printed call left among others. For
+    the last, ``allowed`` holds the readings still possible.
     """
     if not reads or reads.get("status") != "done":
         return None
@@ -448,20 +450,25 @@ def _shown_by_reads(
         for variant in gene.get("variants") or []
         if isinstance(variant, Mapping)
     }
-    decided = []
+    counted, decided = False, []
     for row in reads.get("pairs") or []:
         if (
             not isinstance(row, Mapping)
-            or row.get("shows") not in ("cis", "trans")
             or str(row.get("gene") or "").upper() != symbol.upper()
         ):
             continue
         first = _carried(row.get("a"), read, hets, references)
         second = _carried(row.get("b"), read, hets, references)
-        if first and second and first[0] != second[0]:
+        if not (first and second and first[0] != second[0]):
+            continue
+        counted = True
+        if row.get("shows") in ("cis", "trans"):
             decided.append((first, second, row["shows"] == "cis"))
-    if not decided:
+    if not counted:
         return None
+    unsettled: Dict[str, Any] = {"shows": None, "readings": [], "allowed": None}
+    if not decided:
+        return unsettled
     allowed = [
         _named(definition, read, one, other)
         for one, other in _splits(read, hets)
@@ -470,22 +477,26 @@ def _shown_by_reads(
         )
     ]
     if not allowed:  # the pairs disagree among themselves
-        return None
+        return unsettled
     is_printed = [entry is not None and entry["names"] == printed for entry in allowed]
     if all(is_printed):
-        return "agrees", []
+        return {"shows": "agrees", "readings": [], "allowed": None}
     if any(is_printed):
-        return None
-    if any(entry is None for entry in allowed):
-        return "contradicts", []
-    readings = {
-        entry["names"]: {
-            "diplotype": entry["shown"],
-            "phenotype": entry["phenotype"],
+        return dict(unsettled, allowed={entry["names"] for entry in allowed if entry})
+    readings = {}
+    if all(entry is not None for entry in allowed):
+        readings = {
+            entry["names"]: {
+                "diplotype": entry["shown"],
+                "phenotype": entry["phenotype"],
+            }
+            for entry in allowed
         }
-        for entry in allowed
+    return {
+        "shows": "contradicts",
+        "readings": list(readings.values()),
+        "allowed": None,
     }
-    return "contradicts", list(readings.values())
 
 
 def pharmcat_warned(gene: Mapping[str, Any]) -> bool:
@@ -613,27 +624,39 @@ def unmeasured(
         # positions two splits can name the same two alleles in either order, and
         # "*4/*46" beside "*46/*4" would read as two readings where there is one.
         others: List[Dict[str, Any]] = []
+        names_of: List[frozenset] = []
         pairs = {printed_names}
         for candidate in candidates:
             if candidate["names"] in pairs:
                 continue
             pairs.add(candidate["names"])
+            names_of.append(candidate["names"])
             others.append(
                 {"diplotype": candidate["shown"], "phenotype": candidate["phenotype"]}
             )
         if not others:
             continue
         shown = _shown_by_reads(definition, gene, str(symbol), printed_names, reads)
-        if shown:
+        if shown and shown["shows"]:
             verdicts[str(symbol)] = {
                 "printed": f"{first}/{second}",
                 "phenotype": phenotype,
-                "shows": shown[0],
+                "shows": shown["shows"],
                 "alternatives": others,
-                "readings": shown[1],
+                "readings": shown["readings"],
             }
         if warned:
             continue
+        if shown and shown["allowed"] is not None:
+            # What the reads ruled out is not offered.
+            others = [
+                other
+                for other, names in zip(others, names_of)
+                if names in shown["allowed"]
+            ]
+            if not others:  # only a split with no name is left
+                counts["unchecked"] += 1
+                continue
         positions = sorted(position for _, position in hets)
         closest = min(
             second_position - first_position
@@ -645,7 +668,9 @@ def unmeasured(
             if other["phenotype"] and phenotype and other["phenotype"] != phenotype
         ]
         counts["named"] += 1
-        if closest <= REACH:
+        # Only a pair the reads were not asked about is one they could settle.
+        within = closest <= REACH and shown is None
+        if within:
             counts["within_reach"] += 1
         if differs:
             counts["differs"] += 1
@@ -662,7 +687,8 @@ def unmeasured(
                 for chromosome, position in hets
             ],
             "closest": closest,
-            "within_reach": closest <= REACH,
+            "within_reach": within,
+            "reads_unsettled": bool(shown) and not shown["shows"],
             "definitions": definition.version,
         }
     counts["pharmcat_version"] = published.get("pharmcat_version") or ""
@@ -689,7 +715,14 @@ def call_note(finding: Mapping[str, Any]) -> str:
     Methodology paragraph ``coverage_note`` writes.
     """
     alternatives = finding.get("alternatives") or []
-    note = f"Pairing not measured; the other reading is {_phrase(alternatives)}"
+    lead = (
+        "Reads do not settle this pairing"
+        if finding.get("reads_unsettled")
+        else "Pairing not measured"
+    )
+    if len(alternatives) > MAX_NAMES:
+        return f"{lead}; {len(alternatives)} other readings are possible."
+    note = f"{lead}; the other reading is {_phrase(alternatives)}"
     if len(alternatives) == 1:
         phenotype = alternatives[0].get("phenotype")
         if phenotype and phenotype != finding.get("phenotype"):
@@ -705,14 +738,59 @@ def reads_note(verdict: Mapping[str, Any]) -> str:
     note = "Reads contradict this pairing"
     readings = verdict.get("readings") or []
     if 0 < len(readings) <= MAX_NAMES:
-        note += f"; they read {_phrase(readings)}"
-        if len(readings) == 1:
-            phenotype = readings[0].get("phenotype")
-            printed = verdict.get("phenotype")
-            if phenotype and printed:
-                same = phenotype == printed
-                note += ", same phenotype" if same else f", {phenotype}"
-    return note + "."
+        phenotypes = [reading.get("phenotype") for reading in readings]
+        printed = verdict.get("phenotype")
+        if len(set(phenotypes)) == 1:
+            note += f"; they read {_phrase(readings)}"
+            if phenotypes[0] and printed:
+                same = phenotypes[0] == printed
+                note += ", same phenotype" if same else f", {phenotypes[0]}"
+        else:
+            note += "; they read " + ", or ".join(
+                ", ".join(filter(None, (r.get("diplotype"), r.get("phenotype"))))
+                for r in readings
+            )
+    return note + " (see Alerts)."
+
+
+def reads_summary_note(verdict: Mapping[str, Any]) -> str:
+    """The Executive Summary's note under a call the reads contradict."""
+    note = (
+        "The reads disagree with how PharmCAT pairs this call's variants between the "
+        "two chromosomes"
+    )
+    readings = verdict.get("readings") or []
+    if 0 < len(readings) <= MAX_NAMES:
+        note += f": they read {_phrase(readings)}"
+    return (
+        f"{note}. Which alleles were found is not in question, only how they are "
+        "paired. See Alerts and Warnings."
+    )
+
+
+def alert(result: Optional[Mapping[str, Any]]) -> Optional[str]:
+    """Alerts and Warnings' entry for the calls of PharmCAT's the reads contradict, from
+    what ``annotate_genes`` put on the rows; None where there are none."""
+    items = []
+    for gene, verdict in sorted(((result or {}).get("settled") or {}).items()):
+        if verdict.get("shows") != "contradicts":
+            continue
+        detail = f"printed {verdict.get('printed')}"
+        readings = verdict.get("readings") or []
+        if 0 < len(readings) <= MAX_NAMES:
+            detail += f", the reads read {_phrase(readings)}"
+        items.append(f"{html.escape(gene)} ({html.escape(detail)})")
+    if not items:
+        return None
+    return (
+        f"<p>{CAUTION_SVG} <strong>The reads contradict a pairing PharmCAT chose:"
+        f"</strong> {', '.join(items)}. PharmCAT is given no phase and prints the "
+        "diplotype its allele definitions explain most specifically. Here one "
+        "fragment can carry two of the call's variants, and the reads put them on the "
+        "other arrangement. The alleles found are not in question, only how they are "
+        "paired, so the phenotype may differ from the one printed. This report prints "
+        "PharmCAT's call unchanged.</p>"
+    )
 
 
 def _same(left: Any, right: Any) -> bool:
@@ -754,7 +832,7 @@ def place_warnings(
     a reader who learned to look beside the call read the 68 as unqualified. They are
     one fact in one place now: the warned call carries PharmCAT's sentence, the rest
     carry this report's, and never both (``annotate_genes`` skips what PharmCAT warned
-    about).
+    about). What the reads show, where they decide it, follows either.
 
     PharmCAT's words are not touched -- ``pharmcat_messages.paragraphs`` has already
     stripped its markup and collapsed its whitespace, which is all that is done to them
@@ -847,7 +925,11 @@ def annotate_genes(
         shown = row.get("diplotype_display") or row.get("diplotype")
         verdict = verdicts.get(symbol)
         if verdict and shown and _same(shown, verdict["printed"]):
-            row["pharmcat_reads"] = dict(verdict, call_note=reads_note(verdict))
+            row["pharmcat_reads"] = dict(
+                verdict,
+                call_note=reads_note(verdict),
+                summary_note=reads_summary_note(verdict),
+            )
             settled[symbol] = verdict
             continue
         if row.get("caller_disagreement"):
