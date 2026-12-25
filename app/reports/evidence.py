@@ -301,3 +301,19 @@ def prescribing_changes(annotation: Any) -> List[str]:
     if labels and annotation_genes(annotation) and not _not_all_clear(annotation):
         return []
     return labels
+
+
+def prescribing_tags(annotation: Any) -> Dict[str, bool]:
+    """ClinPGx's three prescribing tags as booleans; nothing unless all three are
+    real bools. Unlike ``prescribing_changes``, an all-clear annotation keeps them.
+    """
+    if not isinstance(annotation, dict):
+        return {}
+    tags = {
+        "alternate_drug": annotation.get("alternateDrugAvailable"),
+        "dosing_information": annotation.get("dosingInformation"),
+        "other_prescribing_guidance": annotation.get("otherPrescribingGuidance"),
+    }
+    if any(not isinstance(value, bool) for value in tags.values()):
+        return {}
+    return tags

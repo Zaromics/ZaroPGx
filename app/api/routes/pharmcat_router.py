@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.api.db import get_db
 from app.pharmcat.pharmcat_parser import PharmCATParser, get_pharmcat_summary
 from app.pharmcat.report_json import PharmCATSchemaError
+from app.reports import stored_data
 from app.services.pharmcat_data_service import PharmCATDataService
 
 logger = logging.getLogger(__name__)
@@ -132,7 +133,7 @@ class PharmCATSummary(BaseModel):
 # ============================================================================
 
 
-def _build_summary_response(summary: Dict[str, Any]) -> PharmCATSummary:
+def _build_summary_response(summary: Dict[str, Any], db: Session) -> PharmCATSummary:
     """Map a ``get_pharmcat_summary()`` dict onto the API response model.
 
     ``get_pharmcat_summary`` returns the findings themselves under
@@ -141,6 +142,7 @@ def _build_summary_response(summary: Dict[str, Any]) -> PharmCATSummary:
     ``actionable_findings_list`` carries the findings.
     """
     findings = summary.get("actionable_findings") or []
+    held = PharmCATDataService(db).withheld_genes(summary.get("run_id"))
     return PharmCATSummary(
         run_id=summary.get("run_id", ""),
         pharmcat_version=summary.get("pharmcat_version"),
@@ -151,7 +153,10 @@ def _build_summary_response(summary: Dict[str, Any]) -> PharmCATSummary:
         genes=[GeneSummary(**gene) for gene in summary.get("genes") or []],
         actionable_findings_list=[ActionableFinding(**finding) for finding in findings],
         warning_messages=[
-            MessageInfo(**message) for message in summary.get("warning_messages") or []
+            MessageInfo(**message)
+            for message in stored_data.messages_without_calls(
+                summary.get("warning_messages"), held
+            )
         ],
     )
 
@@ -255,7 +260,7 @@ async def get_pharmcat_summary_by_workflow(
                 status_code=404, detail="No PharmCAT data found for this workflow"
             )
 
-        return _build_summary_response(summary)
+        return _build_summary_response(summary, db)
 
     except HTTPException:
         raise
@@ -306,7 +311,7 @@ async def get_pharmcat_summary_endpoint(run_id: str, db: Session = Depends(get_d
             raise HTTPException(
                 status_code=404, detail=f"PharmCAT run {run_id} not found"
             )
-        return _build_summary_response(summary)
+        return _build_summary_response(summary, db)
 
     except HTTPException:
         raise
@@ -344,9 +349,18 @@ async def get_diplotypes(
     Returns diplotype calls and phenotypes for all genes or a specific gene.
     """
     try:
+        held = PharmCATDataService(db).withheld_genes(run_id)
         with PharmCATParser(db) as parser:
             diplotypes = parser.get_diplotypes(run_id, gene_symbol)
-            return [DiplotypeInfo(**diplotype) for diplotype in diplotypes]
+            # A withheld gene keeps its row, with no call in it.
+            return [
+                (
+                    DiplotypeInfo(gene_symbol=diplotype["gene_symbol"])
+                    if str(diplotype["gene_symbol"]).upper() in held
+                    else DiplotypeInfo(**diplotype)
+                )
+                for diplotype in diplotypes
+            ]
 
     except Exception as e:
         logger.error(f"Error getting diplotypes for {run_id}: {e}")
@@ -388,9 +402,13 @@ async def get_messages(
     Returns all messages, warnings, and errors from the PharmCAT analysis.
     """
     try:
+        held = PharmCATDataService(db).withheld_genes(run_id)
         with PharmCATParser(db) as parser:
             messages = parser.get_messages(run_id, gene_symbol)
-            return [MessageInfo(**message) for message in messages]
+            return [
+                MessageInfo(**message)
+                for message in stored_data.messages_without_calls(messages, held)
+            ]
 
     except Exception as e:
         logger.error(f"Error getting messages for {run_id}: {e}")

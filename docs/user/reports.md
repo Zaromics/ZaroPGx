@@ -80,12 +80,23 @@ chromosome each of two heterozygous variants sits on, and for the genes PharmCAT
 reports the diplotype its allele definitions explain most specifically. PharmCAT raises
 its own note for most such calls, and that note is beside the call too, in PharmCAT's own
 words and under its name: "PharmCAT: The assigned genotype is \*1/\*6; however, \*4/\*9
-cannot be ruled out without phased data." So a call whose pairing is open carries one line
-either way -- PharmCAT's where PharmCAT wrote one, this report's, read from the same allele
-definitions, where it did not -- and never both. PharmCAT's sentence is not repeated in its
-list of notes below the table. For the calls PyPGx makes, the reads themselves are counted
-instead (below). The Methodology section says how many of the run's calls rested on such a
-pairing, how many PharmCAT named itself, and how many this report named.
+cannot be ruled out without phased data." So a call whose pairing is open carries PharmCAT's
+line where PharmCAT wrote one and this report's, read from the same allele definitions,
+where it did not. PharmCAT's sentence is not repeated in its list of notes below the table.
+For the calls PyPGx makes, the reads are counted too (below). Reads that contradict either
+kind of call are also listed under Alerts and Warnings and marked on the Executive Summary.
+
+For an aligned-read or FASTQ upload, the reads are counted over such a pair where its two
+positions are close enough for one sequencing fragment to carry both and are among those
+PyPGx's alleles are defined at. Where they decide the pairing, a line says so, after
+PharmCAT's note or in place of "Pairing not measured": "Reads agree with this pairing; they
+rule out \*28/\*80." or "Reads contradict this pairing; they read \*28/\*80, Indeterminate."
+The printed call does not change. Where they count the pair without settling it, the line
+reads "Reads do not settle this pairing" and names only the readings they leave possible.
+
+The Methodology section says how many of the run's calls rested on such a pairing, how many
+PharmCAT named itself, how many this report named, and for which genes the reads agree
+with it or contradict it.
 
 Genes examined without a call are listed after the table, each with its Call letter (as
 they are in the interactive report's Genes tab, which lists every gene), and with the reason
@@ -320,6 +331,27 @@ What this does **not** do:
   reported without it, and the report states how many of their positions were examined.
 - It does not change a gene PharmCAT itself left uncalled; that keeps PharmCAT's own
   reason.
+- It does not edit PharmCAT's own HTML, JSON and TSV files, which are PharmCAT's output as
+  written. They can show a call this report withholds: for a gene named here, or for
+  *CYP2D6* without copy number ({doc}`usage`).
+
+A drug card resting on a withheld gene says so, above PharmCAT's text, which is kept as
+written:
+
+- "No genotype under this guidance": none of the card's genes has a call.
+- "This guidance was chosen with a withheld call": the text was looked up with the withheld
+  gene's result among others. The card says it cannot be applied as written, or, where that
+  result was a normal one, that it was looked up with it and this report cannot confirm it.
+  It names the genes whose results still stand.
+- "Part of this guidance has no genotype under it": the text is the same whatever the
+  withheld gene's result.
+
+The drug-gene network, the charts and the actionable findings leave out the first kind. Of
+the second, they leave out the cards whose changes may come from the withheld gene, and keep
+those looked up with a normal result for it: a *TPMT* poor metabolizer's alternative to
+azathioprine stays, with *NUDT15* withheld. The page says how many recommendations it left
+out. The FHIR bundle carries the same notes, and exports and API reads built from the
+database withhold the same calls as the report.
 
 A whole-genome or whole-exome upload is normally unaffected. The genes most often
 withheld this way come from sparse inputs — a targeted panel that covers only a few of a

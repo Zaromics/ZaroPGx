@@ -59,6 +59,37 @@ from typing import Any, Dict, Iterable, List, Optional
 AMBIGUITY = "cannot be ruled out"
 
 
+#: Words with which PharmCAT states the sample's call, or an allele it matched.
+_CALL_WORDS = ("assigned genotype", "haplotype matches")
+#: Rules that state the call in other words, or fire only on it: every one in
+#: PharmCAT 3.5.1's messages.json and code.
+_CALL_RULES = frozenset(
+    {
+        "prefer-sample-data",  # "... has been ignored in favor of the outside call"
+        "reference-allele",  # "The CYP2C19 *38 allele assignment is ..."
+        "pcat-dpyd-hapB3-exonic-only",  # "This genotype was assigned based on ..."
+        "pcat-dpyd-hapB3-intronic-mismatch-exonic",
+        "pcat-combo-naming",  # added only for a combination or partial call
+        "pcat-combo-unphased",
+        "CYP2C19 *1 missing",  # fired only where *38 was called
+        "UGT1A1*80 without *28 or *37 warning",  # fired only where *80 was called
+    }
+)
+
+
+def names_a_call(message: Mapping[str, Any]) -> bool:
+    """Whether a message states the sample's call or an allele it matched, in either
+    shape ``is_ambiguity`` takes. A warning about positions or risk does not."""
+    if (message.get("rule_name") or message.get("rule")) in _CALL_RULES:
+        return True
+    if (message.get("exception_type") or message.get("kind")) == "combo-partial":
+        return True
+    text = message.get("message")
+    if text is None:
+        text = " ".join(message.get("paragraphs") or [])
+    return any(words in str(text or "").lower() for words in _CALL_WORDS)
+
+
 def is_ambiguity(message: Mapping[str, Any]) -> bool:
     """Whether this is PharmCAT's ambiguity message, in either shape: a raw message
     from report.json (``exception_type``/``message``) or an entry ``_entry`` built

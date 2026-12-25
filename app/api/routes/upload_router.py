@@ -86,7 +86,7 @@ from app.services.job_service import JobService, schedule_coroutine
 from app.services.workflow_progress_calculator import WorkflowProgressCalculator
 from app.utils import reference_layout
 from app.utils.env import env_flag
-from app.utils.pharmcat_assume_ref import resolve_assume_ref_flags
+from app.utils.pharmcat_assume_ref import parse_bool, resolve_assume_ref_flags
 from app.utils.shared_input import current_index
 
 from ..utils.security import get_optional_user
@@ -2064,6 +2064,7 @@ async def upload_genomic_data(
     mtdna_enabled: Optional[str] = Form(None),
     pharmcat_absent_to_ref: Optional[str] = Form(None),
     pharmcat_unspecified_to_ref: Optional[str] = Form(None),
+    report_cyp2d6_without_copy_number: Optional[str] = Form(None),
     db: Session = Depends(get_db),
 ):
     """
@@ -2200,6 +2201,13 @@ async def upload_genomic_data(
             env_absent=os.environ.get("PHARMCAT_ABSENT_TO_REF"),
             env_unspecified=os.environ.get("PHARMCAT_UNSPECIFIED_TO_REF"),
         )
+        # The form's choice, else the instance default. Stored on the job, so a later
+        # change of the default does not change this run's report.
+        eff_cyp2d6_without_cn = (
+            parse_bool(report_cyp2d6_without_copy_number)
+            if report_cyp2d6_without_copy_number is not None
+            else env_flag("REPORT_CYP2D6_WITHOUT_COPY_NUMBER", False)
+        )
 
         # Create patient record (DB assigns actual_patient_id; no client-side ID pre-mint)
         patient_identifier = (
@@ -2257,6 +2265,7 @@ async def upload_genomic_data(
                     "file_paths": result["file_paths"],
                     "pharmcat_absent_to_ref": eff_absent,
                     "pharmcat_unspecified_to_ref": eff_unspec,
+                    "report_cyp2d6_without_copy_number": eff_cyp2d6_without_cn,
                     "file_analysis": {
                         "file_type": file_analysis.file_type.value,
                         "is_compressed": file_analysis.is_compressed,
@@ -2416,6 +2425,9 @@ async def run_demo(
             mtdna_enabled=mtdna_enabled,
             pharmcat_absent_to_ref="false",
             pharmcat_unspecified_to_ref="false",
+            # None: the instance default. Left out of this direct call it would be
+            # FastAPI's Form(None) object, which parses as False.
+            report_cyp2d6_without_copy_number=None,
             db=db,
         )
     finally:

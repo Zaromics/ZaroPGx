@@ -359,6 +359,30 @@ def test_nothing_is_said_where_the_printed_call_is_not_reproduced(tmp_path):
     assert result["counts"]["named"] == 0
 
 
+@pytest.mark.parametrize(
+    "genes", [{"TPMT": TPMT}, {}], ids=["not reproduced", "no definition"]
+)
+def test_a_call_that_was_not_checked_is_not_said_to_have_no_other_reading(
+    tmp_path, genes
+):
+    """NA12878's NAT2 *4/*5 also reads as *1/*16, and the paragraph said its
+    definitions allow no other reading: it names nothing where it cannot reproduce the
+    call, and that was taken for having checked."""
+    path = _digest(tmp_path, genes or {"UGT1A1": UGT1A1})
+    report = _report(_gene("TPMT", TPMT_HETS, ("*2", "*9"), "Poor Metabolizer"))
+    note = phase.coverage_note(phase.annotate_genes([], report, path))
+    assert note and "no other reading" not in note
+
+
+def test_a_call_with_one_heterozygous_position_has_no_other_reading(tmp_path):
+    path = _digest(tmp_path, {"TPMT": TPMT})
+    calls = {18130918: "C/T", 18139228: "T/T"}
+    report = _report(_gene("TPMT", calls, ("*1", "*3B"), "Intermediate Metabolizer"))
+    note = phase.coverage_note(phase.annotate_genes([], report, path))
+    assert "allow no other reading" in note
+    assert note.startswith("<p class='run-provenance'>") and note.endswith(".</p>")
+
+
 def test_nothing_is_said_where_phase_could_not_have_changed_the_call(tmp_path):
     """PharmCAT's own effectivelyPhased: 990 of its 1,159 GeT-RM calls."""
     path = _digest(tmp_path, {"TPMT": TPMT})
@@ -722,7 +746,7 @@ def test_the_paragraph_counts_them_and_says_where_the_definitions_came_from(tmp_
     assert "this report names it beside the call" in note
     assert "only how they are paired" in note
     assert "PharmCAT 3.4.0's, from ClinPGx" in note
-    assert note.endswith(".")
+    assert note.endswith(".</p>")
 
 
 def test_the_paragraph_credits_pharmcat_for_the_ones_it_warned_about(tmp_path):
@@ -1007,3 +1031,417 @@ def test_pharmcats_own_warning_reaches_the_page_beside_the_call(monkeypatch, tmp
         )
     ]
     assert len(summary) == 1, f"the Executive Summary ran to {len(summary)} pages"
+
+
+# --- what the reads show about a pairing -----------------------------------------
+#
+# read_phase.json (docker/pypgx/read_phase.py) already counts the fragments carrying
+# both positions of a pair. The row below is what it wrote for NA12878, a public
+# reference sample: *80 and *28 are 309 bp apart, 6 fragments put them together and 1
+# apart. PharmCAT spells the repeat CAT/CATAT and PyPGx C/CAT: one insertion.
+
+UGT1A1_NEAR = dict(
+    UGT1A1,
+    loci=[
+        {"c": "chr2", "p": 233759924, "r": "rs887829"},
+        {"c": "chr2", "p": 233760233, "r": "rs3064744"},
+    ],
+)
+NEAR_HETS = {233759924: "C/T", 233760233: "CAT/CATAT"}
+STAR80 = "2-233759924-C-T"
+STAR28 = "2-233760233-C-CAT"
+
+
+def _pair(shows, a=STAR80, b=STAR28, gene="UGT1A1") -> dict:
+    cis, trans = {"cis": (6, 1), "trans": (1, 6), None: (1, 1)}[shows]
+    return {
+        "gene": gene,
+        "a": a,
+        "b": b,
+        "distance": 309,
+        "cis": cis,
+        "trans": trans,
+        "shows": shows,
+    }
+
+
+def _reads(*pairs, status="done") -> dict:
+    return {"status": status, "pairs": list(pairs)}
+
+
+def _near_gene(calls=None, printed=("*1", "*80+*28"), phenotype=None, **extra):
+    return _gene(
+        "UGT1A1",
+        calls or NEAR_HETS,
+        printed,
+        phenotype or "Intermediate Metabolizer",
+        definition=UGT1A1_NEAR,
+        **extra,
+    )
+
+
+def _near_row(diplotype="*1/*80+*28", **extra) -> dict:
+    row = {"gene": "UGT1A1", "call_source": "MATCHER", "diplotype": diplotype}
+    row.update(extra)
+    return row
+
+
+def _annotated(tmp_path, reads, gene=None, definition=None, row=None):
+    path = _digest(tmp_path, {"UGT1A1": definition or UGT1A1_NEAR})
+    row = row or _near_row()
+    result = phase.annotate_genes(
+        [row], _report(gene or _near_gene()), path, reads=reads
+    )
+    return row, result
+
+
+AGREES = "Reads agree with this pairing; they rule out *28/*80."
+
+
+def test_reads_that_support_the_printed_pairing_are_said_beside_the_call(tmp_path):
+    row, _ = _annotated(tmp_path, _reads(_pair("cis")))
+    assert row["pharmcat_reads"]["call_note"] == AGREES
+    assert row["pharmcat_reads"]["shows"] == "agrees"
+    # "Pairing not measured" would now be false, so it is not on the row.
+    assert "pharmcat_phase" not in row
+    assert row["diplotype"] == "*1/*80+*28"
+
+
+def test_reads_that_contradict_the_printed_pairing_say_what_they_read(tmp_path):
+    row, _ = _annotated(tmp_path, _reads(_pair("trans")))
+    assert row["pharmcat_reads"]["call_note"] == (
+        "Reads contradict this pairing; they read *28/*80, Indeterminate (see Alerts)."
+    )
+    assert row["pharmcat_reads"]["shows"] == "contradicts"
+    assert "pharmcat_phase" not in row
+    # The note is all that changes: the printed call never does.
+    assert row["diplotype"] == "*1/*80+*28"
+
+
+def test_a_contradicting_reading_with_the_same_phenotype_says_so(tmp_path):
+    same = dict(
+        UGT1A1_NEAR,
+        phenotypes={
+            "*1/*80+*28": "Intermediate Metabolizer",
+            "*28/*80": "Intermediate Metabolizer",
+        },
+    )
+    row, _ = _annotated(tmp_path, _reads(_pair("trans")), definition=same)
+    assert row["pharmcat_reads"]["call_note"] == (
+        "Reads contradict this pairing; they read *28/*80, same phenotype (see Alerts)."
+    )
+
+
+def test_the_reads_answer_is_given_beside_pharmcats_own_warning(tmp_path):
+    """68 of the 82 open pairings are ones PharmCAT warns about itself, NA12878's
+    UGT1A1 among them. Its sentence stays, unabridged, and the reads answer it."""
+    warning = (
+        "The assigned genotype is *1/*80+*28; however, *28/*80 cannot be ruled out "
+        "without phased data."
+    )
+    gene = _near_gene(messages=[{"exception_type": "ambiguity", "message": warning}])
+    row = _near_row(
+        pharmcat_messages=[{"kind": "ambiguity", "paragraphs": [warning]}],
+    )
+    row, result = _annotated(tmp_path, _reads(_pair("cis")), gene=gene, row=row)
+    assert row["pharmcat_ambiguity"]["call_note"] == warning
+    assert row["pharmcat_reads"]["call_note"] == AGREES
+    assert "pharmcat_phase" not in row
+    assert result["counts"]["pharmcat_warned"] == 1
+
+
+@pytest.mark.parametrize(
+    "evidence",
+    [
+        {},  # no read_phase.json: a VCF input, or a run older than the check
+        _reads(_pair("cis"), status="not_run"),
+        _reads(_pair("cis"), status="failed"),
+        _reads(),  # ran, and counted nothing
+        _reads(_pair("cis", gene="CYP2D6")),  # another gene's pair
+        _reads(_pair("cis", a="2-233759000-C-T")),  # another position
+        _reads(_pair("cis", b="2-233760233-CAT-C")),  # another allele there
+        _reads(_pair("cis", a="1-233759924-C-T")),  # another chromosome
+    ],
+)
+def test_without_decisive_reads_about_that_pair_nothing_changes(tmp_path, evidence):
+    row, _ = _annotated(tmp_path, evidence)
+    assert "pharmcat_reads" not in row
+    assert row["pharmcat_phase"]["call_note"] == (
+        "Pairing not measured; the other reading is *28/*80, Indeterminate."
+    )
+    # The same call, with reads that do decide the pair, does get the note.
+    decided, _ = _annotated(tmp_path, _reads(_pair("cis")))
+    assert decided["pharmcat_reads"]["call_note"] == AGREES
+
+
+def test_two_variants_at_one_position_are_not_a_phasing_question(tmp_path):
+    """UGT1A1 *28 and *36 are two alleles of one TA repeat. A sample carrying both has
+    neither reference spelling there, and no row about two variants of that position
+    says anything about which chromosome *80 is on."""
+    repeat = dict(
+        UGT1A1_NEAR,
+        alleles=UGT1A1_NEAR["alleles"] + [{"n": "*36", "s": 1, "w": {"1": "C"}}],
+        phenotypes={},
+    )
+    star36 = "2-233760233-CAT-C"
+    gene = _near_gene(
+        {233759924: "C/T", 233760233: "C/CATAT"}, printed=("*36", "*80+*28")
+    )
+    row = _near_row("*36/*80+*28")
+    row, _ = _annotated(
+        tmp_path,
+        _reads(_pair("trans", a=STAR28, b=star36), _pair("cis", b=STAR28)),
+        gene=gene,
+        definition=repeat,
+        row=row,
+    )
+    assert "pharmcat_reads" not in row
+    assert row["pharmcat_phase"]["call_note"].startswith("Pairing not measured")
+    # A row about two variants of one position does not disturb the pair that is a
+    # question either: the *1/*28 sample is still answered.
+    row, _ = _annotated(
+        tmp_path,
+        _reads(_pair("trans", a=STAR28, b=star36), _pair("cis")),
+        definition=repeat,
+    )
+    assert row["pharmcat_reads"]["call_note"].startswith("Reads agree")
+
+
+# Three heterozygous positions, the third out of any fragment's reach: what the reads
+# say about the first two can leave the printed call open.
+THREE = {
+    "loci": [
+        {"c": "chr8", "p": 1000, "r": None},
+        {"c": "chr8", "p": 1100, "r": None},
+        {"c": "chr8", "p": 9000, "r": None},
+    ],
+    "alleles": [
+        {"n": "*1", "ref": True, "w": {"0": "A", "1": "C", "2": "G"}},
+        {"n": "*2", "w": {"0": "T", "1": "G", "2": "A"}},
+        {"n": "*3", "w": {"0": "T", "1": "C", "2": "G"}},
+        {"n": "*4", "w": {"0": "A", "1": "G", "2": "A"}},
+        {"n": "*5", "w": {"0": "T", "1": "G", "2": "G"}},
+        {"n": "*6", "w": {"0": "A", "1": "C", "2": "A"}},
+        {"n": "*7", "w": {"0": "A", "1": "G", "2": "G"}},
+        {"n": "*8", "w": {"0": "T", "1": "C", "2": "A"}},
+    ],
+}
+THREE_HETS = {1000: "A/T", 1100: "C/G", 9000: "G/A"}
+
+
+def test_a_pair_that_leaves_the_call_open_is_not_an_answer(tmp_path):
+    path = _digest(tmp_path, {"NAT2": THREE})
+    gene = _gene("NAT2", THREE_HETS, ("*1", "*2"), definition=THREE)
+
+    def annotate(*pairs):
+        row = {"gene": "NAT2", "call_source": "MATCHER", "diplotype": "*1/*2"}
+        phase.annotate_genes([row], _report(gene), path, reads=_reads(*pairs))
+        return row
+
+    near = {"gene": "NAT2", "a": "8-1000-A-T", "b": "8-1100-C-G"}
+    # Together: *1/*2, or *5/*6 with the third position the other way round.
+    row = annotate(dict(near, shows="cis"))
+    assert "pharmcat_reads" not in row
+    assert row["pharmcat_phase"]["call_note"] == (
+        "Reads do not settle this pairing; the other reading is *5/*6."
+    )
+    # Apart: neither of the two splits left is *1/*2, so that is an answer.
+    row = annotate(dict(near, shows="trans"))
+    assert row["pharmcat_reads"]["call_note"] == (
+        "Reads contradict this pairing; they read *7/*8 or *3/*4 (see Alerts)."
+    )
+    # One of the splits they allow has no name, so no reading is offered.
+    unnamed = dict(THREE, alleles=THREE["alleles"][:-1])
+    path = _digest(tmp_path, {"NAT2": unnamed})
+    row = annotate(dict(near, shows="trans"))
+    assert (
+        row["pharmcat_reads"]["call_note"]
+        == "Reads contradict this pairing (see Alerts)."
+    )
+
+
+def test_reads_that_disagree_with_each_other_say_nothing(tmp_path):
+    path = _digest(tmp_path, {"NAT2": THREE})
+    gene = _gene("NAT2", THREE_HETS, ("*1", "*2"), definition=THREE)
+    first, second, third = "8-1000-A-T", "8-1100-C-G", "8-9000-G-A"
+    pairs = [
+        {"gene": "NAT2", "a": first, "b": second, "shows": "cis"},
+        {"gene": "NAT2", "a": second, "b": third, "shows": "cis"},
+    ]
+    row = {"gene": "NAT2", "call_source": "MATCHER", "diplotype": "*1/*2"}
+    phase.annotate_genes([row], _report(gene), path, reads=_reads(*pairs))
+    assert row["pharmcat_reads"]["shows"] == "agrees"
+    odd = {"gene": "NAT2", "a": first, "b": third, "shows": "trans"}
+    row = {"gene": "NAT2", "call_source": "MATCHER", "diplotype": "*1/*2"}
+    phase.annotate_genes([row], _report(gene), path, reads=_reads(*pairs, odd))
+    assert "pharmcat_reads" not in row
+
+
+def test_the_reads_note_is_put_beside_the_call_it_is_about_only(tmp_path):
+    row, _ = _annotated(tmp_path, _reads(_pair("cis")), row=_near_row("*28/*80"))
+    assert "pharmcat_reads" not in row
+    # Where PyPGx named different alleles, the reads' answer about the pairing is a
+    # measurement, not a second doubt, and is still given.
+    row = _near_row(caller_disagreement={"call_note": "PyPGx names *1/*6."})
+    row, _ = _annotated(tmp_path, _reads(_pair("cis")), row=row)
+    assert row["pharmcat_reads"]["call_note"] == AGREES
+
+
+def test_the_paragraph_says_what_the_reads_showed(tmp_path):
+    _, result = _annotated(tmp_path, _reads(_pair("cis")))
+    note = phase.coverage_note(result)
+    assert (
+        "This sample's reads, which PharmCAT is not given, agree with the pairing of "
+        "UGT1A1. " in note
+    )
+    # They have settled it, so it is not listed as something reads could settle.
+    assert "could settle" not in note
+    assert "this report names it beside the call" not in note
+    assert "no other reading" not in note
+
+    _, result = _annotated(tmp_path, _reads(_pair("trans")))
+    assert "contradict the pairing of UGT1A1. " in phase.coverage_note(result)
+
+
+def _example_with_near_ugt1a1() -> dict:
+    """The demo report with UGT1A1 rewritten into NA12878's genotypes."""
+    data = json.loads(EXAMPLE_JSON.read_text(encoding="utf-8"))
+    case = _near_gene()
+    for genes in data["genes"].values():
+        if not isinstance(genes, dict) or "UGT1A1" not in genes:
+            continue
+        gene = dict(genes["UGT1A1"])
+        gene.update(
+            variants=case["variants"],
+            sourceDiplotypes=case["sourceDiplotypes"],
+            recommendationDiplotypes=case["sourceDiplotypes"],
+            phased=False,
+            effectivelyPhased=False,
+            callSource="MATCHER",
+            messages=[],
+        )
+        genes["UGT1A1"] = gene
+    return data
+
+
+@pytest.mark.parametrize(
+    "shows, expected",
+    [
+        ("cis", AGREES),
+        (
+            "trans",
+            "Reads contradict this pairing; they read *28/*80, Indeterminate (see Alerts).",
+        ),
+    ],
+)
+def test_the_runs_read_evidence_reaches_the_page_and_the_pdf(
+    monkeypatch, tmp_path, shows, expected
+):
+    """generate_report reads the run's read_phase.json from the report directory."""
+    import app.reports.generator as generator_module
+
+    monkeypatch.setattr(phase, "DIGEST", _digest(tmp_path, {"UGT1A1": UGT1A1_NEAR}))
+    for key in list(generator_module.REPORT_CONFIG):
+        if key.startswith(("write_", "show_")):
+            monkeypatch.setitem(
+                generator_module.REPORT_CONFIG, key, key == "write_html"
+            )
+    out = tmp_path / "report"
+    out.mkdir()
+    (out / "read_phase.json").write_text(
+        json.dumps(_reads(_pair(shows))), encoding="utf-8"
+    )
+    result = generator_module.generate_report(
+        {"data": _example_with_near_ugt1a1()}, str(out), {"id": "p1"}, job_id=None
+    )
+    page = (out / result["html_path"].split("/")[-1]).read_text(encoding="utf-8")
+    assert expected.replace("'", "&#39;") in page
+    assert "Pairing not measured" not in page
+    assert "*1/*80+*28" in page
+    contradicted = shows == "trans"
+    assert ("contradict a pairing PharmCAT chose" in page) == contradicted
+    # The Executive Summary marks the gene, as it does for a PyPGx contradiction.
+    marked = 'title="The reads contradict this pairing: see the notes"' in page
+    assert marked == contradicted
+
+    document, _ = generator_module.render_pdf_document(page)
+    squeezed = "".join(
+        "".join((getattr(box, "text", "") or "").split())
+        for pdf_page in document.pages
+        for box in pdf_page._page_box.descendants()
+    )
+    assert "".join(expected.split()) in squeezed
+
+
+def test_a_pair_the_reads_counted_but_could_not_settle_is_not_called_unmeasured(
+    tmp_path,
+):
+    """ "Not measured" would be false, and so would "reads could settle it"."""
+    row, result = _annotated(tmp_path, _reads(_pair(None)))
+    assert row["pharmcat_phase"]["call_note"] == (
+        "Reads do not settle this pairing; the other reading is *28/*80, Indeterminate."
+    )
+    assert "could settle" not in phase.coverage_note(result)
+    # With no reads at all, they still could.
+    _, unread = _annotated(tmp_path, {})
+    assert "could settle" in phase.coverage_note(unread)
+
+
+def test_a_contradiction_between_two_readings_gives_each_phenotype(tmp_path):
+    two = dict(
+        THREE,
+        phenotypes={
+            "*1/*2": "Intermediate Acetylator",
+            "*7/*8": "Slow Acetylator",
+            "*3/*4": "Rapid Acetylator",
+        },
+    )
+    path = _digest(tmp_path, {"NAT2": two})
+    gene = _gene(
+        "NAT2", THREE_HETS, ("*1", "*2"), "Intermediate Acetylator", definition=two
+    )
+    pair = {"gene": "NAT2", "a": "8-1000-A-T", "b": "8-1100-C-G", "shows": "trans"}
+    row = {"gene": "NAT2", "call_source": "MATCHER", "diplotype": "*1/*2"}
+    phase.annotate_genes([row], _report(gene), path, reads=_reads(pair))
+    assert row["pharmcat_reads"]["call_note"] == (
+        "Reads contradict this pairing; they read *7/*8, Slow Acetylator, or *3/*4, "
+        "Rapid Acetylator (see Alerts)."
+    )
+
+
+def test_only_a_contradiction_is_alerted(tmp_path):
+    _, agreed = _annotated(tmp_path, _reads(_pair("cis")))
+    assert phase.alert(agreed) is None
+    row, contradicted = _annotated(tmp_path, _reads(_pair("trans")))
+    alert = phase.alert(contradicted)
+    assert "UGT1A1" in alert and "*28/*80" in alert
+    assert "contradict a pairing PharmCAT chose" in alert
+    assert "*1/*80+*28" in alert
+    note = row["pharmcat_reads"]["summary_note"]
+    assert "*28/*80" in note and "See Alerts and Warnings." in note
+
+
+def test_several_other_readings_are_counted_in_a_sentence(tmp_path):
+    """ "the other reading is 3 other readings" said nothing."""
+    path = _digest(tmp_path, {"NAT2": THREE})
+    gene = _gene("NAT2", THREE_HETS, ("*1", "*2"), definition=THREE)
+    row = {"gene": "NAT2", "call_source": "MATCHER", "diplotype": "*1/*2"}
+    phase.annotate_genes([row], _report(gene), path)
+    assert row["pharmcat_phase"]["call_note"] == (
+        "Pairing not measured; 3 other readings are possible."
+    )
+
+
+def test_a_call_the_report_does_not_print_is_not_counted_in_the_paragraph(tmp_path):
+    """A withheld gene's warning is dropped with its call, and the paragraph went on
+    saying PharmCAT names the other reading "in its own words"."""
+    warning = (
+        "The assigned genotype is *1/*80+*28; however, *28/*80 cannot be ruled out."
+    )
+    gene = _near_gene(messages=[{"exception_type": "ambiguity", "message": warning}])
+    path = _digest(tmp_path, {"UGT1A1": UGT1A1_NEAR})
+    row = _near_row(diplotype="")
+    result = phase.annotate_genes([row], _report(gene), path)
+    assert phase.coverage_note(result) is None
+    result = phase.annotate_genes([_near_row()], _report(gene), path)
+    assert "in its own words" in phase.coverage_note(result)

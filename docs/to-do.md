@@ -461,11 +461,16 @@ Open:
   drift. Reading the primaries paid for itself twice: a secondary summary had omitted
   CYP2D6 `*41`, and NUDT15's Tier 1 is `*3` alone where `*2` is the better-known name
   and is Tier 2.
-- **CYP2D6 adequacy does not cover copy number.** AMP's CYP2D6 Tier 1 also requires
-  interrogating gene duplications/multiplications, which is not an allele in
-  `uncalledHaplotypes` and cannot be judged from it. "Adequate" for CYP2D6 therefore
-  means its SNV alleles only; `app/reports/copy_number.py` carries the rest, and the two
-  statements must stay separate.
+- [DONE Dec 2026, feat/cyp2d6-copy-number-gate] **CYP2D6 adequacy now covers copy
+  number.** AMP's CYP2D6 Tier 1 also requires duplications to be interrogated, which
+  `uncalledHaplotypes` cannot show, so `app/reports/cyp2d6_copy_number_gate.py`
+  withholds the verdict where PyPGx's copy-number models did not run: every VCF, gVCF,
+  panel and chip report, and an alignment too thin to measure. A call from small variants
+  alone is in the wrong activity-score band for about 1 person in 9 (CPIC's frequency
+  and activity tables). Gating only where copy number could change the band was rejected:
+  it could in 93.5% of the diplotypes callable that way. A call made elsewhere and given
+  to ZaroPGx is unaffected, and `REPORT_CYP2D6_WITHOUT_COPY_NUMBER` keeps the call, with
+  the rate stated. Ships in 0.4.9.
 - **TPMT/NUDT15: the Tier 1 set stands; PharmCAT's TPMT phenotypes lag CPIC.** The 2025
   CPIC thiopurine update (published Jan 2026) revises allele function and dosing, not
   AMP's allele selection, and AMP has published nothing newer than its 2022 report.
@@ -691,12 +696,13 @@ Open:
   phenotype implications in `derivedFrom` rather than repeating them as the IG's examples
   do (decided Oct 2026). Open: codes for G6PD's terms and the hedged calls, if LOINC or the
   IG adds them.
-- Medication recommendations carry no code: the profile's codes (LOINC LL4049-4: consider
-  an alternative, decrease dose, ...) would have to be chosen from each guideline's text.
-  No structured source exists to take them from: CPIC's API carries per-recommendation
-  flags (`dosinginformation`, `alternatedrugavailable`, `otherprescribingguidance`), but
-  all three are false on every one of its 2,159 recommendations (checked 2026-12-14),
-  including the 1,178 whose text says to avoid the drug or consider an alternative.
+- [DONE Dec 2026, feat/fhir-medication-recommendation-codes] A medication Task
+  carries ClinPGx's three prescribing tags as inputs, and a LOINC `Task.code` only
+  where a reviewed row in `config/medication_recommendation_codes.json` matches the
+  recommendation sentence; one whose every gene was withheld stays uncoded. CPIC's
+  API flags are not the source: they were false on all 2,159 recommendations
+  (checked 2026-12-14), including the 1,178 whose text says to avoid the drug or
+  consider an alternative.
 - [DONE Nov 2026, feat/fhir-rxnorm-drugs] Drugs carry RxNorm codes
   (`config/rxnorm_drugs.json`); rebuild it with `scripts/build_rxnorm_drugs.py` on every
   PharmCAT bump.

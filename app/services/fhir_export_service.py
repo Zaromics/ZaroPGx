@@ -20,7 +20,13 @@ from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
+from app.reports import stored_data
 from app.reports.actionable import actionable_genes
+from app.reports.withheld import called_genes
+from app.reports.withheld import gene_symbols as withheld_symbols
+from app.reports.withheld import note_for
+from app.reports.withheld import notes as withheld_notes
+from app.reports.withheld import reasons as withheld_reasons
 from app.services.fhir import (
     input_method,
     report_data,
@@ -28,9 +34,41 @@ from app.services.fhir import (
     terminology,
     xml_format,
 )
+from app.services.fhir.recommendation_codes import code_for
 from app.services.pharmcat_data_service import PharmCATDataService
 
 logger = logging.getLogger(__name__)
+
+
+def _every_gene_withheld(
+    recommendation: Dict[str, Any],
+    drug_genes: Optional[List[Any]],
+    withheld_genes: set,
+) -> bool:
+    """True when every gene this recommendation rests on had its verdict withheld.
+
+    The same rule as the report: one gene that still has a call keeps the guidance.
+    A recommendation that names no gene is not treated as withheld.
+    """
+    genes = recommendation.get("recommendation_genes") or drug_genes or []
+    if isinstance(genes, str):
+        genes = [genes]
+    symbols = {
+        str(gene or "").strip().upper() for gene in genes if str(gene or "").strip()
+    }
+    return bool(symbols) and symbols <= withheld_genes
+
+
+#: ClinPGx's prescribing tags: the recommendation's key, the tag code, its display.
+_PRESCRIBING_TAGS = (
+    ("alternate_drug", "alternate-drug", "ClinPGx tag: alternate drug"),
+    ("dosing_information", "dosing-information", "ClinPGx tag: dosing information"),
+    (
+        "other_prescribing_guidance",
+        "other-prescribing-guidance",
+        "ClinPGx tag: other prescribing guidance",
+    ),
+)
 
 _TRUTHY = frozenset({"1", "true", "yes", "on"})
 
@@ -684,9 +722,25 @@ class FHIRExportService:
                     }
                 )
 
+        # Genes whose verdict the Tier 1 gate withheld. The report marks the
+        # template rows; the FHIR export is built from these gene rows.
+        withheld_genes = {
+            str(gene.get("gene") or "").strip().upper()
+            for gene in pharmcat_data.get("genes", [])
+            if isinstance(gene, dict) and gene.get("tier1_withheld")
+        }
+        withheld_genes.discard("")
+
         # Create Therapeutic Implications and Medication Recommendations
         if include_recommendations:
             drug_recommendations = pharmcat_data.get("drugRecommendations", [])
+            # Advice resting on a gene a gate withheld says so, as the report's card
+            # does (app/reports/withheld.card_standing).
+            stored_data.stamp(
+                drug_recommendations,
+                withheld_reasons(pharmcat_data.get("genes", [])),
+                called_genes(pharmcat_data.get("genes", [])),
+            )
             for drug_rec in drug_recommendations:
                 # A row that names no gene and no recommendation states nothing a
                 # therapeutic implication could say: the IG requires the genotype it
@@ -711,6 +765,12 @@ class FHIRExportService:
                     run_id=run_id,
                     resource_id=implication_id,
                 )
+                # Advice on a withheld gene says so, as the report's card does. The
+                # implication's text is the first recommendation's.
+                first = (drug_rec.get("recommendations") or [{}])[0]
+                note = note_for(first.get("withheld_standing"))
+                if note:
+                    implication_obs.setdefault("note", []).append({"text": note})
                 entries.append(
                     {
                         "fullUrl": f"urn:uuid:{implication_obs['id']}",
@@ -737,6 +797,8 @@ class FHIRExportService:
                             "medication-recommendation", implication_id, index
                         ),
                         drug_id=drug_rec.get("drugId"),
+                        drug_genes=drug_rec.get("genes"),
+                        withheld_genes=withheld_genes,
                     )
                     entries.append(
                         {
@@ -744,6 +806,9 @@ class FHIRExportService:
                             "resource": med_task,
                         }
                     )
+                    note = note_for(rec.get("withheld_standing"))
+                    if note:
+                        med_task["note"] = [{"text": note}]
                     task_references.append(
                         {
                             "reference": f"urn:uuid:{med_task['id']}",
@@ -985,33 +1050,16 @@ class FHIRExportService:
                 }
             ]
 
-        # Why the AMP/CAP Tier 1 gate emptied this gene's verdict
-        # (app/reports/tier1_gate.py). Without it the observation says only
-        # "Unknown", which a receiving system cannot tell from a gene a tool tested
-        # and could not call -- and the two mean different things to whoever reads
-        # it next: this one says the assay did not cover what a clinical test for
-        # this gene must cover, so a proper genotyping test would still be
-        # informative. The report says it on the page; this says it in the bundle.
-        # The alleles, as the page names them; not the citation, which the page
-        # does not print either.
-        withheld = gene_data.get("tier1_withheld")
-        if isinstance(withheld, dict):
-            missing = [
-                _text(name) for name in withheld.get("missing") or [] if _text(name)
-            ]
-            if missing:
-                observation.setdefault("note", []).append(
-                    {
-                        "text": (
-                            "No genotype is reported: this run could not assess "
-                            + ", ".join(missing)
-                            + ", which the AMP/CAP minimum allele set for this gene "
-                            "includes. A reference result would rest on positions the "
-                            "data does not cover, which reads as a normal result "
-                            "rather than as an untested one."
-                        )
-                    }
-                )
+        # Why a gate withheld this gene, in the gate's own words
+        # (app/reports/withheld.py). Without it the observation says only "Unknown".
+        for withheld_note in withheld_notes(gene_data):
+            observation.setdefault("note", []).append({"text": withheld_note})
+
+        # CYP2D6 shown without its copy number, by configuration
+        # (app/reports/cyp2d6_copy_number_gate.py).
+        override = gene_data.get("copy_number_override")
+        if isinstance(override, dict) and override.get("fhir_note"):
+            observation.setdefault("note", []).append({"text": override["fhir_note"]})
 
         # A variant no allele definition lists, predicted to stop or damage the
         # protein (app/reports/unlisted.py): the genotype does not account for it.
@@ -1684,6 +1732,8 @@ class FHIRExportService:
         run_id: str,
         resource_id: Optional[str] = None,
         drug_id: Optional[str] = None,
+        drug_genes: Optional[List[Any]] = None,
+        withheld_genes: Optional[set] = None,
     ) -> Dict[str, Any]:
         """
         Create a FHIR Task for medication recommendation.
@@ -1698,11 +1748,9 @@ class FHIRExportService:
         )
         classification = _text(recommendation.get("classification"))
 
-        # No Task.code: the profile binds it (required) to LOINC's medication
-        # usage suggestions (LL4049-4: consider alternative, decrease dose, ...).
-        # Choosing one would be reading the guideline's text; it said
-        # "Recommendation for <drug>" in a code system with no such code. The
-        # drug is the medication-assessed input, the guidance the description.
+        # The profile requires Task.code from LOINC's medication usage suggestions
+        # (LL4049-4). It is set only for a reviewed sentence (code_for): choosing one
+        # by reading the guideline's text would invent it.
         task = {
             "resourceType": "Task",
             "id": task_id,
@@ -1744,6 +1792,49 @@ class FHIRExportService:
                     },
                 }
             )
+
+        # All three tags or none; a missing one is not read as false.
+        if all(
+            isinstance(recommendation.get(key), bool) for key, _, _ in _PRESCRIBING_TAGS
+        ):
+            for key, code, display in _PRESCRIBING_TAGS:
+                task["input"].append(
+                    {
+                        "type": {
+                            "coding": [
+                                {
+                                    "system": terminology.CLINPGX_PRESCRIBING_TAG,
+                                    "code": code,
+                                    "display": display,
+                                }
+                            ]
+                        },
+                        "valueBoolean": recommendation[key],
+                    }
+                )
+
+        # A reviewed sentence is not a call: no code where every gene behind it was
+        # withheld.
+        call_withheld = _every_gene_withheld(
+            recommendation, drug_genes, withheld_genes or set()
+        )
+        try:
+            coded = None if call_withheld else code_for(rec_text)
+        except ValueError as exc:
+            logger.warning(
+                f"No medication recommendation code on the Task for {rec_text!r}: {exc}"
+            )
+            coded = None
+        if coded is not None:
+            task["code"] = {
+                "coding": [
+                    {
+                        "system": terminology.LOINC,
+                        "code": coded["code"],
+                        "display": coded["display"],
+                    }
+                ]
+            }
 
         return task
 
@@ -1890,7 +1981,10 @@ class FHIRExportService:
         # counted off the recommendations this bundle is built from, whichever lane
         # built them: the JSON lane's data has no actionable_findings and read 0.
         actionable_count = len(
-            actionable_genes(pharmcat_data.get("drugRecommendations"))
+            actionable_genes(
+                pharmcat_data.get("drugRecommendations"),
+                withheld_symbols(pharmcat_data.get("genes", [])),
+            )
         )
 
         report = {

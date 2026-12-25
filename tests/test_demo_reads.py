@@ -179,6 +179,14 @@ def test_the_demo_is_analysed_as_an_upload_of_its_files(demo, monkeypatch):
     assert seen["metadata"]["pharmcat_unspecified_to_ref"] is False
 
 
+def test_the_demo_follows_the_cyp2d6_default(demo, monkeypatch):
+    monkeypatch.setenv("REPORT_CYP2D6_WITHOUT_COPY_NUMBER", "true")
+    response, seen = demo()
+
+    assert response.status_code == 200, response.text
+    assert seen["metadata"]["report_cyp2d6_without_copy_number"] is True
+
+
 def test_a_missing_demo_is_said_plainly(demo, monkeypatch, tmp_path):
     from app.api.routes import upload_router
 
