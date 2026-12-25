@@ -7,6 +7,7 @@ following the HL7 Genomics Reporting Implementation Guide.
 Reference: https://build.fhir.org/ig/HL7/genomics-reporting/pharmacogenomics.html
 """
 
+import html
 import json
 import logging
 import math
@@ -92,6 +93,12 @@ def _text(value: Any) -> Optional[str]:
         return None
     text = str(value).strip()
     return text or None
+
+
+def _guidance_text(value: Any) -> Optional[str]:
+    """PharmCAT's guidance as the plain string FHIR takes: its report JSON keeps HTML
+    entities (&quot;, &lt;) for the HTML report."""
+    return _text(html.unescape(value) if isinstance(value, str) else value)
 
 
 class FHIRExportService:
@@ -1558,7 +1565,8 @@ class FHIRExportService:
         # Get the first recommendation for the main implication
         primary_rec = recommendations[0] if recommendations else {}
         recommendation_text = (
-            _text(primary_rec.get("recommendation")) or "See report for details"
+            _guidance_text(primary_rec.get("recommendation"))
+            or "See report for details"
         )
         guideline_source = _text(primary_rec.get("guideline_source")) or ""
 
@@ -1685,7 +1693,8 @@ class FHIRExportService:
         task_id = resource_id or str(uuid.uuid4())
         drug_name = _text(drug_name) or "Unknown"
         rec_text = (
-            _text(recommendation.get("recommendation")) or "See report for details"
+            _guidance_text(recommendation.get("recommendation"))
+            or "See report for details"
         )
         classification = _text(recommendation.get("classification"))
 

@@ -394,3 +394,35 @@ def test_the_generator_keeps_it_with_fhir_export_off_too(monkeypatch, tmp_path):
     assert [g["gene"] for g in record["data"]["genes"]] == [
         g["gene"] for g in result["processed_data"]["genes"]
     ]
+
+
+def test_guidance_reaches_the_bundle_as_plain_text(client, db_session, reports):
+    """PharmCAT's report JSON keeps HTML entities in its guidance, for the HTML report.
+    A FHIR string is plain text, and the bundle carried `&quot;` and `&lt;` as written.
+    """
+    data = _report_data()
+    data["drugRecommendations"] = [
+        {
+            "drug": "tetrabenazine",
+            "genes": ["CYP2D6"],
+            "recommendations": [
+                {
+                    "recommendation": "The label states: &quot;doses &gt; 50 mg&quot; "
+                    "need genotyping under age &lt; 18.",
+                    "classification": "Moderate",
+                }
+            ],
+        }
+    ]
+    bundle = _report_time_bundle(db_session, _job(db_session), data)
+
+    expected = 'The label states: "doses > 50 mg" need genotyping under age < 18.'
+    tasks = _profiles(bundle, "medication-recommendation")
+    assert [task["description"] for task in tasks] == [expected]
+    sent = [
+        component["valueString"]
+        for observation in _profiles(bundle, "therapeutic-implication")
+        for component in observation.get("component", [])
+        if "valueString" in component
+    ]
+    assert expected in sent
