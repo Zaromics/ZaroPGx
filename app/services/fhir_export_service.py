@@ -682,14 +682,13 @@ class FHIRExportService:
                     }
                 )
 
-        # Advice resting only on genes a gate withheld says so, as the report's card
-        # does (app/reports/withheld.py).
-        why_withheld = withheld_reasons(pharmcat_data.get("genes", []))
-        called = called_genes(pharmcat_data.get("genes", []))
-
         # Create Therapeutic Implications and Medication Recommendations
         if include_recommendations:
             drug_recommendations = pharmcat_data.get("drugRecommendations", [])
+            # Advice resting on a gene a gate withheld says so, as the report's card
+            # does (app/reports/withheld.py).
+            why_withheld = withheld_reasons(pharmcat_data.get("genes", []))
+            called = called_genes(pharmcat_data.get("genes", []))
             for drug_rec in drug_recommendations:
                 # A row that names no gene and no recommendation states nothing a
                 # therapeutic implication could say: the IG requires the genotype it
@@ -751,6 +750,12 @@ class FHIRExportService:
                         ),
                         drug_id=drug_rec.get("drugId"),
                     )
+                    entries.append(
+                        {
+                            "fullUrl": f"urn:uuid:{med_task['id']}",
+                            "resource": med_task,
+                        }
+                    )
                     note = guidance_note(
                         rec.get("recommendation_genes") or drug_rec.get("genes"),
                         why_withheld,
@@ -758,12 +763,6 @@ class FHIRExportService:
                     )
                     if note:
                         med_task["note"] = [{"text": note}]
-                    entries.append(
-                        {
-                            "fullUrl": f"urn:uuid:{med_task['id']}",
-                            "resource": med_task,
-                        }
-                    )
                     task_references.append(
                         {
                             "reference": f"urn:uuid:{med_task['id']}",
