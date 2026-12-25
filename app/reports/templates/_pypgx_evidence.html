@@ -34,6 +34,12 @@
 {%- elif d.pharmcat_phase and d.diplotype is a_call %}
 <div class="call-note read-phase-note">{{ d.pharmcat_phase.call_note }}</div>
 {%- endif %}
+{#- What the run's reads show about that pairing, where they decide it
+    (read_phase.json): after PharmCAT's warning, and in place of this report's "not
+    measured". Marked only where they contradict the call. #}
+{%- if d.pharmcat_reads and d.diplotype is a_call %}
+<div class="call-note read-phase-note">{% if d.pharmcat_reads.shows == "contradicts" %}{{ CAUTION }} {% endif %}{{ d.pharmcat_reads.call_note }}</div>
+{%- endif %}
 {#- A call on a gene with SV-defined alleles made without copy number
     (app/reports/copy_number.py): what it cannot show, marked. A call whose copy
     number PyPGx measured is not: its note (CYP2B6 *30) is plain. #}

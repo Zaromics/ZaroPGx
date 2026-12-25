@@ -4831,7 +4831,7 @@ def generate_report(
     # attach_pharmcat_messages above, which is what puts those messages on the rows.
     try:
         _pharmcat_phase = pharmcat_phase.annotate_genes(
-            data.get("genes", []), pharmcat_report
+            data.get("genes", []), pharmcat_report, reads=read_phase_result
         )
     except Exception as e:  # naming an alternative must not cost the report
         logger.warning("PharmCAT arrangements not read: %s", e, exc_info=True)

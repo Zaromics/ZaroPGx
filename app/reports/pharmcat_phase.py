@@ -32,6 +32,19 @@ PharmCAT's call for, PyPGx's arrangement is not the printed one". This is that g
 it is the larger half: CYP2C19, CYP2B6, DPYD, SLCO1B1, TPMT and UGT1A1 are all PharmCAT's
 to call.
 
+What the reads show
+-------------------
+
+An alignment run already holds read evidence: ``read_phase.json``, the fragments counted
+by ``docker/pypgx/read_phase.py`` over pairs of positions PyPGx defines its alleles at.
+Where one of those pairs is two of this call's heterozygous positions, and the lane's own
+thresholds say it is decided, the arrangements the reads rule out are dropped. Every one
+left being the printed call, the reads agree with it; none being it, they contradict it;
+a mix is no answer. That is said beside the call, PharmCAT's own warning or not -- the
+reads answer the question the warning asks -- and the printed call is left alone. A
+position is matched only where PharmCAT read its reference allele and that one variant:
+two variants at one position (UGT1A1 ``*28`` with ``*36``) are not a phasing question.
+
 How a chromosome is named
 -------------------------
 
@@ -60,37 +73,48 @@ alternative to the wrong thing.
 
 Of the 82 readings it can name, 42 would be a different phenotype -- UGT1A1 25, SLCO1B1 9,
 TPMT 4, NAT2 2, CYP2B6 1, NUDT15 1 -- and 42 rest on two positions within one sequencing
-fragment, so reads could settle them. That is the next piece of work and not this one:
-``docker/pypgx/read_phase.py`` already counts the fragments spanning a pair for the calls
-PyPGx makes, and PharmCAT's positions are in the same alignment.
+fragment, so reads could settle them. The lane counts only the positions PyPGx's own table
+lists, so a pair outside it stays unread.
 
 Which channel
 -------------
 
-A note beside the call, and a Methodology paragraph counting them. Not an alert: nothing
-here contradicts anything, which is the distinction Alerts and Warnings carries (see
-``generator.py``'s channel docstring and ``read_phase.annotate_open``, which also writes
-only a call note). The call note names the alternative and its phenotype where that
-differs; the paragraph carries the reassurance that which alleles were found is not in
-question, only how they are paired.
+A note beside the call, and a Methodology paragraph counting them. Not an alert: a
+definition's other reading contradicts nothing, which is the distinction Alerts and
+Warnings carries (see ``generator.py``'s channel docstring and
+``read_phase.annotate_open``, which also writes only a call note). Reads that contradict
+a call are a note here too, marked, and nothing more. The call note names the
+alternative and its phenotype where that differs; the paragraph carries the reassurance
+that which alleles were found is not in question, only how they are paired.
 
-One slot, two possible authors. A call whose pairing is in question carries exactly one
-line: PharmCAT's own sentence where PharmCAT raised one (68 of the 82), this module's
-where it did not (14). Both render through ``call_notes`` in
+One slot, two possible authors. A call whose pairing is in question carries one line
+about the question: PharmCAT's own sentence where PharmCAT raised one (68 of the 82),
+this module's where it did not (14). Both render through ``call_notes`` in
 ``templates/_pypgx_evidence.html``; PharmCAT's is prefixed with its name, because beside
 the call is where this report speaks in its own voice and a quotation there has to say
 whose it is. ``templates/_pharmcat_messages.html`` skips what was placed, so the list
-under the gene table does not repeat it.
+under the gene table does not repeat it. Where the reads decide the pairing, their line
+takes this report's place, and follows PharmCAT's where PharmCAT wrote one.
 """
 
 from __future__ import annotations
 
 import gzip
+import html
 import json
 import logging
 import os
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import (
+    Any,
+    Dict,
+    Iterator,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+)
 
 from app.pharmcat.pharmcat_messages import is_ambiguity
 from app.pharmcat.report_json import iter_gene_blocks
@@ -109,7 +133,7 @@ FORMAT = 1
 
 #: bp apart within which one 2x150 fragment can carry both positions, as
 #: ``docker/pypgx/read_phase.py`` counts them. Only used to say whether reads could ever
-#: settle an arrangement -- nothing here reads any.
+#: settle an arrangement; what reads did show comes from that lane's own verdict.
 REACH = 1000
 
 #: 2^(n-1) arrangements are enumerated, so this is 32 for a gene with six heterozygous
@@ -293,6 +317,52 @@ def _chromosome(
     return out
 
 
+def _heterozygous(
+    definition: Definition, read: Mapping[Locus, List[str]]
+) -> List[Locus]:
+    """The positions whose two bases differ, which are the ones there is a choice about."""
+    return [locus for locus in definition.loci if len(set(read.get(locus) or [])) == 2]
+
+
+def _splits(
+    read: Mapping[Locus, List[str]], hets: Sequence[Locus]
+) -> Iterator[Tuple[Dict[Locus, str], Dict[Locus, str]]]:
+    """Each way the heterozygous positions split over two chromosomes: what one
+    carries at each position, and what the other does."""
+    first, rest = hets[0], hets[1:]
+    for mask in range(1 << len(rest)):
+        one = {first: read[first][0]}
+        for index, locus in enumerate(rest):
+            one[locus] = read[locus][mask >> index & 1]
+        other = {
+            locus: next(base for base in read[locus] if base != carried)
+            for locus, carried in one.items()
+        }
+        yield one, other
+
+
+def _named(
+    definition: Definition,
+    read: Mapping[Locus, List[str]],
+    one: Mapping[Locus, str],
+    other: Mapping[Locus, str],
+) -> Optional[Dict[str, Any]]:
+    """The diplotype one split is called, or None where a chromosome has no name."""
+    left, left_score = definition.name(_chromosome(definition, read, one))
+    right, right_score = definition.name(_chromosome(definition, read, other))
+    if left is None or right is None:
+        return None
+    first_name, second_name = sorted(
+        (left, right), key=lambda allele: definition.order.get(allele, 0)
+    )
+    return {
+        "names": frozenset({left, right}),
+        "shown": f"{first_name}/{second_name}",
+        "score": left_score + right_score,
+        "phenotype": definition.phenotype(left, right),
+    }
+
+
 def arrangements(
     definition: Definition, gene: Mapping[str, Any]
 ) -> Tuple[List[Dict[str, Any]], List[Locus]]:
@@ -302,35 +372,120 @@ def arrangements(
     diplotype PharmCAT would have considered -- and the heterozygous positions.
     """
     read = read_bases(gene)
-    hets = [locus for locus in definition.loci if len(set(read.get(locus) or [])) == 2]
+    hets = _heterozygous(definition, read)
     if not hets or len(hets) > MAX_HETS:
         return [], hets
-    first, rest = hets[0], hets[1:]
-    found: List[Dict[str, Any]] = []
-    for mask in range(1 << len(rest)):
-        assignment = {first: read[first][0]}
-        for index, locus in enumerate(rest):
-            assignment[locus] = read[locus][mask >> index & 1]
-        other = {
-            locus: next(base for base in read[locus] if base != carried)
-            for locus, carried in assignment.items()
-        }
-        left, left_score = definition.name(_chromosome(definition, read, assignment))
-        right, right_score = definition.name(_chromosome(definition, read, other))
-        if left is None or right is None:
+    found = [_named(definition, read, one, other) for one, other in _splits(read, hets)]
+    return [entry for entry in found if entry is not None], hets
+
+
+def _contig(name: Any) -> str:
+    """A chromosome without UCSC's prefix, which read_phase.json's names leave off."""
+    text = str(name)
+    return text[3:] if text.startswith("chr") else text
+
+
+def _minimal(reference: str, alternate: str) -> Tuple[str, str]:
+    """One variant however long it is spelled: the tail the two share is trimmed.
+    PharmCAT writes UGT1A1 *28 as CAT to CATAT, PyPGx as C to CAT."""
+    while len(reference) > 1 and len(alternate) > 1 and reference[-1] == alternate[-1]:
+        reference, alternate = reference[:-1], alternate[:-1]
+    return reference, alternate
+
+
+def _carried(
+    variant: Any,
+    read: Mapping[Locus, List[str]],
+    hets: Sequence[Locus],
+    references: Mapping[Locus, Any],
+) -> Optional[Tuple[Locus, str]]:
+    """(position, the base PharmCAT read there) for a variant as read_phase.json names
+    one ("2-233760233-C-CAT"), or None.
+
+    Only where the two bases read there are the reference allele and this variant. The
+    reference matters: CAT/CATAT holds the two sequences of the *36 deletion too, and a
+    position carrying two variants stands for neither.
+    """
+    parts = str(variant).split("-")
+    if len(parts) != 4:
+        return None
+    contig, position, ref, alt = parts
+    for locus in hets:
+        if _contig(locus[0]) != _contig(contig) or str(locus[1]) != position:
             continue
-        first_name, second_name = sorted(
-            (left, right), key=lambda allele: definition.order.get(allele, 0)
+        reference = references.get(locus)
+        if reference not in read[locus]:
+            return None
+        base = next(base for base in read[locus] if base != reference)
+        if _minimal(reference, base) == _minimal(ref, alt):
+            return locus, base
+    return None
+
+
+def _shown_by_reads(
+    definition: Definition,
+    gene: Mapping[str, Any],
+    symbol: str,
+    printed: frozenset,
+    reads: Optional[Mapping[str, Any]],
+) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
+    """What the run's reads show about one call's pairing: ("agrees", []) where every
+    split they allow is the printed call, ("contradicts", what they read) where none is.
+
+    None where read_phase.json says nothing decisive about it: the check did not run,
+    counted no pair of this call's positions, could not decide the pair (its own
+    thresholds: "shows" is empty), or left the printed call among other readings. What
+    they read is empty where a split they allow has no name.
+    """
+    if not reads or reads.get("status") != "done":
+        return None
+    read = read_bases(gene)
+    hets = _heterozygous(definition, read)
+    references = {
+        (variant.get("chromosome"), variant.get("position")): (
+            variant.get("referenceAllele") or variant.get("wildtypeAllele")
         )
-        found.append(
-            {
-                "names": frozenset({left, right}),
-                "shown": f"{first_name}/{second_name}",
-                "score": left_score + right_score,
-                "phenotype": definition.phenotype(left, right),
-            }
+        for variant in gene.get("variants") or []
+        if isinstance(variant, Mapping)
+    }
+    decided = []
+    for row in reads.get("pairs") or []:
+        if (
+            not isinstance(row, Mapping)
+            or row.get("shows") not in ("cis", "trans")
+            or str(row.get("gene") or "").upper() != symbol.upper()
+        ):
+            continue
+        first = _carried(row.get("a"), read, hets, references)
+        second = _carried(row.get("b"), read, hets, references)
+        if first and second and first[0] != second[0]:
+            decided.append((first, second, row["shows"] == "cis"))
+    if not decided:
+        return None
+    allowed = [
+        _named(definition, read, one, other)
+        for one, other in _splits(read, hets)
+        if all(
+            ((one[a] == x) == (one[b] == y)) == cis for (a, x), (b, y), cis in decided
         )
-    return found, hets
+    ]
+    if not allowed:  # the pairs disagree among themselves
+        return None
+    is_printed = [entry is not None and entry["names"] == printed for entry in allowed]
+    if all(is_printed):
+        return "agrees", []
+    if any(is_printed):
+        return None
+    if any(entry is None for entry in allowed):
+        return "contradicts", []
+    readings = {
+        entry["names"]: {
+            "diplotype": entry["shown"],
+            "phenotype": entry["phenotype"],
+        }
+        for entry in allowed
+    }
+    return "contradicts", list(readings.values())
 
 
 def pharmcat_warned(gene: Mapping[str, Any]) -> bool:
@@ -375,12 +530,16 @@ def _printed(gene: Mapping[str, Any]) -> Optional[Tuple[str, str, Optional[str]]
 
 
 def unmeasured(
-    report: Optional[Mapping[str, Any]], path: Optional[Path] = None
+    report: Optional[Mapping[str, Any]],
+    path: Optional[Path] = None,
+    reads: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Every call PharmCAT made that rests on an arrangement nothing measured.
+    """Every call PharmCAT made that rests on an arrangement the file did not settle.
 
-    ``{"status": ..., "genes": {gene: finding}, "counts": {...}}``. "none" where no
-    definitions have been published or the report carries no genes of PharmCAT's own.
+    ``{"status": ..., "genes": {gene: finding}, "reads": {gene: verdict}, "counts":
+    {...}}``. "genes" leaves out what PharmCAT warned about itself; "reads" does not,
+    and holds the calls the run's read_phase.json decides. "none" where no definitions
+    have been published or the report carries no genes of PharmCAT's own.
     """
     genes = (report or {}).get("genes")
     if not isinstance(genes, Mapping):
@@ -391,6 +550,7 @@ def unmeasured(
     definitions = published.get("genes") or {}
     cache: Dict[str, Optional[Definition]] = {}
     found: Dict[str, Any] = {}
+    verdicts: Dict[str, Any] = {}
     counts = {
         "calls": 0,
         "unphased": 0,
@@ -416,11 +576,12 @@ def unmeasured(
         if gene.get("phased") or gene.get("effectivelyPhased"):
             continue
         counts["unphased"] += 1
-        if pharmcat_warned(gene):
-            # PharmCAT has already named the other reading, and the report prints its
-            # messages under the call. 68 of the 82 in the GeT-RM set.
+        # PharmCAT has already named the other reading there, and the report prints
+        # its messages under the call: 68 of the 82 in the GeT-RM set. Only what the
+        # reads show is left to say.
+        warned = pharmcat_warned(gene)
+        if warned:
             counts["pharmcat_warned"] += 1
-            continue
         if symbol not in cache:
             entry = definitions.get(symbol)
             cache[symbol] = Definition(entry) if isinstance(entry, Mapping) else None
@@ -454,6 +615,17 @@ def unmeasured(
             )
         if not others:
             continue
+        shown = _shown_by_reads(definition, gene, str(symbol), printed_names, reads)
+        if shown:
+            verdicts[str(symbol)] = {
+                "printed": f"{first}/{second}",
+                "phenotype": phenotype,
+                "shows": shown[0],
+                "alternatives": others,
+                "readings": shown[1],
+            }
+        if warned:
+            continue
         positions = sorted(position for _, position in hets)
         closest = min(
             second_position - first_position
@@ -486,7 +658,7 @@ def unmeasured(
             "definitions": definition.version,
         }
     counts["pharmcat_version"] = published.get("pharmcat_version") or ""
-    return {"status": "done", "genes": found, "counts": counts}
+    return {"status": "done", "genes": found, "reads": verdicts, "counts": counts}
 
 
 def _phrase(alternatives: Sequence[Mapping[str, Any]]) -> str:
@@ -514,6 +686,24 @@ def call_note(finding: Mapping[str, Any]) -> str:
         phenotype = alternatives[0].get("phenotype")
         if phenotype and phenotype != finding.get("phenotype"):
             note += f", {phenotype}"
+    return note + "."
+
+
+def reads_note(verdict: Mapping[str, Any]) -> str:
+    """The line beside a call whose pairing the run's reads decide."""
+    if verdict.get("shows") == "agrees":
+        ruled_out = _phrase(verdict.get("alternatives") or [])
+        return f"Reads agree with this pairing; they rule out {ruled_out}."
+    note = "Reads contradict this pairing"
+    readings = verdict.get("readings") or []
+    if 0 < len(readings) <= MAX_NAMES:
+        note += f"; they read {_phrase(readings)}"
+        if len(readings) == 1:
+            phenotype = readings[0].get("phenotype")
+            printed = verdict.get("phenotype")
+            if phenotype and printed:
+                same = phenotype == printed
+                note += ", same phenotype" if same else f", {phenotype}"
     return note + "."
 
 
@@ -613,9 +803,14 @@ def annotate_genes(
     rows: Sequence[Any],
     report: Optional[Mapping[str, Any]],
     path: Optional[Path] = None,
+    reads: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Mark every row whose printed call is PharmCAT's own and rests on an unmeasured
-    arrangement, in place; returns what ``coverage_note`` needs.
+    """Mark every row whose printed call is PharmCAT's own and rests on an arrangement
+    the file did not settle, in place; returns what ``coverage_note`` needs.
+
+    ``reads`` is the run's read_phase.json. Where it decides a row's pairing the row
+    gets ``pharmcat_reads`` and no "not measured" note, whether or not the callers
+    disagree: that is a measurement, not a second doubt.
 
     Left alone where ``caller_agreement`` already said the printed call is one of two
     readings: two notes making the same shape of point about one call, one from the
@@ -625,22 +820,31 @@ def annotate_genes(
     always shown it, and the point it makes -- these alleles, paired the other way -- is
     not the point a disagreement makes, which is different alleles.
     """
-    result = unmeasured(report, path)
+    result = unmeasured(report, path, reads)
     # PharmCAT's own sentence, for the calls it warned about itself, moved up into the
     # same slot. Done whatever ``unmeasured`` found, including when it found nothing:
     # a run can have warnings to place and no alternatives of its own to name.
     counts = result.setdefault("counts", {})
     counts["placed"] = len(place_warnings(rows, report))
     found = result.get("genes") or {}
-    if not found:
+    verdicts = result.get("reads") or {}
+    if not found and not verdicts:
         return result
     marked: Dict[str, Any] = {}
+    settled: Dict[str, Any] = {}
     for row in rows or []:
         if not isinstance(row, dict) or not pharmcat_called(row):
             continue
+        symbol = str(row.get("gene") or "").strip().upper()
+        shown = row.get("diplotype_display") or row.get("diplotype")
+        verdict = verdicts.get(symbol)
+        if verdict and shown and _same(shown, verdict["printed"]):
+            row["pharmcat_reads"] = dict(verdict, call_note=reads_note(verdict))
+            settled[symbol] = verdict
+            continue
         if row.get("caller_disagreement"):
             continue
-        finding = found.get(str(row.get("gene") or "").strip().upper())
+        finding = found.get(symbol)
         if not finding:
             continue
         # The note is about the call the row shows. A row showing something else --
@@ -649,11 +853,11 @@ def annotate_genes(
         # note naming the alternative to a call the reader cannot see is worse than
         # silence. app/reports/read_phase.unreached_alternative refuses on the same
         # ground.
-        shown = row.get("diplotype_display") or row.get("diplotype")
         if not shown or not _same(shown, finding["printed"]):
             continue
         row["pharmcat_phase"] = dict(finding, call_note=call_note(finding))
-        marked[str(row.get("gene") or "").strip().upper()] = finding
+        marked[symbol] = finding
+    result["settled"] = settled
     # The paragraph counts what the report printed, not what could have been printed.
     # A finding reaches no row when another note already speaks for that call, or when
     # the row shows a different diplotype, or when the gene has no row at all -- and a
@@ -729,6 +933,22 @@ def coverage_note(result: Optional[Mapping[str, Any]]) -> Optional[str]:
         note += (
             "For the rest, these definitions allow no other reading of the variants "
             "that were found. "
+        )
+    settled = (result or {}).get("settled") or {}
+    showed = []
+    for shows, verb in (("agrees", "agree with"), ("contradicts", "contradict")):
+        genes = sorted(
+            html.escape(gene)
+            for gene, verdict in settled.items()
+            if verdict.get("shows") == shows
+        )
+        if genes:
+            listed = ", ".join(genes[:-1]) + " and " if len(genes) > 1 else ""
+            showed.append(f"{verb} the pairing of {listed}{genes[-1]}")
+    if showed:
+        note += (
+            "This sample's reads, which PharmCAT is not given, "
+            f"{', and '.join(showed)}. "
         )
     note += "Which alleles were found is not in question, only how they are paired"
     if within:
