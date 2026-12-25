@@ -42,7 +42,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Set
 from app.pharmcat.amp_tier1 import adequacy, statement
 from app.pharmcat.report_json import iter_gene_blocks
 from app.reports.marks import CAUTION_SVG
-from app.reports.withheld import REASONS, card_standing, chosen_tail, counted
+from app.reports.withheld import REASONS, card_standing, charted, chosen_tail
 from app.reports.withheld import holds_a_call as _holds_a_call
 
 #: Keys that carry the call itself, cleared together. A row that kept its phenotype
@@ -209,7 +209,9 @@ def mark_recommendations_without_a_call(
 
     Annotated, not removed, and the text is not rewritten: PharmCAT's words stay
     PharmCAT's. What the interactive report's charts read drops what only a withheld
-    call supported (``left_out``, ``change_genes``, ``prescribing_changes``).
+    call supported (``left_out``, ``change_genes``, ``prescribing_changes``): a card no
+    called gene is on, and one whose every change is a withheld gene's. A card chosen
+    with a withheld result stays, labeled, and counts for the called genes.
 
     ``reason`` replaces the template's default clause (this gate's: alleles the data
     could not assess); ``why`` gives it per gene, for advice whose genes different
@@ -256,7 +258,7 @@ def _drop_from_charts(
     """The network ties a drug to the genes a change comes from, and the charts count
     changes: drop what a withheld call gave, and leave out advice whose changes may be
     the withheld gene's, or that would be counted as changing nothing."""
-    keep = counted(rec, stands, names)  # before change_genes is filtered
+    keep = charted(rec, stands, names)  # before change_genes is filtered
     source = rec.get("change_genes") or rec.get("recommendation_genes") or []
     rec["change_genes"] = [g for g in source if str(g).strip().upper() not in names]
     if not keep:

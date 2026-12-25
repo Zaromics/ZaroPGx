@@ -769,8 +769,10 @@ class FHIRExportService:
                             "medication-recommendation", implication_id, index
                         ),
                         drug_id=drug_rec.get("drugId"),
-                        # As the page counts it (app/reports/withheld.counted): no code
-                        # where its changes are not the called genes' to keep.
+                        # By withheld.counted, narrower than the page's charts
+                        # (withheld.charted): no code where its changes may be a
+                        # withheld gene's, though the page still counts them for the
+                        # called genes.
                         picked_by_withheld=bool(
                             rec.get("withheld_standing")
                             and not counted(

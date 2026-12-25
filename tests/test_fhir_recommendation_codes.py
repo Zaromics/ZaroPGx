@@ -330,8 +330,11 @@ def test_advice_on_a_withheld_and_an_uncalled_gene_is_not_coded_either():
 
 
 def test_a_sentence_picked_with_a_withheld_call_is_not_coded():
-    """A called gene beside it does not make "not metabolized by CYP2D6" the called
-    gene's advice."""
+    """The page counts it for the called gene, labeled (the owner's call: label only);
+    the Task, which the owner kept as it was, stays uncoded: "not metabolized by
+    CYP2D6" is not the called gene's advice. change_genes makes the card change
+    something, so it is the standing that leaves the code off, not the absence of a
+    change."""
     bundle = _coded_bundle(
         genes=["CYP2C19", "CYP2D6"],
         gene_extra={"CYP2D6": {"cyp2d6_withheld": {"gene": "CYP2D6"}}},
@@ -339,8 +342,12 @@ def test_a_sentence_picked_with_a_withheld_call_is_not_coded():
             ("CYP2C19", "Normal Metabolizer", ["*1/*1"]),
             ("CYP2D6", "Ultrarapid Metabolizer", ["*1x2/*1"]),
         ],
+        change_genes=["CYP2C19", "CYP2D6"],
     )
     assert "code" not in _task(bundle)
+    assert _task(bundle)["note"][0]["text"].startswith(
+        "This guidance was chosen with a withheld call."
+    )
 
 
 def test_a_sentence_kept_for_the_called_gene_keeps_its_code():

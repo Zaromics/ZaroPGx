@@ -349,12 +349,17 @@ written:
 - "Part of this guidance has no genotype under it": the text is the same whatever the
   withheld gene's result.
 
-The drug-gene network, the charts and the actionable findings leave out the first kind. Of
-the second, they leave out the cards whose changes may come from the withheld gene, and keep
-those looked up with a normal result for it: a *TPMT* poor metabolizer's alternative to
-azathioprine stays, with *NUDT15* withheld. The page says how many recommendations it left
-out. The FHIR bundle carries the same notes, and exports and API reads built from the
-database withhold the same calls as the report.
+The drug-gene network, the charts and the actionable findings leave out the first kind.
+They keep the other two, labeled, and count their changes for the genes that still have a
+call, never for the withheld one: a *TPMT* poor metabolizer's alternative to azathioprine
+stays, with *NUDT15* withheld, and so does advice a withheld result chose, though its card
+says it cannot be applied as written. They leave out a card of the second kind that changes
+nothing, so a withheld normal result is not counted as no change, and one whose every
+change belongs to the withheld gene. The page says how many recommendations it left out.
+The FHIR bundle carries the same notes. It gives no code to the Task of advice a withheld
+result may have chosen, unless that result was a normal one and the change is a called
+gene's, and its report conclusion counts the actionable findings the page counts. Exports
+and API reads built from the database withhold the same calls as the report.
 
 A whole-genome or whole-exome upload is normally unaffected by this check. The genes most
 often withheld by it come from sparse inputs — a targeted panel that covers only a few of a
