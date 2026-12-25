@@ -558,6 +558,9 @@ def unmeasured(
         "named": 0,
         "within_reach": 0,
         "differs": 0,
+        # Calls this module could not check, which must not read as having no other
+        # reading.
+        "unchecked": 0,
     }
     # Both report shapes, through the one walker that knows them: PharmCAT 3.x writes
     # genes -> symbol, 2.x wrote genes -> {CPIC|DPWG|FDA} -> symbol, and a gene in the
@@ -587,10 +590,14 @@ def unmeasured(
             cache[symbol] = Definition(entry) if isinstance(entry, Mapping) else None
         definition = cache[symbol]
         if definition is None:
+            counts["unchecked"] += not warned
             continue
         first, second, phenotype = printed
         candidates, hets = arrangements(definition, gene)
-        if not candidates or len(hets) < 2:
+        if len(hets) < 2:  # one arrangement, so no other reading
+            continue
+        if not candidates:
+            counts["unchecked"] += not warned
             continue
         top = max(candidate["score"] for candidate in candidates)
         printed_names = frozenset({first, second})
@@ -600,6 +607,7 @@ def unmeasured(
             candidate["names"] == printed_names and candidate["score"] == top
             for candidate in candidates
         ):
+            counts["unchecked"] += not warned
             continue
         # Keyed on the pair of names, not on the text: with three heterozygous
         # positions two splits can name the same two alleles in either order, and
@@ -927,9 +935,14 @@ def coverage_note(result: Optional[Mapping[str, Any]]) -> Optional[str]:
             f"For {named} {'more' if warned else 'of them'}, read from the same "
             "definitions, this report names it beside the call. "
         )
-    elif warned < unphased_calls and not int(counts.get("could_name") or 0):
-        # Only where nothing was found, not merely where nothing was printed: a
-        # reading another note already speaks for is not "no other reading".
+    elif (
+        warned < unphased_calls
+        and not int(counts.get("could_name") or 0)
+        and not int(counts.get("unchecked") or 0)
+    ):
+        # Only where every call was checked and nothing was found, not merely where
+        # nothing was printed: a reading another note speaks for, or a call this
+        # module cannot reproduce, is not "no other reading".
         note += (
             "For the rest, these definitions allow no other reading of the variants "
             "that were found. "
@@ -960,4 +973,4 @@ def coverage_note(result: Optional[Mapping[str, Any]]) -> Optional[str]:
         )
     if version:
         note += f". The definitions are PharmCAT {version}'s, from ClinPGx"
-    return note + "."
+    return f"<p class='run-provenance'>{note}.</p>"

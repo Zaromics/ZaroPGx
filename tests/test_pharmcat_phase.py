@@ -359,6 +359,30 @@ def test_nothing_is_said_where_the_printed_call_is_not_reproduced(tmp_path):
     assert result["counts"]["named"] == 0
 
 
+@pytest.mark.parametrize(
+    "genes", [{"TPMT": TPMT}, {}], ids=["not reproduced", "no definition"]
+)
+def test_a_call_that_was_not_checked_is_not_said_to_have_no_other_reading(
+    tmp_path, genes
+):
+    """NA12878's NAT2 *4/*5 also reads as *1/*16, and the paragraph said its
+    definitions allow no other reading: it names nothing where it cannot reproduce the
+    call, and that was taken for having checked."""
+    path = _digest(tmp_path, genes or {"UGT1A1": UGT1A1})
+    report = _report(_gene("TPMT", TPMT_HETS, ("*2", "*9"), "Poor Metabolizer"))
+    note = phase.coverage_note(phase.annotate_genes([], report, path))
+    assert note and "no other reading" not in note
+
+
+def test_a_call_with_one_heterozygous_position_has_no_other_reading(tmp_path):
+    path = _digest(tmp_path, {"TPMT": TPMT})
+    calls = {18130918: "C/T", 18139228: "T/T"}
+    report = _report(_gene("TPMT", calls, ("*1", "*3B"), "Intermediate Metabolizer"))
+    note = phase.coverage_note(phase.annotate_genes([], report, path))
+    assert "allow no other reading" in note
+    assert note.startswith("<p class='run-provenance'>") and note.endswith(".</p>")
+
+
 def test_nothing_is_said_where_phase_could_not_have_changed_the_call(tmp_path):
     """PharmCAT's own effectivelyPhased: 990 of its 1,159 GeT-RM calls."""
     path = _digest(tmp_path, {"TPMT": TPMT})
@@ -722,7 +746,7 @@ def test_the_paragraph_counts_them_and_says_where_the_definitions_came_from(tmp_
     assert "this report names it beside the call" in note
     assert "only how they are paired" in note
     assert "PharmCAT 3.4.0's, from ClinPGx" in note
-    assert note.endswith(".")
+    assert note.endswith(".</p>")
 
 
 def test_the_paragraph_credits_pharmcat_for_the_ones_it_warned_about(tmp_path):
