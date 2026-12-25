@@ -10,6 +10,7 @@ from app.services.fhir.recommendation_codes import (
     normalize_recommendation_text,
     plain_text_from_html,
 )
+from tests import compose_pins
 
 REVIEWED = {
     "pharmcat_version": "3.5.1",
@@ -131,6 +132,19 @@ def test_the_shipped_decisions_are_the_ones_that_were_signed_off():
     assert len(
         {normalize_recommendation_text(e["text"]) for e in table["entries"]}
     ) == len(table["entries"])
+
+
+def test_the_table_was_read_from_the_pharmcat_the_stack_pins():
+    """A new PharmCAT may reword, add or drop recommendations, and a sentence the table
+    has no row for is simply uncoded. Raising the pin must prompt the review:
+    `python3 scripts/build_medication_recommendation_codes.py <new jar>` lists what
+    changed, and the owner reviews the rows before this version and the table's
+    `review.decisions_sha256` are updated (docs/developer/contributing.md)."""
+    table = json.loads(recommendation_codes.TABLE.read_text(encoding="utf-8"))
+    assert table["pharmcat_version"] == compose_pins.pharmcat_version(), (
+        f"the medication recommendation code table was read from PharmCAT "
+        f"{table['pharmcat_version']} and the stack pins {compose_pins.pharmcat_version()}"
+    )
 
 
 def test_a_contained_sentence_is_not_the_same_key():
