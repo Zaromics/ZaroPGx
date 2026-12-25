@@ -166,3 +166,39 @@ def test_an_uncalled_gene_has_no_empty_phenotype():
         }
     )
     assert "*1/*2 (Phenotype: Intermediate Metabolizer)" in called
+
+
+def test_it_prints_the_alerts_and_what_advice_rests_on(monkeypatch, tmp_path):
+    """It printed "Avoid codeine use" bare for a withheld CYP2D6, no alert, and failed
+    outright on a link in PharmCAT's own text."""
+    data = _template_data()
+    data["workflow_warnings"] = [
+        "<p>&#9888; <strong>CYP2D6 was not called: its copy number could not be "
+        "measured.</strong> From small variants alone the genotype was *1/*4.</p>"
+    ]
+    data["diplotypes"] = [
+        {"gene": "CYP2D6", "diplotype": "", "no_call_note": "Copy number not assessed."}
+    ]
+    data["recommendations"] = [
+        {
+            "drug": "codeine",
+            "recommendation": 'Avoid codeine use. <a href="https://x.org" rel="y">'
+            "See here</a><ul><li>Item</li></ul>",
+            "tier1_no_call": ["CYP2D6"],
+            "tier1_no_call_reason": "its copy number could not be measured",
+        },
+        {
+            "drug": "amitriptyline",
+            "recommendation": "Use half the dose.",
+            "partly_withheld": ["CYP2D6"],
+            "partly_withheld_reason": "its copy number could not be measured",
+        },
+    ]
+    written, texts, _ = _story(monkeypatch, tmp_path, data)
+    assert written
+    joined = "\n".join(texts)
+    assert "CYP2D6 was not called: its copy number could not be measured." in joined
+    assert "Copy number not assessed." in joined
+    assert "No genotype under this guidance. CYP2D6 had its verdict withheld" in joined
+    assert "Part of this guidance has no genotype under it." in joined
+    assert "See here (https://x.org)" in joined and "<" not in joined

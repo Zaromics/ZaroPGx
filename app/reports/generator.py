@@ -14,7 +14,7 @@ import struct
 import uuid
 import zlib
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Collection, Dict, List, Mapping, Optional, Tuple
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup, escape
@@ -62,6 +62,7 @@ from app.pharmcat.pharmcat_messages import (
     drug_messages,
     gene_message_lines,
     gene_messages,
+    is_ambiguity,
 )
 from app.pharmcat.report_json import (
     PHARMCAT_REFERENCE_LABEL,
@@ -98,6 +99,7 @@ from app.reports.copy_number import (
     why_not_assessed,
 )
 from app.reports.credits import CreditRun, ref_numbers, report_credits
+from app.reports.cyp2d6_copy_number_gate import note_override as cyp2d6_note_override
 from app.reports.cyp2d6_copy_number_gate import (
     overridden_alert as cyp2d6_overridden_alert,
 )
@@ -106,7 +108,6 @@ from app.reports.cyp2d6_copy_number_gate import (
 )
 from app.reports.cyp2d6_copy_number_gate import withheld_alert as cyp2d6_withheld_alert
 from app.reports.cyp2d6_copy_number_gate import withhold_cyp2d6_without_copy_number
-from app.reports.cyp2d6_copy_number_gate import would_withhold as cyp2d6_would_withhold
 from app.reports.evidence import classify_evidence
 from app.reports.implications import row_implication, table_implication
 from app.reports.marks import CAUTION_SVG, INFO_SVG, TYPED_CAUTION, TYPED_MARKS
@@ -126,6 +127,8 @@ from app.reports.tier1_gate import (
     withheld_alert,
     withhold_inadequate_calls,
 )
+from app.reports.withheld import called_genes
+from app.reports.withheld import gene_symbols as withheld_symbols
 from app.reports.withheld import reasons as withheld_reasons
 from app.reports.withheld import was_withheld as verdict_was_withheld
 from app.services.pharmcat_data_service import PharmCATDataService
@@ -1306,6 +1309,10 @@ def probe_pharmcat_report(report_dir: str, report_id: str) -> Optional[Dict[str,
     return None
 
 
+#: PharmCAT rules, beside its ambiguity messages, whose text states a call.
+_NAMES_A_CALL = frozenset({"prefer-sample-data", "combo-partial"})
+
+
 def attach_pharmcat_messages(
     report: Optional[Mapping[str, Any]],
     genes: List[Dict[str, Any]],
@@ -1331,6 +1338,7 @@ def attach_pharmcat_messages(
         for row in genes or []
         if isinstance(row, dict) and gene_was_called(row.get("diplotype"))
     }
+    withheld = withheld_symbols(genes)
 
     def kept(entries):
         """Each gene's strand footnote is said once for all of them (``strand``),
@@ -1348,8 +1356,24 @@ def attach_pharmcat_messages(
             out.append(entry)
         return out
 
-    by_gene = {g: kept(e) for g, e in gene_messages(report, positions_stated).items()}
-    by_drug = {d: kept(e) for d, e in drug_messages(report, positions_stated).items()}
+    def of_no_withheld_call(entries, gene=""):
+        """A withheld gene's notes that name its call or an allele of it are left
+        out; what they say of its positions and risks stays."""
+        return [
+            entry
+            for entry in entries
+            if str(entry.get("gene") or gene).strip().upper() not in withheld
+            or not (is_ambiguity(entry) or entry.get("rule") in _NAMES_A_CALL)
+        ]
+
+    by_gene = {
+        g: of_no_withheld_call(kept(e), g)
+        for g, e in gene_messages(report, positions_stated).items()
+    }
+    by_drug = {
+        d: of_no_withheld_call(kept(e))
+        for d, e in drug_messages(report, positions_stated).items()
+    }
     extra["strand"].sort()
     for row in genes or []:
         if isinstance(row, dict):
@@ -1833,7 +1857,16 @@ def summary_rows(tsv_rows, diplotypes) -> List[Dict[str, Any]]:
         # function prefers the TSV, so the gene row's mark is read here
         # (app/reports/withheld.py).
         withheld = verdict_was_withheld(genes.get(gene))
-        if gene in tsv and not withheld:
+        # /reprocess-report runs PharmCAT again without the outside calls: its row
+        # has no call while the first run's TSV, beside it, still states one. A
+        # placeholder row, with no call_source, says nothing either way.
+        row = genes.get(gene) or {}
+        stale = (
+            str((tsv.get(gene) or {}).get("outside_call")).lower() == "yes"
+            and bool(row.get("call_source"))
+            and not gene_was_called(row.get("diplotype"))
+        )
+        if gene in tsv and not withheld and not stale:
             row = tsv[gene]
             diplotype = (
                 row.get("diplotype_display") or row.get("rec_lookup_diplotype") or ""
@@ -3458,6 +3491,52 @@ def label_conditional_recommendations(recommendations: List[Dict[str, Any]]) -> 
             rec["applies_if"] = _applies_if(sorted(mine))
 
 
+def drop_withheld_conditions(
+    recommendations: List[Dict[str, Any]], withheld: Collection[str]
+) -> None:
+    """Rewrite "applies_if" without the genes a gate withheld: it was written before
+    the gates ran and names their candidate calls. Where one of their results chose
+    between a drug's texts, say that the text depends on it, naming none."""
+    if not withheld:
+        return
+    recs = [rec for rec in recommendations if isinstance(rec, dict)]
+
+    def guideline(rec):
+        return (rec.get("drug"), rec.get("guideline_source") or "")
+
+    options: Dict[tuple, set] = {}
+    for rec in recs:
+        for gene, phenotype, diplotypes in rec.get("conditions") or []:
+            key = guideline(rec) + (str(gene).upper(),)
+            options.setdefault(key, set()).add((phenotype, tuple(diplotypes)))
+    chose: List[List[str]] = []
+    for rec in recs:
+        rec.pop("applies_if", None)
+        conditions = rec.get("conditions") or []
+        chose.append(
+            [
+                str(gene)
+                for gene, _, _ in conditions
+                if str(gene).upper() in withheld
+                and len(options[guideline(rec) + (str(gene).upper(),)]) > 1
+            ]
+        )
+        rec["conditions"] = [
+            condition
+            for condition in conditions
+            if str(condition[0]).upper() not in withheld
+        ]
+    label_conditional_recommendations(recs)
+    for rec, genes in zip(recs, chose):
+        if genes:
+            depends = " and ".join(
+                f"a particular {gene} result, which is not called" for gene in genes
+            )
+            rec["applies_if"] = " and ".join(
+                filter(None, [rec.get("applies_if"), depends])
+            )
+
+
 def _applies_if(
     condition_sets: List[Tuple[Tuple[str, str, Tuple[str, ...]], ...]],
 ) -> str:
@@ -3747,7 +3826,7 @@ def generate_report(
             logger.info(
                 f"Attempting to get PharmCAT data from database for job {job_id}"
             )
-            pharmcat_service = PharmCATDataService(db_session)
+            pharmcat_service = PharmCATDataService(db_session, gated=False)
             data = pharmcat_service.get_pharmcat_data_for_workflow(job_id)
             if data:
                 logger.info(
@@ -4191,6 +4270,7 @@ def generate_report(
                             "rec_lookup_diplotype": diplotype_str,  # Use fallback value
                             "rec_lookup_phenotype": phenotype_str,
                             "rec_lookup_activity_score": activity,
+                            "outside_call": row.get("outside_call"),
                             **{
                                 key: value
                                 for key, value in (
@@ -4622,7 +4702,7 @@ def generate_report(
             if cyp2d6_alert:
                 workflow_warnings.append(cyp2d6_alert)
             logger.info("CYP2D6 copy number not measured, verdict withheld")
-        elif cyp2d6_override and cyp2d6_would_withhold(
+        elif cyp2d6_override and cyp2d6_note_override(
             data.get("genes", []), cyp2d6_no_cn
         ):
             workflow_warnings.append(cyp2d6_overridden_alert())
@@ -4635,8 +4715,12 @@ def generate_report(
     # pass per gate, advice whose genes different gates withheld was marked by neither.
     try:
         why_withheld = withheld_reasons(data.get("genes", []))
+        drop_withheld_conditions(template_recommendations, set(why_withheld))
         marked = mark_recommendations_without_a_call(
-            template_recommendations, sorted(why_withheld), why=why_withheld
+            template_recommendations,
+            sorted(why_withheld),
+            why=why_withheld,
+            called=called_genes(data.get("genes", [])),
         )
         if marked:
             logger.info("%d recommendation(s) left without a call", marked)

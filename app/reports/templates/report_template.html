@@ -1781,6 +1781,11 @@
                            verdict withheld: {{ group_data['rec'].tier1_no_call_reason
                            or 'the data could not assess the alleles a clinical test must assess' }},
                            so no genotype-based action follows from the advice below.</p>
+                        {% elif group_data['rec'].partly_withheld %}
+                        <p class="tier1-no-call"><strong>Part of this guidance has no genotype under it.</strong>
+                           {{ group_data['rec'].partly_withheld|join(', ') }} had
+                           {{ 'its' if group_data['rec'].partly_withheld|length == 1 else 'their' }}
+                           verdict withheld: {{ group_data['rec'].partly_withheld_reason }}.</p>
                         {% endif %}
                         {# An annotation with no recommendation text printed the word
                            "None" -- Jinja's rendering of the Python value -- on every

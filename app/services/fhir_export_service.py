@@ -20,6 +20,8 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy.orm import Session
 
 from app.reports.actionable import actionable_genes
+from app.reports.withheld import called_genes
+from app.reports.withheld import gene_symbols as withheld_symbols
 from app.reports.withheld import guidance_note
 from app.reports.withheld import notes as withheld_notes
 from app.reports.withheld import reasons as withheld_reasons
@@ -683,6 +685,7 @@ class FHIRExportService:
         # Advice resting only on genes a gate withheld says so, as the report's card
         # does (app/reports/withheld.py).
         why_withheld = withheld_reasons(pharmcat_data.get("genes", []))
+        called = called_genes(pharmcat_data.get("genes", []))
 
         # Create Therapeutic Implications and Medication Recommendations
         if include_recommendations:
@@ -711,8 +714,14 @@ class FHIRExportService:
                     run_id=run_id,
                     resource_id=implication_id,
                 )
-                # Advice on withheld genes alone says so, as the report's card does.
-                note = guidance_note(drug_rec.get("genes"), why_withheld)
+                # Advice on a withheld gene says so, as the report's card does. The
+                # implication's text is the first recommendation's.
+                first = (drug_rec.get("recommendations") or [{}])[0]
+                note = guidance_note(
+                    first.get("recommendation_genes") or drug_rec.get("genes"),
+                    why_withheld,
+                    called,
+                )
                 if note:
                     implication_obs.setdefault("note", []).append({"text": note})
                 entries.append(
@@ -745,6 +754,7 @@ class FHIRExportService:
                     note = guidance_note(
                         rec.get("recommendation_genes") or drug_rec.get("genes"),
                         why_withheld,
+                        called,
                     )
                     if note:
                         med_task["note"] = [{"text": note}]
@@ -999,6 +1009,12 @@ class FHIRExportService:
         # (app/reports/withheld.py). Without it the observation says only "Unknown".
         for withheld_note in withheld_notes(gene_data):
             observation.setdefault("note", []).append({"text": withheld_note})
+
+        # CYP2D6 shown without its copy number, by configuration
+        # (app/reports/cyp2d6_copy_number_gate.py).
+        override = gene_data.get("copy_number_override")
+        if isinstance(override, dict) and override.get("fhir_note"):
+            observation.setdefault("note", []).append({"text": override["fhir_note"]})
 
         # A variant no allele definition lists, predicted to stop or damage the
         # protein (app/reports/unlisted.py): the genotype does not account for it.
@@ -1875,7 +1891,10 @@ class FHIRExportService:
         # counted off the recommendations this bundle is built from, whichever lane
         # built them: the JSON lane's data has no actionable_findings and read 0.
         actionable_count = len(
-            actionable_genes(pharmcat_data.get("drugRecommendations"))
+            actionable_genes(
+                pharmcat_data.get("drugRecommendations"),
+                withheld_symbols(pharmcat_data.get("genes", [])),
+            )
         )
 
         report = {

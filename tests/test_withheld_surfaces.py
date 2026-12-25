@@ -1,0 +1,348 @@
+"""A withheld verdict is withheld on every surface, not only in the gene table.
+
+Each test is a surface an adversarial review found still naming the withheld call, or
+advice resting on it shown with nothing beside it.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from app.reports import generator, withheld
+from app.reports.cyp2d6_copy_number_gate import withhold_cyp2d6_without_copy_number
+from app.reports.tier1_gate import (
+    mark_recommendations_without_a_call,
+    withhold_inadequate_calls,
+)
+
+_ALLELE_KEYS = {
+    "allele1": "*1",
+    "allele2": "*4",
+    "function1": "Normal function",
+    "function2": "No function",
+    "all_diplotypes": [{"diplotype": "*1/*4"}],
+    "diplotype_candidates": [{"diplotype": "*1/*4", "phenotype": "Intermediate"}],
+}
+
+
+def _cyp2d6(**extra):
+    row = {
+        "gene": "CYP2D6",
+        "diplotype": "*1/*4",
+        "diplotype_display": "*1/*4",
+        "phenotype": "Intermediate Metabolizer",
+        "activity_score": "1.0",
+        "call_source": "OUTSIDE",
+        "tool_source": "PyPGx",
+    }
+    row.update(extra)
+    return row
+
+
+def _tier1_report(*uncalled):
+    gene = {"geneSymbol": "CYP2C19", "uncalledHaplotypes": list(uncalled)}
+    return {"genes": {"CYP2C19": gene}}
+
+
+def test_the_copy_number_gate_clears_the_alleles_too():
+    row = _cyp2d6(**_ALLELE_KEYS)
+    assert withhold_cyp2d6_without_copy_number([row], ["CYP2D6"])
+    assert [row[key] for key in _ALLELE_KEYS] == [""] * len(_ALLELE_KEYS)
+
+
+def test_the_tier1_gate_clears_the_alleles_too():
+    row = dict(_ALLELE_KEYS, gene="CYP2C19", diplotype="*1/*4")
+    assert withhold_inadequate_calls([row], _tier1_report("*2", "*3", "*17"))
+    assert [row[key] for key in _ALLELE_KEYS] == [""] * len(_ALLELE_KEYS)
+
+
+def test_the_summary_takes_no_call_from_the_tsv_that_the_gene_row_lacks():
+    """/reprocess-report reruns PharmCAT without the outside call, so the CYP2D6 row is
+    Unknown and never marked; the first run's TSV still calls it."""
+    tsv = [
+        {
+            "gene": "CYP2D6",
+            "diplotype_display": "*1/*4",
+            "rec_lookup_phenotype": "Intermediate Metabolizer",
+            "outside_call": "yes",
+        }
+    ]
+    none = {"gene": "CYP2D6", "diplotype": "Unknown", "call_source": "NONE"}
+    rows = generator.summary_rows(tsv, [none])
+    (row,) = [r for r in rows if r["gene"] == "CYP2D6"]
+    assert not row["called"] and row["diplotype"] == ""
+    # With a call on the row, a placeholder, or no row at all, the TSV is shown.
+    for diplotypes in (
+        [{"gene": "CYP2D6", "diplotype": "*1/*4"}],
+        [{"gene": "CYP2D6", "diplotype": "", "not_tested": True}],  # placeholder
+        [],
+    ):
+        rows = generator.summary_rows(tsv, diplotypes)
+        (row,) = [r for r in rows if r["gene"] == "CYP2D6"]
+        assert row["called"] and row["diplotype"] == "*1/*4"
+
+
+def _message(rule, kind, text, gene):
+    return {
+        "rule_name": rule,
+        "exception_type": kind,
+        "message": text,
+        "matches": {"gene": gene},
+    }
+
+
+_MESSAGES = [
+    _message(
+        "CYP2C19 *17 check for *4B",
+        "ambiguity",
+        "Warning! Haplotype matches *17 (increased function allele); however, the "
+        "existence of *4 (no function allele) cannot be ruled out.",
+        "CYP2C19",
+    ),
+    _message(
+        "prefer-sample-data",
+        "note",
+        "PharmCAT would have called *1/*1 but it has been ignored.",
+        "CYP2C19",
+    ),
+    _message(
+        "missing-variants",
+        "note",
+        "Some position data used to define CYP2C19 alleles is missing.",
+        "CYP2C19",
+    ),
+]
+
+
+def _messages_report():
+    return {
+        "genes": {"CYP2C19": {"geneSymbol": "CYP2C19", "messages": _MESSAGES}},
+        "drugs": {
+            "CPIC": {"clopidogrel": {"name": "clopidogrel", "messages": _MESSAGES[:1]}}
+        },
+    }
+
+
+@pytest.mark.parametrize("is_withheld", [True, False])
+def test_pharmcats_notes_name_no_allele_of_a_withheld_gene(is_withheld):
+    row = {"gene": "CYP2C19", "diplotype": "*1/*17"}
+    if is_withheld:
+        row = {"gene": "CYP2C19", "diplotype": "", "tier1_withheld": {"gene": "x"}}
+    rec = {"drug": "clopidogrel"}
+    generator.attach_pharmcat_messages(_messages_report(), [row], [rec])
+    shown = " ".join(
+        p for e in row.get("pharmcat_messages", []) for p in e["paragraphs"]
+    )
+    drug = " ".join(
+        p for e in rec.get("pharmcat_messages", []) for p in e["paragraphs"]
+    )
+    # A note that names no allele of the sample's is kept either way.
+    assert "Some position data" in shown
+    assert ("*17" in shown) is not is_withheld
+    assert ("would have called" in shown) is not is_withheld
+    assert ("*17" in drug) is not is_withheld
+
+
+def _rec(genes, text="Avoid use", **extra):
+    rec = {
+        "drug": "amitriptyline",
+        "gene": genes[0],
+        "recommendation_genes": list(genes),
+        "recommendation": text,
+        "classification": "Strong",
+        "guideline_source": "CPIC",
+    }
+    rec.update(extra)
+    return rec
+
+
+def _mark(recs, rows):
+    why = withheld.reasons(rows)
+    return mark_recommendations_without_a_call(
+        recs, sorted(why), why=why, called=withheld.called_genes(rows)
+    )
+
+
+def _withheld_row(gene):
+    return {"gene": gene, "diplotype": "", "cyp2d6_withheld": {"gene": gene}}
+
+
+def _called_row(gene):
+    return {"gene": gene, "diplotype": "*1/*1"}
+
+
+def test_advice_on_a_withheld_and_an_uncalled_gene_has_no_genotype_under_it():
+    recs = [_rec(["CYP2C19", "CYP2D6"])]
+    rows = [_withheld_row("CYP2D6"), {"gene": "CYP2C19", "diplotype": "Unknown"}]
+    assert _mark(recs, rows) == 1
+    assert recs[0]["tier1_no_call"] == ["CYP2D6"]
+    assert recs[0]["tier1_no_call_reason"].endswith("CYP2C19 was not called")
+
+
+def test_advice_on_a_withheld_and_a_called_gene_says_part_has_none():
+    recs = [_rec(["CYP2C19", "CYP2D6"])]
+    assert _mark(recs, [_withheld_row("CYP2D6"), _called_row("CYP2C19")]) == 0
+    assert "tier1_no_call" not in recs[0]
+    assert recs[0]["partly_withheld"] == ["CYP2D6"]
+    assert "copy number" in recs[0]["partly_withheld_reason"]
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_a_card_is_marked_from_every_gene_it_is_headed_with(order):
+    """One card for one text, headed with both recommendations' genes; its note came
+    from whichever was listed first."""
+    recs = [_rec(["CYP2D6"]), _rec(["CYP2C19"])][::order]
+    _mark(recs, [_withheld_row("CYP2D6"), _called_row("CYP2C19")])
+    for rec in recs:
+        assert "tier1_no_call" not in rec
+        assert rec["partly_withheld"] == ["CYP2D6"]
+
+
+def test_applies_if_names_no_withheld_call():
+    conditions = [("CYP2D6", "Poor Metabolizer", ["*4/*4"])]
+    other = [("CYP2D6", "Normal Metabolizer", ["*1/*1"])]
+    both = [("CYP2C19", "Poor Metabolizer", ["*2/*2"])]
+    rest = [("CYP2C19", "Normal Metabolizer", ["*1/*1"])]
+    recs = [
+        _rec(["CYP2D6", "CYP2C19"], "A", conditions=conditions + both),
+        _rec(["CYP2D6", "CYP2C19"], "B", conditions=other + rest),
+    ]
+    generator.label_conditional_recommendations(recs)
+    assert "*4/*4" in recs[0]["applies_if"]
+    generator.drop_withheld_conditions(recs, {"CYP2D6"})
+    suffix = " and a particular CYP2D6 result, which is not called"
+    assert [r["applies_if"] for r in recs] == [
+        "CYP2C19 Poor Metabolizer (*2/*2)" + suffix,
+        "CYP2C19 Normal Metabolizer (*1/*1)" + suffix,
+    ]
+
+
+def test_the_network_draws_nothing_from_a_withheld_call():
+    recs = [
+        _rec(
+            ["CYP2C19", "CYP2D6"],
+            prescribing_changes=["dose change"],
+            change_genes=["CYP2D6", "CYP2C19"],
+        ),
+        _rec(
+            ["CYP2C19", "CYP2D6"],
+            "B",
+            prescribing_changes=["dose change"],
+            change_genes=["CYP2D6"],
+        ),
+    ]
+    _mark(recs, [_withheld_row("CYP2D6"), _called_row("CYP2C19")])
+    assert recs[0]["change_genes"] == ["CYP2C19"]
+    assert recs[1]["prescribing_changes"] == []
+
+
+def test_a_withheld_gene_is_not_counted_as_actionable():
+    from app.reports.actionable import actionable_findings
+
+    drugs = [
+        {
+            "drug": "codeine",
+            "genes": ["CYP2D6"],
+            "recommendations": [
+                {
+                    "recommendation_genes": ["CYP2D6"],
+                    "prescribing_changes": ["alternative drug"],
+                }
+            ],
+        }
+    ]
+    assert actionable_findings([_called_row("CYP2D6")], drugs)
+    assert actionable_findings([_withheld_row("CYP2D6")], drugs) == []
+
+
+def test_no_rare_variant_alert_names_a_withheld_gene(monkeypatch):
+    from app.reports import rarity
+
+    known = {"22-42128241-CT-C": {"text": "rare", "af": 1e-5, "covered": True}}
+    monkeypatch.setattr(rarity, "resolve", lambda variants, bundle=None: known)
+    record = {
+        "supporting_variants": [
+            {"allele": "*21", "variants": [{"variant": "22-42128241-CT-C"}]}
+        ]
+    }
+    row = {"gene": "CYP2D6", "diplotype": "*1/*21", "pypgx": record}
+    assert rarity.annotate_genes([row])["rare"]
+    row = dict(row, diplotype="", cyp2d6_withheld={"gene": "CYP2D6"}, pypgx=record)
+    assert rarity.annotate_genes([row])["rare"] == []
+
+
+def test_no_read_phase_statement_is_made_about_a_withheld_call():
+    from app.reports import read_phase
+
+    pair = {"gene": "CYP2D6", "a": "22-1-A-T", "b": "22-2-C-G", "shows": "cis"}
+    pair.update(cis=6, trans=0)
+    evidence = {"status": "done", "pairs": [pair]}
+    called = {"gene": "CYP2D6", "diplotype": "*1/*4", "tool_source": "PyPGx"}
+    held = dict(called, diplotype="", cyp2d6_withheld={"gene": "CYP2D6"})
+    pypgx = {
+        "results": {
+            "CYP2D6": {
+                "success": True,
+                "diplotype": "*1/*4",
+                "details": {
+                    "supporting_variants": [
+                        {"allele": "*1", "variants": [{"variant": "22-1-A-T"}]},
+                        {"allele": "*4", "variants": [{"variant": "22-2-C-G"}]},
+                    ],
+                    "haplotype1": ["*1"],
+                    "haplotype2": ["*4"],
+                },
+            }
+        }
+    }
+    assert read_phase.contradicted(evidence, pypgx), "the fixture contradicts"
+    assert read_phase.annotate_genes([dict(called)], evidence, pypgx)
+    assert read_phase.annotate_genes([dict(held)], evidence, pypgx) == {}
+
+
+def test_a_reprocessed_report_does_not_restate_the_outside_call(monkeypatch, tmp_path):
+    """Through generate_report: the rows the summary builds from the TSV kept no
+    record of which were outside calls."""
+    monkeypatch.setattr(generator, "EXECSUM_USE_TSV", True)
+    for key in list(generator.REPORT_CONFIG):
+        if key.startswith(("write_", "show_")):
+            monkeypatch.setitem(generator.REPORT_CONFIG, key, key == "write_html")
+    header = (
+        "Gene\tSource Diplotype\tPhenotype\tActivity Score\tOutside Call\t"
+        "Recommendation Lookup Diplotype\tRecommendation Lookup Phenotype"
+    )
+    call = "*1/*4\tIntermediate Metabolizer\t1.0\tyes\t*1/*4\tIntermediate Metabolizer"
+    (tmp_path / "p1_pgx_pharmcat.tsv").write_text(
+        f"PharmCAT 3.5.1\n{header}\nCYP2D6\t{call}\n", encoding="utf-8"
+    )
+    data = {
+        "genes": [
+            {"gene": "CYP2D6", "diplotype": "Unknown/Unknown", "call_source": "NONE"}
+        ],
+        "drugRecommendations": [],
+    }
+    result = generator.generate_report(
+        {"data": data}, str(tmp_path), {"id": "p1"}, job_id=None
+    )
+    page = (tmp_path / result["html_path"].split("/")[-1]).read_text(encoding="utf-8")
+    assert '<tr id="summary-CYP2D6" class="exec-summary-uncalled">' in page
+
+
+def test_advice_chosen_by_a_withheld_result_still_says_it_depends_on_it():
+    """Two texts that differ only by SLCO1B1's candidates, beside a called CYP2C9:
+    without a condition they read as two pieces of advice for one patient."""
+    low = ("SLCO1B1", "Poor Function", ["*5/*5"])
+    normal = ("SLCO1B1", "Normal Function", ["*1/*1"])
+    cyp = ("CYP2C9", "Normal Metabolizer", ["*1/*1"])
+    recs = [
+        _rec(["SLCO1B1", "CYP2C9"], "A", conditions=[low, cyp]),
+        _rec(["SLCO1B1", "CYP2C9"], "B", conditions=[normal, cyp]),
+    ]
+    generator.label_conditional_recommendations(recs)
+    generator.drop_withheld_conditions(recs, {"SLCO1B1"})
+    for rec in recs:
+        assert rec["applies_if"] == "a particular SLCO1B1 result, which is not called"
+    # A withheld gene with one candidate chose nothing between these texts.
+    recs = [_rec(["CYP2D6", "CYP2C19"], conditions=[("CYP2D6", "PM", ["*4/*4"])])]
+    generator.drop_withheld_conditions(recs, {"CYP2D6"})
+    assert "applies_if" not in recs[0]

@@ -495,6 +495,9 @@ PYPGX_RESULTS = {
             "success": True,
             "diplotype": "*2/*21",
             "details": {
+                # Copy number measured, so the call is printed
+                # (cyp2d6_copy_number_gate.py withholds it otherwise).
+                "copy_number": "Normal",
                 "haplotype1": ["*2"],
                 "haplotype2": ["*21"],
                 "supporting_variants": [

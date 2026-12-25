@@ -324,6 +324,12 @@ What this does **not** do:
   written. They can show a call this report withholds: for a gene named here, or for
   *CYP2D6* without copy number ({doc}`usage`).
 
+A drug card resting on a withheld gene says so, above PharmCAT's text, which is kept as
+written: "No genotype under this guidance" where none of the card's genes has a call, "Part
+of this guidance has no genotype under it" where another still does. The FHIR bundle
+carries the same note, and exports and API reads built from the database withhold the same
+calls as the report.
+
 A whole-genome or whole-exome upload is normally unaffected. The genes most often
 withheld this way come from sparse inputs — a targeted panel that covers only a few of a
 gene's positions, or a consumer genotyping array.

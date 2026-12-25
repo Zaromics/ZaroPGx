@@ -10,6 +10,7 @@ import json
 from typing import Any, Dict
 from unittest.mock import MagicMock
 
+from app.reports.cyp2d6_copy_number_gate import note_override
 from app.services.fhir_export_service import FHIRExportService
 
 GR = "http://hl7.org/fhir/uv/genomics-reporting/StructureDefinition/"
@@ -76,7 +77,7 @@ def test_advice_on_a_withheld_gene_says_no_genotype_is_under_it():
 
 
 def test_advice_on_a_called_gene_carries_no_such_note():
-    bundle = _bundle(genes=("CYP2C19", "CYP2D6"), gene_extra=_COPY_NUMBER)
+    bundle = _bundle(genes=("CYP2C19",), gene_extra=_COPY_NUMBER)
     assert "note" not in _task(bundle)
     assert "note" not in _implication(bundle)
 
@@ -93,3 +94,22 @@ def test_advice_two_gates_withheld_gives_each_genes_reason():
     assert "CYP2C19, CYP2D6 had their verdict withheld" in note["text"]
     assert "CYP2C19: the data could not assess the alleles" in note["text"]
     assert "CYP2D6: its copy number could not be measured" in note["text"]
+
+
+def test_advice_on_a_withheld_and_a_called_gene_says_part_has_none():
+    bundle = _bundle(genes=("CYP2C19", "CYP2D6"), gene_extra=_COPY_NUMBER)
+    (note,) = _task(bundle)["note"]
+    assert note["text"].startswith("Part of this guidance has no genotype under it.")
+    assert _implication(bundle)["note"] == [note]
+
+
+def test_a_cyp2d6_call_shown_by_configuration_says_so_in_the_bundle():
+    row = {
+        "gene": "CYP2D6",
+        "diplotype": "*1/*4",
+        "tool_source": "PyPGx",
+        "call_source": "OUTSIDE",
+    }
+    assert note_override([row], ["CYP2D6"])
+    bundle = _bundle(gene_extra={"CYP2D6": row})
+    assert "without copy number" in json.dumps(bundle)

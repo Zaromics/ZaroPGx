@@ -9,7 +9,17 @@ gate's genes came back as calls. A new gate adds its key to MARKS.
 
 from __future__ import annotations
 
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set
+from typing import (
+    Any,
+    Dict,
+    Iterable,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Set,
+    Tuple,
+)
 
 #: In the order the gates run, so a row with two marks gives the first one's reason.
 MARKS = ("tier1_withheld", "cyp2d6_withheld")
@@ -20,6 +30,36 @@ REASONS = {
     "tier1_withheld": "the data could not assess the alleles a clinical test must assess",
     "cyp2d6_withheld": "its copy number could not be measured",
 }
+
+
+def holds_a_call(row: Mapping[str, Any]) -> bool:
+    """Whether this row currently shows a verdict there is something to withhold.
+
+    Deliberately not ``gene_was_called``: that answers "did a caller produce this", and
+    the question here is "does the reader see a diplotype". PharmCAT's own
+    ``Unknown/Unknown`` is not a call and must not be re-withheld -- it already has its
+    own reason, and overwriting it would replace a specific one with this general one.
+    """
+    for key in ("diplotype_display", "diplotype"):
+        value = str(row.get(key) or "").strip()
+        if not value:
+            continue
+        lowered = value.lower()
+        if "unknown" in lowered or lowered in {"n/a", "na", "-", "."}:
+            continue
+        return True
+    return False
+
+
+def called_genes(rows: Optional[Sequence[Any]]) -> Set[str]:
+    """The genes whose row shows a call, upper-cased."""
+    found = {
+        str(row.get("gene") or "").strip().upper()
+        for row in rows or []
+        if isinstance(row, Mapping) and holds_a_call(row)
+    }
+    found.discard("")
+    return found
 
 
 def record(row: Any) -> Optional[Mapping[str, Any]]:
@@ -69,21 +109,53 @@ def reason_clause(genes: Sequence[str], why: Mapping[str, str]) -> str:
     return "; ".join(f"{gene}: {why[gene]}" for gene in genes)
 
 
-def guidance_note(genes: Iterable[Any], why: Mapping[str, str]) -> Optional[str]:
-    """What to say with advice whose every gene was withheld, or None.
+def standing(
+    genes: Iterable[Any], why: Mapping[str, str], called: Optional[Set[str]] = None
+) -> Optional[Dict[str, Any]]:
+    """How guidance resting on ``genes`` stands once the gates have run: None where
+    none of them was withheld; else the withheld ones ("genes"), why ("reason") and
+    whether another of them still has a call under it ("partly").
 
-    The report's rule: one gene that still has a call keeps the advice unqualified.
+    ``called``: the genes with a call; None takes every gene not withheld to have one.
     """
     if isinstance(genes, str):
         genes = [genes]
     symbols = sorted({str(g or "").strip().upper() for g in genes or []} - {""})
-    if not symbols or any(symbol not in why for symbol in symbols):
+    withheld = [symbol for symbol in symbols if symbol in why]
+    if not withheld:
         return None
-    whose = "its" if len(symbols) == 1 else "their"
+    rest = [symbol for symbol in symbols if symbol not in why]
+    uncalled = [s for s in rest if called is not None and s not in called]
+    partly = len(uncalled) < len(rest)
+    clause = reason_clause(withheld, why)
+    if uncalled and not partly:
+        was = "was" if len(uncalled) == 1 else "were"
+        clause += f", and {', '.join(uncalled)} {was} not called"
+    return {"genes": withheld, "reason": clause, "partly": partly}
+
+
+def guidance_note(
+    genes: Iterable[Any], why: Mapping[str, str], called: Optional[Set[str]] = None
+) -> Optional[str]:
+    """What to say with advice resting on a withheld gene, or None: the report's card
+    note, for the bundle."""
+    found = standing(genes, why, called)
+    if not found:
+        return None
+    lead, rest = sentence(found["genes"], found["reason"], found["partly"])
+    return f"{lead} {rest}"
+
+
+def sentence(genes: Sequence[str], reason: str, partly: bool) -> Tuple[str, str]:
+    """The card note's lead and what follows it, for the surfaces that are not
+    Jinja templates."""
+    whose = "its" if len(genes) == 1 else "their"
+    had = f"{', '.join(genes)} had {whose} verdict withheld: {reason}"
+    if partly:
+        return "Part of this guidance has no genotype under it.", f"{had}."
     return (
-        f"No genotype under this guidance. {', '.join(symbols)} had {whose} verdict "
-        f"withheld: {reason_clause(symbols, why)}, so no genotype-based action "
-        f"follows from it."
+        "No genotype under this guidance.",
+        f"{had}, so no genotype-based action follows from it.",
     )
 
 

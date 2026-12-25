@@ -26,6 +26,7 @@ from app.pharmcat.report_json import (
     guideline_source_rank,
     recommendation_call_for_display,
 )
+from app.reports import database_gates
 from app.reports.actionable import actionable_findings
 from app.reports.evidence import (
     NO_RECOMMENDATION_TEXT,
@@ -92,8 +93,32 @@ class PharmCATDataService:
     for use in report generation and API responses.
     """
 
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, gated: bool = True):
+        """``gated``: withhold what the report withholds (app/reports/database_gates.py)
+        from everything handed out. The report itself reads the rows as stored and
+        applies the gates to them with PyPGx's."""
         self.db = db
+        self.gated = gated
+
+    def _job_of_run(self, run_id: str) -> Optional[Job]:
+        """The newest job linked to a PharmCAT run, or None."""
+        return (
+            self.db.query(Job)
+            .filter(Job.job_metadata["pharmcat_run_id"].as_string() == str(run_id))
+            .order_by(Job.created_at.desc())
+            .first()
+        )
+
+    def _gate(
+        self, data: Optional[Dict[str, Any]], job: Optional[Job]
+    ) -> Optional[Dict[str, Any]]:
+        if not (self.gated and data):
+            return data
+        return database_gates.apply(
+            data,
+            job.job_metadata if job else None,
+            str(job.id) if job else None,
+        )
 
     def get_pharmcat_data_for_workflow(
         self, workflow_id: str
@@ -147,7 +172,8 @@ class PharmCATDataService:
 
             # Get PharmCAT data using the parser
             with PharmCATParser(self.db) as parser:
-                return self._get_normalized_pharmcat_data(parser, pharmcat_run_id)
+                data = self._get_normalized_pharmcat_data(parser, pharmcat_run_id)
+            return self._gate(data, job)
 
         except Exception as e:
             logger.error(f"Error getting PharmCAT data for workflow {workflow_id}: {e}")
@@ -165,7 +191,8 @@ class PharmCATDataService:
         """
         try:
             with PharmCATParser(self.db) as parser:
-                return self._get_normalized_pharmcat_data(parser, run_id)
+                data = self._get_normalized_pharmcat_data(parser, run_id)
+            return self._gate(data, self._job_of_run(run_id) if self.gated else None)
         except Exception as e:
             logger.error(f"Error getting PharmCAT data for run {run_id}: {e}")
             return None
@@ -250,12 +277,17 @@ class PharmCATDataService:
         again.
         """
         with PharmCATParser(self.db) as parser:
-            return actionable_findings(
-                self._report_genes(parser, run_id),
-                self._transform_drug_recommendations_for_reports(
+            data = {
+                "genes": self._report_genes(parser, run_id),
+                "drugRecommendations": self._transform_drug_recommendations_for_reports(
                     parser.get_drug_recommendations(run_id)
                 ),
-            )
+            }
+        data["actionable_findings"] = actionable_findings(
+            data["genes"], data["drugRecommendations"]
+        )
+        job = self._job_of_run(run_id) if self.gated else None
+        return self._gate(data, job)["actionable_findings"]
 
     def _report_genes(
         self, parser: PharmCATParser, run_id: str

@@ -143,6 +143,26 @@ def withhold_cyp2d6_without_copy_number(
     return bool(found)
 
 
+def note_override(
+    rows: Optional[Sequence[Any]],
+    genes_without_copy_number: Optional[Sequence[str]],
+) -> bool:
+    """With the override on, mark each CYP2D6 row the gate would have withheld, so an
+    export says what the page's alert says; whether there was one."""
+    found = _rows_to_withhold(rows, genes_without_copy_number)
+    for row in found:
+        row["copy_number_override"] = {
+            "fhir_note": (
+                f"Reported without copy number, by configuration "
+                f"({OVERRIDE_SETTING}): this call rests on small variants alone, "
+                f"which cannot show {_MISSES}. About {WRONG_BAND_RATE} people called "
+                f"this way fall in the wrong activity-score band. Treat it as "
+                f"unconfirmed until copy number is measured."
+            )
+        }
+    return bool(found)
+
+
 def withheld_alert(rows: Optional[Sequence[Any]]) -> Optional[str]:
     """The alert for a withheld CYP2D6, or None. Read from the row's mark."""
     records = [
