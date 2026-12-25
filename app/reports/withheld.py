@@ -9,10 +9,17 @@ gate's genes came back as calls. A new gate adds its key to MARKS.
 
 from __future__ import annotations
 
-from typing import Any, List, Mapping, Optional, Sequence, Set
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set
 
 #: In the order the gates run, so a row with two marks gives the first one's reason.
 MARKS = ("tier1_withheld", "cyp2d6_withheld")
+
+#: Why, by mark: the clause after "had its verdict withheld:" on the page and in the
+#: bundle. A new mark needs one.
+REASONS = {
+    "tier1_withheld": "the data could not assess the alleles a clinical test must assess",
+    "cyp2d6_withheld": "its copy number could not be measured",
+}
 
 
 def record(row: Any) -> Optional[Mapping[str, Any]]:
@@ -40,6 +47,44 @@ def gene_symbols(rows: Optional[Sequence[Any]]) -> Set[str]:
     }
     found.discard("")
     return found
+
+
+def reasons(rows: Optional[Sequence[Any]]) -> Dict[str, str]:
+    """{gene: why its verdict was withheld} over the withheld rows, upper-cased."""
+    found: Dict[str, str] = {}
+    for row in rows or []:
+        if not isinstance(row, Mapping):
+            continue
+        gene = str(row.get("gene") or "").strip().upper()
+        for mark in MARKS:
+            if gene and isinstance(row.get(mark), Mapping) and row[mark]:
+                found.setdefault(gene, REASONS[mark])
+    return found
+
+
+def reason_clause(genes: Sequence[str], why: Mapping[str, str]) -> str:
+    """The reason the genes share, else each gene's own."""
+    if len({why[gene] for gene in genes}) == 1:
+        return why[genes[0]]
+    return "; ".join(f"{gene}: {why[gene]}" for gene in genes)
+
+
+def guidance_note(genes: Iterable[Any], why: Mapping[str, str]) -> Optional[str]:
+    """What to say with advice whose every gene was withheld, or None.
+
+    The report's rule: one gene that still has a call keeps the advice unqualified.
+    """
+    if isinstance(genes, str):
+        genes = [genes]
+    symbols = sorted({str(g or "").strip().upper() for g in genes or []} - {""})
+    if not symbols or any(symbol not in why for symbol in symbols):
+        return None
+    whose = "its" if len(symbols) == 1 else "their"
+    return (
+        f"No genotype under this guidance. {', '.join(symbols)} had {whose} verdict "
+        f"withheld: {reason_clause(symbols, why)}, so no genotype-based action "
+        f"follows from it."
+    )
 
 
 def notes(row: Any) -> List[str]:

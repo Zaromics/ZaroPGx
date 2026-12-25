@@ -98,7 +98,6 @@ from app.reports.copy_number import (
     why_not_assessed,
 )
 from app.reports.credits import CreditRun, ref_numbers, report_credits
-from app.reports.cyp2d6_copy_number_gate import NO_CALL_REASON as cyp2d6_no_call_reason
 from app.reports.cyp2d6_copy_number_gate import (
     overridden_alert as cyp2d6_overridden_alert,
 )
@@ -127,6 +126,7 @@ from app.reports.tier1_gate import (
     withheld_alert,
     withhold_inadequate_calls,
 )
+from app.reports.withheld import reasons as withheld_reasons
 from app.reports.withheld import was_withheld as verdict_was_withheld
 from app.services.pharmcat_data_service import PharmCATDataService
 from app.utils.env import env_flag
@@ -4595,18 +4595,13 @@ def generate_report(
             data.get("genes", []), pharmcat_report
         )
         if tier1_withheld:
-            marked = mark_recommendations_without_a_call(
-                template_recommendations, tier1_withheld
-            )
             tier1_alert = withheld_alert(data.get("genes", []))
             if tier1_alert:
                 workflow_warnings.append(tier1_alert)
             logger.info(
-                "AMP/CAP Tier 1 incomplete, verdict withheld for %d gene(s): %s; "
-                "%d recommendation(s) left without a call",
+                "AMP/CAP Tier 1 incomplete, verdict withheld for %d gene(s): %s",
                 len(tier1_withheld),
                 ", ".join(tier1_withheld),
-                marked,
             )
     except Exception as e:
         # A gate that cannot run must not cost the report its gene rows. It fails OPEN
@@ -4623,17 +4618,10 @@ def generate_report(
             data.get("genes", []), cyp2d6_no_cn, override=cyp2d6_override
         )
         if cyp2d6_was_withheld:
-            cyp2d6_marked = mark_recommendations_without_a_call(
-                template_recommendations, ["CYP2D6"], cyp2d6_no_call_reason
-            )
             cyp2d6_alert = cyp2d6_withheld_alert(data.get("genes", []))
             if cyp2d6_alert:
                 workflow_warnings.append(cyp2d6_alert)
-            logger.info(
-                "CYP2D6 copy number not measured, verdict withheld; "
-                "%d recommendation(s) left without a call",
-                cyp2d6_marked,
-            )
+            logger.info("CYP2D6 copy number not measured, verdict withheld")
         elif cyp2d6_override and cyp2d6_would_withhold(
             data.get("genes", []), cyp2d6_no_cn
         ):
@@ -4642,6 +4630,20 @@ def generate_report(
     except Exception as e:
         # The report is still built, and CYP2D6 keeps its call, as above.
         logger.warning("CYP2D6 copy-number gate not applied: %s", e, exc_info=True)
+
+    # Advice resting only on withheld genes, marked once both gates have run: with a
+    # pass per gate, advice whose genes different gates withheld was marked by neither.
+    try:
+        why_withheld = withheld_reasons(data.get("genes", []))
+        marked = mark_recommendations_without_a_call(
+            template_recommendations, sorted(why_withheld), why=why_withheld
+        )
+        if marked:
+            logger.info("%d recommendation(s) left without a call", marked)
+    except Exception as e:
+        logger.warning(
+            "Guidance not marked for withheld verdicts: %s", e, exc_info=True
+        )
 
     # PharmCAT's own messages, on the final gene rows and the recommendations;
     # those with no row to sit on are passed to the templates. A report.json that

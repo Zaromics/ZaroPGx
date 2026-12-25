@@ -20,7 +20,9 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy.orm import Session
 
 from app.reports.actionable import actionable_genes
+from app.reports.withheld import guidance_note
 from app.reports.withheld import notes as withheld_notes
+from app.reports.withheld import reasons as withheld_reasons
 from app.services.fhir import (
     input_method,
     report_data,
@@ -678,6 +680,10 @@ class FHIRExportService:
                     }
                 )
 
+        # Advice resting only on genes a gate withheld says so, as the report's card
+        # does (app/reports/withheld.py).
+        why_withheld = withheld_reasons(pharmcat_data.get("genes", []))
+
         # Create Therapeutic Implications and Medication Recommendations
         if include_recommendations:
             drug_recommendations = pharmcat_data.get("drugRecommendations", [])
@@ -705,6 +711,10 @@ class FHIRExportService:
                     run_id=run_id,
                     resource_id=implication_id,
                 )
+                # Advice on withheld genes alone says so, as the report's card does.
+                note = guidance_note(drug_rec.get("genes"), why_withheld)
+                if note:
+                    implication_obs.setdefault("note", []).append({"text": note})
                 entries.append(
                     {
                         "fullUrl": f"urn:uuid:{implication_obs['id']}",
@@ -732,6 +742,12 @@ class FHIRExportService:
                         ),
                         drug_id=drug_rec.get("drugId"),
                     )
+                    note = guidance_note(
+                        rec.get("recommendation_genes") or drug_rec.get("genes"),
+                        why_withheld,
+                    )
+                    if note:
+                        med_task["note"] = [{"text": note}]
                     entries.append(
                         {
                             "fullUrl": f"urn:uuid:{med_task['id']}",

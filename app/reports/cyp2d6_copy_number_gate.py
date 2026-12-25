@@ -32,6 +32,7 @@ from app.reports.marks import CAUTION_SVG
 # Shared with the Tier 1 gate, so both gates agree on what counts as a call and empty the
 # same keys.
 from app.reports.tier1_gate import _CALL_KEYS, _holds_a_call
+from app.reports.withheld import REASONS
 from app.utils.env import env_flag
 
 #: AMP/CAP names duplication interrogation for CYP2D6 only.
@@ -44,7 +45,7 @@ _MISSES = MISSED[GENE]
 WRONG_BAND_RATE = "1 in 9"
 
 #: Replaces the Tier 1 gate's reason on the drug cards.
-NO_CALL_REASON = "its copy number could not be measured"
+NO_CALL_REASON = REASONS["cyp2d6_withheld"]
 
 #: The environment variable for the instance default.
 OVERRIDE_SETTING = "REPORT_CYP2D6_WITHOUT_COPY_NUMBER"

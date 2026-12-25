@@ -42,6 +42,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 from app.pharmcat.amp_tier1 import adequacy, statement
 from app.pharmcat.report_json import iter_gene_blocks
 from app.reports.marks import CAUTION_SVG
+from app.reports.withheld import reason_clause
 
 #: Keys that carry the call itself, cleared together. A row that kept its phenotype
 #: while losing its diplotype would read as a phenotype with no genotype behind it,
@@ -204,6 +205,8 @@ def mark_recommendations_without_a_call(
     recommendations: Optional[Sequence[Any]],
     withheld: Optional[Sequence[str]],
     reason: Optional[str] = None,
+    *,
+    why: Optional[Mapping[str, str]] = None,
 ) -> int:
     """Annotate guidance whose every gene had its verdict withheld; how many.
 
@@ -216,7 +219,8 @@ def mark_recommendations_without_a_call(
     and names the genes, for the template to render beside the row.
 
     ``reason`` replaces the template's default clause (this gate's: alleles the data
-    could not assess); the CYP2D6 copy-number gate passes its own.
+    could not assess); the CYP2D6 copy-number gate passes its own. ``why`` gives it per
+    gene, for advice whose genes different gates withheld.
     """
     names = {str(gene or "").strip().upper() for gene in (withheld or []) if gene}
     if not names:
@@ -236,5 +240,7 @@ def mark_recommendations_without_a_call(
         rec["tier1_no_call"] = sorted(symbols)
         if reason:
             rec["tier1_no_call_reason"] = reason
+        if why:
+            rec["tier1_no_call_reason"] = reason_clause(sorted(symbols), why)
         marked += 1
     return marked
