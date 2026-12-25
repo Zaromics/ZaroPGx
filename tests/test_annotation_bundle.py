@@ -9,8 +9,10 @@ fetched. The real build (2026-10-23, from the pinned sources) gave 46 MANE trans
 import gzip
 import importlib.util
 import re
+import struct
 import sys
 import types
+import zlib
 from pathlib import Path
 
 import pytest
@@ -423,6 +425,45 @@ def test_a_range_is_inflated_as_it_is_read(bundle, monkeypatch):
     )
     next(iter(bundle.remote_records("u", entry, [(1, 6_000_000)])))
     assert len(inflated) == 1
+
+
+def _bgzf(*pieces):
+    """One BGZF block per piece, each cut wherever the caller chose."""
+    out = b""
+    for piece in pieces:
+        deflate = zlib.compressobj(6, zlib.DEFLATED, -15)
+        raw = deflate.compress(piece) + deflate.flush()
+        out += (
+            b"\x1f\x8b\x08\x04\0\0\0\0\0\xff\x06\0BC\x02\0"
+            + struct.pack("<H", len(raw) + 25)
+            + raw
+            + struct.pack("<II", zlib.crc32(piece), len(piece))
+        )
+    return out
+
+
+_TWO_RECORDS = (
+    b"chr1\t10\t.\tA\tG\t.\tPASS\tAF=0.1\nchr1\t20\t.\tC\tT\t.\tPASS\tAF=0.2\n"
+)
+
+
+def test_a_record_split_across_blocks_is_joined(bundle):
+    """gnomAD's blocks end wherever 64 KB of text does, mid-record as often as not."""
+    data = _bgzf(_TWO_RECORDS[:20], _TWO_RECORDS[20:50], _TWO_RECORDS[50:])
+    assert list(bundle._bgzf_lines(data, 0)) == _TWO_RECORDS.decode().splitlines()
+
+
+def test_the_offset_applies_to_the_first_block_only(bundle):
+    data = _bgzf(_TWO_RECORDS[:20], _TWO_RECORDS[20:50], _TWO_RECORDS[50:])
+    assert list(bundle._bgzf_lines(data, 5)) == _TWO_RECORDS[5:].decode().splitlines()
+
+
+def test_a_block_cut_off_by_the_range_end_is_left_out(bundle):
+    whole = _bgzf(_TWO_RECORDS[:20], _TWO_RECORDS[20:50])
+    data = (
+        whole + _bgzf(_TWO_RECORDS[50:])[:30]
+    )  # the range ends inside the third block
+    assert list(bundle._bgzf_lines(data, 0)) == _TWO_RECORDS[:50].decode().splitlines()
 
 
 def test_spans_across_blocks_and_bins_miss_nothing(bundle, monkeypatch):
