@@ -1244,7 +1244,7 @@
                                        {{ group_data['rec'].chosen_with_withheld|join(', ') }} had
                                        {{ 'its' if group_data['rec'].chosen_with_withheld|length == 1 else 'their' }}
                                        verdict withheld: {{ group_data['rec'].chosen_with_withheld_reason }},
-                                       {{ group_data['rec'].chosen_with_withheld_tail }}.</p>
+                                       {{ group_data['rec'].chosen_with_withheld_tail or 'so the advice below cannot be applied as written' }}.</p>
                                     {% elif group_data['rec'].partly_withheld %}
                                     <p style="margin: 4px 0;" class="tier1-no-call"><strong>Part of this guidance has no genotype under it.</strong>
                                        {{ group_data['rec'].partly_withheld|join(', ') }} had

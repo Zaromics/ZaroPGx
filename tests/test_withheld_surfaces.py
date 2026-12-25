@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.reports import generator, withheld
+from app.reports import evidence, generator, withheld
 from app.reports.cyp2d6_copy_number_gate import withhold_cyp2d6_without_copy_number
 from app.reports.tier1_gate import (
     mark_recommendations_without_a_call,
@@ -456,15 +456,21 @@ def test_a_chosen_card_that_changes_nothing_is_not_counted_as_no_change():
     assert "normal result for CYP2D6" in recs[0]["chosen_with_withheld_tail"]
 
 
-def test_a_card_with_no_text_of_its_own_was_picked_by_no_result():
+@pytest.mark.parametrize(
+    "text",
+    [None, "", evidence.NO_RECOMMENDATION_TEXT],
+    ids=["json-lane", "empty", "database-lane"],
+)
+def test_a_card_with_no_text_of_its_own_was_picked_by_no_result(text):
     """CPIC's warfarin entry is a pointer to its dosing algorithm: the same whatever
-    CYP2C9's result is, and PharmCAT writes it as the one annotation."""
+    CYP2C9's result is, and PharmCAT writes it as the one annotation. The database
+    lane writes its placeholder where the JSON lane has nothing."""
     poor = ("CYP2C9", "Poor Metabolizer", ["*3/*3"])
     vkorc1 = ("VKORC1", "Decreased Function", ["rs9923231 T/T"])
     recs = [
         _rec(
             ["CYP2C9", "VKORC1"],
-            None,
+            text,
             drug="warfarin",
             conditions=[poor, vkorc1],
             prescribing_changes=["dose change"],
@@ -476,6 +482,53 @@ def test_a_card_with_no_text_of_its_own_was_picked_by_no_result():
     assert "chosen_with_withheld" not in recs[0]
     assert recs[0]["prescribing_changes"] == ["dose change"]
     assert recs[0]["change_genes"] == ["VKORC1"] and not recs[0].get("left_out")
+
+
+def test_a_counted_note_names_the_genes_it_was_looked_up_with_and_reads_plainly():
+    assert withheld.chosen_tail(["NUDT15"], ["TPMT"], True) == (
+        "so it was looked up with a normal result for NUDT15, which this report "
+        "cannot confirm; the result for TPMT still stands"
+    )
+    assert withheld.chosen_tail(["CYP2D6", "NUDT15"], ["TPMT", "CYP2C19"], True) == (
+        "so it was looked up with normal results for CYP2D6 and NUDT15, which this "
+        "report cannot confirm; the results for TPMT and CYP2C19 still stand"
+    )
+    # Never ", ." even where nothing says why.
+    lead, rest = withheld.sentence(["CYP2D6"], "why", "chosen")
+    assert not rest.endswith(", .") and "cannot be applied as written" in rest
+    # A withheld gene the card holds no condition for was not looked up with.
+    card = _rec(
+        ["CYP2D6", "CYP2C19", "TPMT"],
+        conditions=[_D6_NM, _TPMT_PM],
+        prescribing_changes=["alternative drug"],
+        change_genes=["TPMT"],
+    )
+    rows = [_withheld_row("CYP2D6"), _withheld_row("CYP2C19"), _called_row("TPMT")]
+    (stands,) = withheld.card_standing(
+        [("azathioprine", card)], withheld.reasons(rows), withheld.called_genes(rows)
+    )
+    assert stands["state"] == "chosen" and stands["looked_up"] == ["CYP2D6"]
+    assert "normal result for CYP2D6," in withheld.note_for(stands)
+
+
+def test_the_page_and_the_bundle_count_a_card_by_one_rule():
+    """A card whose only change gene is withheld is left out even where the result it
+    was looked up with was normal; the bundle's Task must not keep a code the page
+    does not."""
+    rec = _rec(
+        ["CYP2D6", "CYP2C19"],
+        "Switch",
+        conditions=[_D6_NM, _C19],
+        change_genes=["CYP2D6"],
+        prescribing_changes=["dose change"],
+    )
+    rows = _D6_AND_C19
+    why, called = withheld.reasons(rows), withheld.called_genes(rows)
+    (stands,) = withheld.card_standing([("amitriptyline", rec)], why, called)
+    assert stands["counts"] and stands["state"] == "chosen"
+    assert not withheld.counted(rec, stands, set(why))
+    _mark([rec], rows)
+    assert rec["left_out"]
 
 
 def test_the_interactive_report_says_how_many_it_left_out():

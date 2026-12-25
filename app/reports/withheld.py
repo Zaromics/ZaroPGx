@@ -21,6 +21,7 @@ from typing import (
     Tuple,
 )
 
+from app.reports.evidence import NO_RECOMMENDATION_TEXT
 from app.reports.marks import CAUTION_SVG
 
 #: In the order the gates run, so a row with two marks gives the first one's reason.
@@ -224,7 +225,7 @@ def card_standing(
         # No text of its own: CPIC's warfarin entry points to its dosing algorithm,
         # the same whatever a gene's result is, and PharmCAT writes it as the one
         # annotation that "only one option" would read as a pick.
-        if stands["state"] == "part" and card[0][1].get("recommendation"):
+        if stands["state"] == "part" and has_own_text(card[0][1]):
             drug, source = card[0][0], card[0][1].get("guideline_source") or "General"
             mine = gene_options(card)
             for gene in stands["genes"]:
@@ -233,11 +234,30 @@ def card_standing(
                     len(options[key]) == 1 or mine[key] != options[key]
                 ):
                     counts = all(_normal(card, g) for g in stands["genes"])
-                    stands = dict(stands, state="chosen", counts=counts)
+                    looked_up = [
+                        g for g in stands["genes"] if (drug, source, g) in mine
+                    ]
+                    stands = dict(
+                        stands, state="chosen", counts=counts, looked_up=looked_up
+                    )
                     break
         for i in indexes:
             found[i] = stands
     return found
+
+
+def _and(names: Sequence[str]) -> str:
+    """ "A", "A and B", "A, B and C"."""
+    names = list(names)
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def has_own_text(rec: Mapping[str, Any]) -> bool:
+    """Whether a recommendation has a text of its own. CPIC's warfarin entry has none:
+    it points to its dosing algorithm. The JSON lane holds nothing there, the database
+    lane its placeholder."""
+    text = str(rec.get("recommendation") or "").strip()
+    return bool(text) and text != NO_RECOMMENDATION_TEXT
 
 
 def chosen_tail(
@@ -250,16 +270,33 @@ def chosen_tail(
     withheld call said, and this report cannot confirm.
     """
     if counts:
+        a, s = ("a ", "") if len(genes) == 1 else ("", "s")
         tail = (
-            f"so {subject} was looked up with a normal result for "
-            f"{', '.join(genes)}, which this report cannot confirm"
+            f"so {subject} was looked up with {a}normal result{s} for "
+            f"{_and(genes)}, which this report cannot confirm"
         )
     else:
         tail = f"so {subject} cannot be applied as written"
     if called:
         s, verb = ("", "stands") if len(called) == 1 else ("s", "stand")
-        tail += f"; the result{s} for {', '.join(called)} still {verb}"
+        tail += f"; the result{s} for {_and(called)} still {verb}"
     return tail
+
+
+def counted(rec: Mapping[str, Any], stands: Mapping[str, Any], names: Any) -> bool:
+    """Whether the page counts this recommendation's changes for the called genes:
+    its standing allows it (``counts``), some change is one of theirs rather than a
+    withheld gene's, and a "chosen" card that changes nothing is not read as no
+    change. The one rule behind the network, the charts, the actionable findings and
+    the bundle's codes."""
+    if not stands.get("counts"):
+        return False
+    changes = rec.get("prescribing_changes")
+    source = rec.get("change_genes") or rec.get("recommendation_genes") or []
+    kept = [g for g in source if str(g).strip().upper() not in names]
+    if changes and not kept:
+        return False
+    return not (stands["state"] == "chosen" and not changes)
 
 
 def sentence(
@@ -274,7 +311,7 @@ def sentence(
         lead = "No genotype under this guidance."
         return lead, f"{had}, so no genotype-based action follows from it."
     lead = "This guidance was chosen with a withheld call."
-    return lead, f"{had}, {tail}."
+    return lead, f"{had}, {tail or 'so it cannot be applied as written'}."
 
 
 def note_for(stands: Optional[Mapping[str, Any]]) -> Optional[str]:
@@ -286,7 +323,9 @@ def note_for(stands: Optional[Mapping[str, Any]]) -> Optional[str]:
         stands["reason"],
         stands["state"],
         chosen_tail(
-            stands["genes"], stands.get("called") or [], bool(stands.get("counts"))
+            stands.get("looked_up") or stands["genes"],
+            stands.get("called") or [],
+            bool(stands.get("counts")),
         ),
     )
     return f"{lead} {rest}"

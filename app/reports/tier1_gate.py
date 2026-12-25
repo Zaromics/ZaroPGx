@@ -42,7 +42,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Set
 from app.pharmcat.amp_tier1 import adequacy, statement
 from app.pharmcat.report_json import iter_gene_blocks
 from app.reports.marks import CAUTION_SVG
-from app.reports.withheld import REASONS, card_standing, chosen_tail
+from app.reports.withheld import REASONS, card_standing, chosen_tail, counted
 from app.reports.withheld import holds_a_call as _holds_a_call
 
 #: Keys that carry the call itself, cleared together. A row that kept its phenotype
@@ -253,14 +253,9 @@ def _drop_from_charts(
     """The network ties a drug to the genes a change comes from, and the charts count
     changes: drop what a withheld call gave, and leave out advice whose changes may be
     the withheld gene's, or that would be counted as changing nothing."""
+    keep = counted(rec, stands, names)  # before change_genes is filtered
     source = rec.get("change_genes") or rec.get("recommendation_genes") or []
-    kept = [gene for gene in source if str(gene).strip().upper() not in names]
-    rec["change_genes"] = kept
-    changes = rec.get("prescribing_changes")
-    if (
-        not stands["counts"]
-        or (changes and not kept)
-        or (stands["state"] == "chosen" and not changes)
-    ):
+    rec["change_genes"] = [g for g in source if str(g).strip().upper() not in names]
+    if not keep:
         rec["prescribing_changes"] = []
         rec["left_out"] = True

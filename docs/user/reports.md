@@ -329,8 +329,9 @@ written:
 
 - "No genotype under this guidance": none of the card's genes has a call.
 - "This guidance was chosen with a withheld call": the text was looked up with the withheld
-  gene's result among others, so it cannot be applied as written. The card names the genes
-  whose results still stand.
+  gene's result among others. The card says it cannot be applied as written, or, where that
+  result was a normal one, that it was looked up with it and this report cannot confirm it.
+  It names the genes whose results still stand.
 - "Part of this guidance has no genotype under it": the text is the same whatever the
   withheld gene's result.
 
