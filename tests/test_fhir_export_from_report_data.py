@@ -426,3 +426,77 @@ def test_guidance_reaches_the_bundle_as_plain_text(client, db_session, reports):
         if "valueString" in component
     ]
     assert expected in sent
+
+
+def _guidance_bundle(db_session, recommendation):
+    data = _report_data()
+    data["drugRecommendations"] = [
+        {
+            "drug": "simvastatin",
+            "genes": ["SLCO1B1"],
+            "recommendations": [{"recommendation": recommendation}],
+        }
+    ]
+    return _report_time_bundle(db_session, _job(db_session), data)
+
+
+def _guidance_strings(bundle):
+    """Every guidance string the bundle carries: Task descriptions and conclusions."""
+    return [
+        task["description"] for task in _profiles(bundle, "medication-recommendation")
+    ] + [
+        component["valueString"]
+        for observation in _profiles(bundle, "therapeutic-implication")
+        for component in observation.get("component", [])
+        if "valueString" in component
+    ]
+
+
+def test_guidance_markup_does_not_reach_the_bundle(client, db_session, reports):
+    """PharmCAT keeps the guideline's HTML in its report JSON: lists, line breaks and
+    tables as well as entities. A FHIR string is plain text, and a table's cells or a
+    line's two halves must not run together."""
+    html = (
+        "<ul><li>Choose an alternative.</li><li>Consider &quot;risk&quot; factors."
+        "</li></ul>First line<br/>second line"
+        "<table><tr><th>Phenotype</th><th>Dose</th></tr>"
+        "<tr><td>Poor</td><td>&lt;50%</td></tr></table>"
+    )
+    plain = (
+        'Choose an alternative. Consider "risk" factors. First line second line '
+        "Phenotype Dose Poor <50%"
+    )
+    strings = _guidance_strings(_guidance_bundle(db_session, html))
+    assert strings and set(strings) == {plain}
+
+
+def test_an_escaped_angle_bracket_is_text_and_not_a_tag(client, db_session, reports):
+    """The tags go first and the entities after, so `&lt;` ... `&gt;` is not read as one."""
+    strings = _guidance_strings(
+        _guidance_bundle(db_session, "Use age &lt; 18 and dose &gt; 50 mg.")
+    )
+    assert strings and set(strings) == {"Use age < 18 and dose > 50 mg."}
+
+
+def test_a_reviewed_sentence_in_pharmcats_list_markup_is_coded_and_sent_plain(
+    client, db_session, reports
+):
+    """DPWG's simvastatin sentence for SLCO1B1 is a list in the PharmCAT report; the
+    reviewed map holds it as plain text. The Task is coded, and its text has no tags."""
+    plain = (
+        "Choose an alternative. Consider any additional risk factors for statin-induced "
+        "myopathy. Atorvastatin is affected less severely by the SLCO1B1 gene variation, "
+        "but is also affected by CYP3A4 inhibitors such as amiodarone, verapamil and "
+        "diltiazem. Use of atorvastatin is not recommended for patients with additional "
+        "risk factors for statin-induced myopathy. Rosuvastatin and pravastatin are "
+        "influenced to a lesser extent by the SLCO1B1 gene variation. They are also not "
+        "influenced by CYP3A4 inhibitors such as amiodarone, verapamil and diltiazem. "
+        "Fluvastatin is not significantly influenced by the SLCO1B1 gene variation or "
+        "CYP3A4 inhibitors."
+    )
+    first, rest = plain.split(". ", 1)
+    html = f"<ol>\n<li>{first}.\n{rest}</li>\n</ol>"
+    bundle = _guidance_bundle(db_session, html)
+    (task,) = _profiles(bundle, "medication-recommendation")
+    assert task["description"] == plain
+    assert task["code"]["coding"][0]["code"] == "LA26421-0"
