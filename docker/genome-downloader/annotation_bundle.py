@@ -553,18 +553,25 @@ def _get(url: str, headers: Optional[Dict[str, str]] = None) -> bytes:
     raise AssertionError("unreachable")
 
 
-def _inflate_bgzf(data: bytes) -> Tuple[bytes, List[int]]:
-    """The text of the whole BGZF blocks in data, and where each block's text starts."""
-    out, starts, pos = [], [], 0
+def _bgzf_lines(data: bytes, skip: int) -> Iterable[str]:
+    """The lines of the whole BGZF blocks in data, from `skip` bytes into the first.
+
+    One block is inflated at a time. A gnomAD range inflates to hundreds of MB, and
+    holding it whole (then decoded, then split) took 3 GB on chr19, past the
+    downloader's 2 GB limit."""
+    pos, rest = 0, b""
     while pos + 18 <= len(data):
         (bsize,) = struct.unpack_from("<H", data, pos + 16)
         block = data[pos : pos + bsize + 1]
         if len(block) < bsize + 1:
             break  # cut off by the range's end
-        starts.append(sum(len(x) for x in out))
-        out.append(zlib.decompress(block, 31))
+        lines = (rest + zlib.decompress(block, 31)[skip:]).split(b"\n")
+        rest, skip = lines.pop(), 0
+        for line in lines:
+            yield line.decode()
         pos += bsize + 1
-    return b"".join(out), starts
+    if rest:
+        yield rest.decode()
 
 
 def remote_records(url: str, index_entry, spans: List[Tuple[int, int]]) -> Iterable[List[str]]:
@@ -573,9 +580,7 @@ def remote_records(url: str, index_entry, spans: List[Tuple[int, int]]) -> Itera
     for start, end in _chunks(index_entry, spans):
         first, last = start >> 16, (end >> 16) + BGZF_MAX_BLOCK
         data = _get(url, {"Range": f"bytes={first}-{last}"})
-        text, _ = _inflate_bgzf(data)
-        text = text[start & 0xFFFF :]
-        yield from vcf_records(text.decode().splitlines())
+        yield from vcf_records(_bgzf_lines(data, start & 0xFFFF))
 
 
 def cut_gnomad(regions: Dict[str, List[Tuple[int, int]]], out: Path) -> int:
