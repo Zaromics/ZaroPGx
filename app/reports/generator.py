@@ -72,6 +72,7 @@ from app.pharmcat.report_json import (
 )
 from app.reports import (
     caller_agreement,
+    exon9,
     marks,
     pharmcat_phase,
     pharmcat_variants,
@@ -1869,6 +1870,15 @@ def summary_rows(tsv_rows, diplotypes) -> List[Dict[str, Any]]:
             diplotype = (
                 row.get("diplotype_display") or row.get("rec_lookup_diplotype") or ""
             )
+            # Where the reads ruled the printed pairing out and named the
+            # arrangements they still allow, the gene row prints those remaining
+            # possibilities (app/reports/read_phase.py). The TSV still holds the
+            # caller's pairing, so the summary takes the gene row's display.
+            remaining = genes.get(gene) or {}
+            if remaining.get("read_phase_conflict") and remaining.get(
+                "diplotype_display"
+            ):
+                diplotype = remaining["diplotype_display"]
             # Where PharmCAT labels the call "Reference/Reference" and the TSV
             # spells out the reference allele's name, the summary shows PharmCAT's
             # label, and its notes give the name.
@@ -4896,8 +4906,8 @@ def generate_report(
     # Where the reads put two of a call's variants on the other chromosome from the
     # one the call asserts (app/reports/read_phase.py, from the run's
     # read_phase.json): a note beside the call, one in the Executive Summary and one
-    # alert. The printed call does not change -- naming the right allele from a
-    # corrected arrangement needs the allele definition table.
+    # alert. Where the reads name the arrangements they still allow, those remaining
+    # possibilities are printed as the call; neither remaining name is chosen.
     try:
         _read_phase_found = read_phase.annotate_genes(
             data.get("genes", []), read_phase_result, pypgx_results
@@ -4924,6 +4934,18 @@ def generate_report(
     _read_phase_alert = read_phase.alert(_read_phase_found)
     if _read_phase_alert:
         workflow_warnings = list(workflow_warnings) + [_read_phase_alert]
+        template_data["workflow_warnings"] = workflow_warnings
+    # CYP2D6 exon 9 counts *36 copies (app/reports/exon9.py, from the same
+    # read_phase.json). Where that count contradicts the printed *36 count, a
+    # sample-level note says so. The printed diplotype and activity score stay.
+    try:
+        _exon9_found = exon9.annotate_genes(data.get("genes", []), read_phase_result)
+    except Exception as e:  # a count must not cost the report
+        logger.warning("CYP2D6 exon 9 not compared: %s", e, exc_info=True)
+        _exon9_found = {}
+    _exon9_alert = exon9.alert(_exon9_found)
+    if _exon9_alert:
+        workflow_warnings = list(workflow_warnings) + [_exon9_alert]
         template_data["workflow_warnings"] = workflow_warnings
     # The alert above is rare by construction, so on its own it leaves a reader told
     # nothing about phase whenever nothing was contradicted. This says how many of the

@@ -21,6 +21,11 @@
 {%- elif d.read_phase_open and d.diplotype is a_call %}
 <div class="call-note read-phase-note">{{ d.read_phase_open.call_note }}</div>
 {%- endif %}
+{#- CYP2D6 exon 9 counts *36 copies (app/reports/exon9.py). Where that count
+    contradicts the printed *36 count, the printed call stays and this note says so. #}
+{%- if d.exon9_conflict and d.diplotype is a_call %}
+<div class="call-note read-phase-note">{{ CAUTION }} {{ d.exon9_conflict.call_note }}</div>
+{%- endif %}
 {#- The same point for a call PharmCAT made itself: it read an unphased file, so
     where a gene has two or more heterozygous defining positions the pairing is the
     most specific one its definitions allow, and another reading is available

@@ -117,7 +117,9 @@ def _diplotype_line(diplotype: dict) -> str:
     silently less honest than the HTML report of the same run.
     """
     gene_name = diplotype.get("gene", "Unknown")
-    diplotype_value = str(diplotype.get("diplotype") or "").strip()
+    diplotype_value = str(
+        diplotype.get("diplotype_display") or diplotype.get("diplotype") or ""
+    ).strip()
     phenotype = str(diplotype.get("phenotype") or "").strip()
     activity_score = diplotype.get("activity_score")
 

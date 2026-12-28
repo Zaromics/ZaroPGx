@@ -7,12 +7,13 @@ fragments carrying both positions. The counting is done where the reads are
 (docker/pypgx/read_phase.py, which writes ``read_phase.json``); this reads that file,
 works out what each printed call asserts, and says so where the two disagree.
 
-It never changes a call. It does say what the reads' own arrangement would be called:
-the pypgx lane names each chromosome with PyPGx's own ranking, so HG00589's CYP2D6
-reads as ``*1/*21`` or ``*21/*39`` -- GeT-RM's answer is the first of those -- against
-the printed ``*2/*21``. There are two because a variant no fragment reaches could sit
-either way, and only what every reading allows is shown. The printed diplotype is left
-alone: changing it is a decision about what a call says, not about what the reads show.
+When the reads rule the printed pairing out and name the arrangements they still
+allow, the report prints those remaining possibilities as the call: HG00589's CYP2D6
+is ``*1/*21`` or ``*21/*39``, not the ruled-out ``*2/*21``. There are two because a
+variant no fragment reaches could sit either way, and only what every reading allows
+is shown. Neither remaining name is chosen, and GeT-RM's ``*1/*21`` is not printed as
+the call. The caller's diplotype stays on the row; the phenotype and activity score
+stay as printed, which for HG00589 is Intermediate Metabolizer, activity 1.0.
 
 Measured over the 61 GeT-RM genomes (scripts/getrm/arrangement.py): 719 pairs of
 heterozygous defining variants within 1 kb, 413 of which the reads decide, and 411 of
@@ -375,6 +376,9 @@ def annotate_genes(
             "note": summary_note(detail),
             **detail,
         }
+        remaining = [str(n) for n in (detail.get("allows") or []) if n]
+        if 0 < len(remaining) <= MAX_NAMES:
+            row["diplotype_display"] = _names_phrase(remaining)
         found[str(row.get("gene") or gene)] = detail
     return found
 
@@ -395,9 +399,11 @@ def alert(found: Mapping[str, Mapping[str, Any]]) -> Optional[str]:
         "a call's variants are close enough for one fragment to cover both, the reads "
         "settle it directly, and here they disagree with the call. The alleles found "
         "are not in question, only how they are paired into a diplotype, so the "
-        "gene's activity may be right while the diplotype is not. This report prints "
-        "the call unchanged and says so here. Checked on every call; where the reads "
-        "do not reach two of its variants, nothing is said either way.</p>"
+        "gene's activity may be right while the diplotype is not. Where the reads "
+        "name the arrangements they still allow, this report prints those remaining "
+        "possibilities rather than the pairing they rule out, and does not choose "
+        "among them. Checked on every call; where the reads do not reach two of its "
+        "variants, nothing is said either way.</p>"
     )
 
 

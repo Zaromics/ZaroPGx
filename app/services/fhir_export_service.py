@@ -1062,6 +1062,11 @@ class FHIRExportService:
         if isinstance(alone, dict) and alone.get("fhir_note"):
             observation.setdefault("note", []).append({"text": alone["fhir_note"]})
 
+        # CYP2D6 exon 9 contradicts the printed *36 count (app/reports/exon9.py).
+        exon9 = gene_data.get("exon9_conflict")
+        if isinstance(exon9, dict) and exon9.get("fhir_note"):
+            observation.setdefault("note", []).append({"text": exon9["fhir_note"]})
+
         # No phenotype here: the genotype profile has no place for one, and the
         # IG states it as a therapeutic implication of the genotype
         # (_create_phenotype_implication). It was a text component.
@@ -1413,7 +1418,10 @@ class FHIRExportService:
         reason = cls._uncalled_reason(gene_data)
         if reason in NO_CALL_GENOTYPE_TEXT:
             return NO_CALL_GENOTYPE_TEXT[reason]
-        return _text(gene_data.get("diplotype")) or UNCALLED_GENOTYPE
+        return (
+            _text(gene_data.get("diplotype_display") or gene_data.get("diplotype"))
+            or UNCALLED_GENOTYPE
+        )
 
     @classmethod
     def _genotype_value(cls, gene_data: Dict[str, Any]) -> Dict[str, Any]:

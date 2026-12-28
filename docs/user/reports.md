@@ -91,8 +91,17 @@ positions are close enough for one sequencing fragment to carry both and are amo
 PyPGx's alleles are defined at. Where they decide the pairing, a line says so, after
 PharmCAT's note or in place of "Pairing not measured": "Reads agree with this pairing; they
 rule out \*28/\*80." or "Reads contradict this pairing; they read \*28/\*80, Indeterminate (see Alerts)."
-The printed call does not change. Where they count the pair without settling it, the line
-reads "Reads do not settle this pairing" and names only the readings they leave possible.
+Where the reads rule the printed pairing out and name the arrangements they still allow,
+those remaining possibilities are printed as the call, and neither remaining name is
+chosen. The phenotype and activity score stay as printed. Where they count the pair
+without settling it, the line reads "Reads do not settle this pairing" and names only
+the readings they leave possible.
+
+For an aligned-read CYP2D6 call that names \*36, exon 9 is counted as well: \*36 carries
+CYP2D7's exon 9, so that count sees how many \*36 copies the sample has. Where the count
+contradicts the printed \*36 count, a sample-level note says so. The printed diplotype and
+activity score stay as called. The count does not show which chromosome a copy is on, so
+no replacement diplotype is named.
 
 The Methodology section says how many of the run's calls rested on such a pairing, how many
 PharmCAT named itself, how many this report named, and for which genes the reads agree

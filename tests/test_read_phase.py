@@ -220,6 +220,7 @@ def test_the_alert_names_the_gene_and_says_the_alleles_are_not_in_question():
     alert = report_phase.alert(found)
     assert "CYP2D6" in alert and "7 fragments" in alert
     assert "only how they are paired" in alert
+    assert "remaining possibilities" in alert
     assert report_phase.alert({}) is None
 
 
@@ -462,8 +463,53 @@ def test_the_note_and_the_alert_reach_the_page(monkeypatch, tmp_path):
     assert "put them on the same chromosome" in page
     assert "The reads contradict how a call is phased" in page
     assert "only how they are paired" in page
-    # The call is printed as it was called.
+    # Without named remaining readings the caller's pairing is still what can be
+    # printed: inventing *1/*21 or *21/*39 would name a call the file does not hold.
     assert "*2/*21" in page
+
+
+def test_the_tsv_summary_prints_remaining_possibilities_too():
+    """Production builds the Executive Summary from PharmCAT's TSV
+    (EXECSUM_USE_TSV), which still holds the caller's pairing."""
+    from app.reports.generator import summary_rows
+
+    tsv = [
+        {
+            "gene": "CYP2D6",
+            "rec_lookup_diplotype": "*2/*21",
+            "rec_lookup_phenotype": "Intermediate Metabolizer",
+            "rec_lookup_activity_score": 1.0,
+        }
+    ]
+    genes = [
+        {
+            "gene": "CYP2D6",
+            "diplotype": "*2/*21",
+            "diplotype_display": "*1/*21 or *21/*39",
+            "phenotype": "Intermediate Metabolizer",
+            "activity_score": 1.0,
+            "read_phase_conflict": {"allows": ["*1/*21", "*21/*39"]},
+        }
+    ]
+    row = [r for r in summary_rows(tsv, genes) if r.get("gene") == "CYP2D6"][0]
+    assert row["diplotype"] == "*1/*21 or *21/*39"
+    assert row["phenotype"] == "Intermediate Metabolizer"
+    assert row["activity_score"] == 1.0
+
+
+def test_named_remaining_possibilities_are_the_printed_call(monkeypatch, tmp_path):
+    page = _rendered(monkeypatch, tmp_path, NAMED_EVIDENCE)
+    summary = page.split('id="summary-CYP2D6"', 1)[1].split("</tr>", 1)[0]
+    assert "*1/*21 or *21/*39" in summary
+    assert "Intermediate Metabolizer" in summary
+    assert "*2</span>" not in summary
+    results = page.split("<td>CYP2D6</td>", 1)[1].split("</tr>", 1)[0]
+    call = results.split("call-note", 1)[0]
+    assert "*1/*21 or *21/*39" in call
+    assert "Intermediate Metabolizer" in results
+    assert "1.0" in results
+    # Neither remaining name is chosen, and GeT-RM's *1/*21 is not printed as the call.
+    assert "*2/*21" not in call
 
 
 def test_a_run_whose_reads_agree_says_nothing_on_the_page(monkeypatch, tmp_path):
@@ -532,8 +578,29 @@ def test_the_note_says_what_the_reads_arrangement_would_be_called():
     note = rows[0]["read_phase_conflict"]
     assert "*1/*21 or *21/*39" in note["call_note"]
     assert "*1/*21 or *21/*39" in note["note"]
-    # and the call itself is still the one that was called
+    # The caller's pairing stays on the row; the printed call is the remaining
+    # possibilities, because the fragments rule *2/*21 out and do not choose
+    # between *1/*21 and *21/*39.
     assert rows[0]["diplotype"] == "*2/*21"
+    assert rows[0]["diplotype_display"] == "*1/*21 or *21/*39"
+
+
+def test_remaining_possibilities_keep_the_printed_phenotype_and_activity():
+    row = _row_with_phenotype()
+    row["activity_score"] = 1.0
+    report_phase.annotate_genes([row], NAMED_EVIDENCE, HG00589_RESULTS)
+    assert row["diplotype_display"] == "*1/*21 or *21/*39"
+    assert row["phenotype"] == "Intermediate Metabolizer"
+    assert row["activity_score"] == 1.0
+    assert row["diplotype_display"] != "*1/*21"
+    assert row["diplotype_display"] != "*21/*39"
+
+
+def test_the_printed_call_is_not_rewritten_when_the_reads_do_not_name_alternatives():
+    rows = [_row()]
+    report_phase.annotate_genes(rows, HG00589_EVIDENCE, HG00589_RESULTS)
+    assert rows[0]["diplotype"] == "*2/*21"
+    assert "diplotype_display" not in rows[0]
 
 
 def test_nothing_is_named_when_the_printed_call_is_still_allowed():
