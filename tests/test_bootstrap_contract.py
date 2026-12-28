@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-RELEASE = "0.4.8"
+RELEASE = "0.4.9"
 ZAROPGX_SERVICES = {
     "app",
     "genome-downloader",

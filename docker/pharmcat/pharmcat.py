@@ -156,7 +156,7 @@ if not PYSAM_AVAILABLE:
 app = FastAPI(
     title="PharmCAT Wrapper API",
     description="REST API wrapper around PharmCAT for the ZaroPGx pipeline",
-    version="0.4.8"
+    version="0.4.9"
 )
 
 app.add_middleware(
