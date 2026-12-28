@@ -1084,13 +1084,15 @@ class FHIRExportService:
                 }
             )
 
-        # Add allele information if available. Remaining possibilities such as
-        # "*1/*21 or *21/*39" are not one haplotype pair, so the ruled-out
-        # caller's alleles are not exported as if they were the call.
-        display = _text(gene_data.get("diplotype_display"))
-        remaining = bool(display and " or " in display)
-        allele1 = None if remaining else _text(gene_data.get("allele1"))
-        allele2 = None if remaining else _text(gene_data.get("allele2"))
+        # Add allele information if available. A rewritten call prints remaining
+        # possibilities, not one haplotype pair, so the ruled-out caller's
+        # alleles are not exported as if they were the call.
+        rewritten = bool(
+            isinstance(gene_data.get("read_phase_conflict"), dict)
+            and gene_data["read_phase_conflict"].get("rewritten")
+        )
+        allele1 = None if rewritten else _text(gene_data.get("allele1"))
+        allele2 = None if rewritten else _text(gene_data.get("allele2"))
         if allele1:
             observation["component"].append(
                 {

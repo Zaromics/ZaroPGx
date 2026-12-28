@@ -91,7 +91,7 @@ positions are close enough for one sequencing fragment to carry both and are amo
 PyPGx's alleles are defined at. Where they decide the pairing, a line says so, after
 PharmCAT's note or in place of "Pairing not measured": "Reads agree with this pairing; they
 rule out \*28/\*80." or "Reads contradict this pairing; they read \*28/\*80, Indeterminate (see Alerts)."
-Where the reads rule CYP2D6 \*2/\*21 out and name two or more remaining arrangements,
+Where the reads rule CYP2D6 \*2/\*21 out and name two or three remaining arrangements,
 those remaining possibilities are printed as the call, and neither remaining name is
 chosen. The note beside that call says the reads contradict \*2/\*21. A single remaining
 name is not printed as the call, and other genes keep the pairing the caller printed.

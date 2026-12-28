@@ -441,7 +441,7 @@ def alert(found: Mapping[str, Mapping[str, Any]]) -> Optional[str]:
         "are not in question, only how they are paired into a diplotype, so the "
         "gene's activity may be right while the diplotype is not. "
         + (
-            "Where the reads name two or more remaining arrangements for CYP2D6 "
+            "Where the reads name two or three remaining arrangements for CYP2D6 "
             "*2/*21, this report prints those remaining possibilities rather than "
             "the pairing they rule out, and does not choose among them. "
             if any(detail.get("rewritten") for detail in found.values())

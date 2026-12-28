@@ -230,6 +230,8 @@ def test_the_rewritten_alert_says_remaining_possibilities_are_printed():
     found = report_phase.annotate_genes([_row()], NAMED_EVIDENCE, HG00589_RESULTS)
     alert = report_phase.alert(found)
     assert "remaining possibilities" in alert
+    assert "two or three remaining arrangements" in alert
+    assert "two or more remaining arrangements" not in alert
     assert "*2/*21" in alert
 
 
@@ -555,6 +557,15 @@ def test_interactive_gene_information_prints_remaining_possibilities(
     assert 'data-diplotype="*2/*21"' not in payload
     assert "<strong>Diplotype:</strong> *1/*21 or *21/*39" in page
     assert "<strong>Diplotype:</strong> *2/*21" not in page
+    evidence = page.split("PyPGx evidence", 1)[1].split("<strong>CYP2D6</strong>", 1)[1]
+    evidence = evidence.split("</details>", 1)[0]
+    summary = evidence.split("</summary>", 1)[0]
+    assert "*1/*21 or *21/*39" in summary
+    assert "*2/*21" not in summary
+    before_notes = evidence.split("call-note", 1)[0]
+    assert "Candidate alleles" not in before_notes
+    assert "chromosome 1:" not in before_notes
+    assert "chromosome 2:" not in before_notes
 
 
 def test_fhir_does_not_export_the_ruled_out_haplotypes():
@@ -580,6 +591,35 @@ def test_fhir_does_not_export_the_ruled_out_haplotypes():
     ]
     assert haplotypes == []
     assert row["activity_score"] == 1.0
+    # Suppression follows the rewrite, not an unrelated display that contains " or ".
+    other = {
+        "gene": "CYP2C19",
+        "diplotype": "*1/*2",
+        "diplotype_display": "*1/*2 or *1/*3",
+        "allele1": "*1",
+        "allele2": "*2",
+    }
+    kept = FHIRExportService(MagicMock())._create_genotype_observation(
+        other, "urn:uuid:p", "run-1"
+    )
+    kept_haplotypes = [
+        component.get("valueCodeableConcept", {}).get("text")
+        for component in kept.get("component") or []
+        if (component.get("valueCodeableConcept") or {}).get("text") in {"*1", "*2"}
+    ]
+    assert kept_haplotypes == ["*1", "*2"]
+    leftover = dict(row)
+    leftover["allele1"] = "*2"
+    leftover["allele2"] = "*21"
+    dropped = FHIRExportService(MagicMock())._create_genotype_observation(
+        leftover, "urn:uuid:p", "run-1"
+    )
+    dropped_haplotypes = [
+        component.get("valueCodeableConcept", {}).get("text")
+        for component in dropped.get("component") or []
+        if (component.get("valueCodeableConcept") or {}).get("text") in {"*2", "*21"}
+    ]
+    assert dropped_haplotypes == []
 
 
 def test_a_single_remaining_name_is_not_printed_as_the_call():
