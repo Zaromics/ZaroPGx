@@ -124,7 +124,7 @@
     {%- for d in with_evidence|sort(attribute='gene') %}
     {%- set e = d.pypgx %}
     <details class="pypgx-gene">
-        <summary><strong>{{ d.gene }}</strong> {{ d.diplotype }}{% if e.copy_number %} &middot; copy number {{ e.copy_number }}{% endif %}</summary>
+        <summary><strong>{{ d.gene }}</strong> {{ d.diplotype_display or d.diplotype }}{% if e.copy_number %} &middot; copy number {{ e.copy_number }}{% endif %}</summary>
         {%- if e.haplotype1 or e.haplotype2 %}
         <p>Candidate alleles &mdash; chromosome 1: {{ (e.haplotype1 or ['–'])|join(', ') }}; chromosome 2: {{ (e.haplotype2 or ['–'])|join(', ') }}</p>
         {%- endif %}
