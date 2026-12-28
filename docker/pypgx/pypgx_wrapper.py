@@ -40,6 +40,7 @@ from job_client import JobClient  # pyright: ignore[reportMissingImports]
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import read_phase  # noqa: E402  # pyright: ignore[reportMissingImports]
 import unlisted_variants  # noqa: E402  # pyright: ignore[reportMissingImports]
+import exon9_share  # noqa: E402  # pyright: ignore[reportMissingImports]
 # Every path under /reference, from config/references.json (copied in beside job_client).
 try:
     import reference_layout  # noqa: E402  # pyright: ignore[reportMissingImports]
@@ -4311,7 +4312,7 @@ async def read_phase_endpoint(
         # tabix would refuse an uncompressed .vcf -- which this endpoint accepts.
         reference = _reference_fasta_for_assembly(assembly)
         # In a thread: a pileup of a few hundred positions reads the disk.
-        return await asyncio.to_thread(
+        result = await asyncio.to_thread(
             read_phase.check,
             alignment_path,
             vcf_path,
@@ -4319,6 +4320,27 @@ async def read_phase_endpoint(
             reference if reference.exists() else None,
             assembly,
         )
+        if not isinstance(result, dict):
+            result = {
+                "status": "failed",
+                "reason": "The read-phase check returned no evidence.",
+            }
+        else:
+            result = dict(result)
+        # Exon 9 counts *36 copies even when no pair of defining variants is
+        # heterozygous: NA18565's *10 variants are homozygous, so the phase check
+        # has nothing to pair, and the *36 count is still readable here.
+        try:
+            result["exon9"] = await asyncio.to_thread(
+                exon9_share.check, alignment_path, assembly
+            )
+        except Exception as exc:
+            logger.exception("Exon 9 check failed")
+            result["exon9"] = {
+                "status": "failed",
+                "reason": f"The check failed: {exc}"[:500],
+            }
+        return result
     except HTTPException:
         raise
     except Exception as exc:

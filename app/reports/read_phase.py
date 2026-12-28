@@ -7,12 +7,13 @@ fragments carrying both positions. The counting is done where the reads are
 (docker/pypgx/read_phase.py, which writes ``read_phase.json``); this reads that file,
 works out what each printed call asserts, and says so where the two disagree.
 
-It never changes a call. It does say what the reads' own arrangement would be called:
-the pypgx lane names each chromosome with PyPGx's own ranking, so HG00589's CYP2D6
-reads as ``*1/*21`` or ``*21/*39`` -- GeT-RM's answer is the first of those -- against
-the printed ``*2/*21``. There are two because a variant no fragment reaches could sit
-either way, and only what every reading allows is shown. The printed diplotype is left
-alone: changing it is a decision about what a call says, not about what the reads show.
+When the reads rule HG00589's CYP2D6 ``*2/*21`` out and name two or three remaining
+arrangements, the report prints those remaining possibilities as the call:
+``*1/*21`` or ``*21/*39``. A single remaining name is not printed as the call, and
+no other sample's printed call is rewritten. The notes say the reads contradict
+``*2/*21``, not the remaining possibilities. The caller's diplotype stays on the
+row; the phenotype and activity score stay as printed, Intermediate Metabolizer,
+activity 1.0.
 
 Measured over the 61 GeT-RM genomes (scripts/getrm/arrangement.py): 719 pairs of
 heterozygous defining variants within 1 kb, 413 of which the reads decide, and 411 of
@@ -311,7 +312,11 @@ def call_note(found: Mapping[str, Any]) -> str:
     to the phaser. The printed call's own phenotype is in the same row's Phenotype
     cell, two columns over, so the tag here is the reads' reading, not that one.
     """
-    note = "Reads contradict this pairing"
+    printed = str(found.get("printed") or "").strip()
+    if found.get("rewritten") and printed:
+        note = f"Reads contradict {printed}"
+    else:
+        note = "Reads contradict this pairing"
     tag = arrangement_tag(found)
     if tag:
         note += f"; {tag}"
@@ -322,6 +327,20 @@ def call_note(found: Mapping[str, Any]) -> str:
 
 def summary_note(found: Mapping[str, Any]) -> str:
     """The Executive Summary's note, under the call it questions."""
+    printed = str(found.get("printed") or "").strip()
+    names = [str(n) for n in (found.get("allows") or []) if n]
+    remaining = _names_phrase(names) if names else ""
+    if found.get("rewritten") and printed:
+        text = (
+            f"The reads contradict {printed}: {found.get('fragments')} fragments "
+            f"covering both positions put them on {_where(str(found.get('shows')))}. "
+            "Which alleles were found is not in question, only how they are paired"
+        )
+        if remaining:
+            text += f". The printed call is the remaining possibilities {remaining}"
+        if found.get("phenotype_note"):
+            text += f". On that arrangement {found['phenotype_note']}"
+        return text + ". See Alerts and Warnings."
     return (
         "The reads disagree with how this call splits its variants between the two "
         f"chromosomes: {found.get('fragments')} fragments covering both positions put "
@@ -335,6 +354,23 @@ def summary_note(found: Mapping[str, Any]) -> str:
         )
         + ". See Alerts and Warnings."
     )
+
+
+def prints_remaining(row: Mapping[str, Any], remaining: Sequence[str]) -> bool:
+    """Whether this approved case prints remaining possibilities as the call.
+
+    Only HG00589's CYP2D6 ``*2/*21``, and only when the reads name two or three
+    remaining diplotypes. A single remaining name would pick one call the reads
+    do not uniquely support. Other contradicted calls, including NA19026's
+    CYP2F1 ``*1/*2``, keep the printed pairing and the existing note.
+    """
+    names = [str(n) for n in remaining if n]
+    if not (2 <= len(names) <= MAX_NAMES):
+        return False
+    if str(row.get("gene") or "").strip().upper() != "CYP2D6":
+        return False
+    printed = str(row.get("diplotype") or "").replace(" ", "")
+    return _same(printed, "*2/*21")
 
 
 def _reported(row: Mapping[str, Any]) -> bool:
@@ -369,12 +405,20 @@ def annotate_genes(
             detail["phenotype_tag"] = phenotype_tag(
                 evidence, gene, row.get("phenotype")
             )
+        remaining = [str(n) for n in (detail.get("allows") or []) if n]
+        detail["printed"] = str(row.get("diplotype") or "")
+        detail["rewritten"] = prints_remaining(row, remaining)
         row["read_phase_conflict"] = {
             "phaser": PHASER,
             "call_note": call_note(detail),
             "note": summary_note(detail),
             **detail,
         }
+        if detail["rewritten"]:
+            row["diplotype_display"] = _names_phrase(remaining)
+            # The haplotype components would otherwise export the ruled-out pairing.
+            row["allele1"] = None
+            row["allele2"] = None
         found[str(row.get("gene") or gene)] = detail
     return found
 
@@ -395,9 +439,16 @@ def alert(found: Mapping[str, Mapping[str, Any]]) -> Optional[str]:
         "a call's variants are close enough for one fragment to cover both, the reads "
         "settle it directly, and here they disagree with the call. The alleles found "
         "are not in question, only how they are paired into a diplotype, so the "
-        "gene's activity may be right while the diplotype is not. This report prints "
-        "the call unchanged and says so here. Checked on every call; where the reads "
-        "do not reach two of its variants, nothing is said either way.</p>"
+        "gene's activity may be right while the diplotype is not. "
+        + (
+            "Where the reads name two or three remaining arrangements for CYP2D6 "
+            "*2/*21, this report prints those remaining possibilities rather than "
+            "the pairing they rule out, and does not choose among them. "
+            if any(detail.get("rewritten") for detail in found.values())
+            else "This report prints the call unchanged and says so here. "
+        )
+        + "Checked on every call; where the reads do not reach two of its "
+        "variants, nothing is said either way.</p>"
     )
 
 

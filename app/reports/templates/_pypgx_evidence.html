@@ -21,6 +21,11 @@
 {%- elif d.read_phase_open and d.diplotype is a_call %}
 <div class="call-note read-phase-note">{{ d.read_phase_open.call_note }}</div>
 {%- endif %}
+{#- CYP2D6 exon 9 counts *36 copies (app/reports/exon9.py). Where that count
+    contradicts the printed *36 count, the printed call stays and this note says so. #}
+{%- if d.exon9_conflict and d.diplotype is a_call %}
+<div class="call-note read-phase-note">{{ CAUTION }} {{ d.exon9_conflict.call_note }}</div>
+{%- endif %}
 {#- The same point for a call PharmCAT made itself: it read an unphased file, so
     where a gene has two or more heterozygous defining positions the pairing is the
     most specific one its definitions allow, and another reading is available
@@ -119,8 +124,11 @@
     {%- for d in with_evidence|sort(attribute='gene') %}
     {%- set e = d.pypgx %}
     <details class="pypgx-gene">
-        <summary><strong>{{ d.gene }}</strong> {{ d.diplotype }}{% if e.copy_number %} &middot; copy number {{ e.copy_number }}{% endif %}</summary>
-        {%- if e.haplotype1 or e.haplotype2 %}
+        <summary><strong>{{ d.gene }}</strong> {{ d.diplotype_display or d.diplotype }}{% if e.copy_number %} &middot; copy number {{ e.copy_number }}{% endif %}</summary>
+        {#- When the printed call is the remaining possibilities, the caller's
+            chromosome assignment is the pairing the reads rule out. Do not print
+            those haplotypes beside the rewritten call. #}
+        {%- if (e.haplotype1 or e.haplotype2) and not (d.read_phase_conflict and d.read_phase_conflict.rewritten) %}
         <p>Candidate alleles &mdash; chromosome 1: {{ (e.haplotype1 or ['–'])|join(', ') }}; chromosome 2: {{ (e.haplotype2 or ['–'])|join(', ') }}</p>
         {%- endif %}
         {{ call_notes(d) }}

@@ -44,12 +44,15 @@ HG00589_DETAILS = {
     "haplotype1": ["*2"],
     "haplotype2": ["*21"],
     "supporting_variants": [
-        {"allele": "*21", "variants": [{"variant": "22-42128211-C-CG"}]},
+        {
+            "allele": "*21",
+            "variants": [{"variant": "22-42128211-C-CG", "allele_fraction": 0.48}],
+        },
         {
             "allele": "*2",
             "variants": [
-                {"variant": "22-42126611-C-G"},
-                {"variant": "22-42127941-G-A"},
+                {"variant": "22-42126611-C-G", "allele_fraction": 0.52},
+                {"variant": "22-42127941-G-A", "allele_fraction": 0.41},
             ],
         },
     ],
@@ -221,6 +224,15 @@ def test_the_alert_names_the_gene_and_says_the_alleles_are_not_in_question():
     assert "CYP2D6" in alert and "7 fragments" in alert
     assert "only how they are paired" in alert
     assert report_phase.alert({}) is None
+
+
+def test_the_rewritten_alert_says_remaining_possibilities_are_printed():
+    found = report_phase.annotate_genes([_row()], NAMED_EVIDENCE, HG00589_RESULTS)
+    alert = report_phase.alert(found)
+    assert "remaining possibilities" in alert
+    assert "two or three remaining arrangements" in alert
+    assert "two or more remaining arrangements" not in alert
+    assert "*2/*21" in alert
 
 
 def test_a_run_without_the_file_costs_the_note_not_the_report(tmp_path):
@@ -462,8 +474,226 @@ def test_the_note_and_the_alert_reach_the_page(monkeypatch, tmp_path):
     assert "put them on the same chromosome" in page
     assert "The reads contradict how a call is phased" in page
     assert "only how they are paired" in page
-    # The call is printed as it was called.
+    # Without named remaining readings the caller's pairing is still what can be
+    # printed: inventing *1/*21 or *21/*39 would name a call the file does not hold.
     assert "*2/*21" in page
+
+
+def test_the_tsv_summary_prints_remaining_possibilities_too():
+    """Production builds the Executive Summary from PharmCAT's TSV
+    (EXECSUM_USE_TSV), which still holds the caller's pairing."""
+    from app.reports.generator import summary_rows
+
+    tsv = [
+        {
+            "gene": "CYP2D6",
+            "rec_lookup_diplotype": "*2/*21",
+            "rec_lookup_phenotype": "Intermediate Metabolizer",
+            "rec_lookup_activity_score": 1.0,
+        }
+    ]
+    genes = [
+        {
+            "gene": "CYP2D6",
+            "diplotype": "*2/*21",
+            "diplotype_display": "*1/*21 or *21/*39",
+            "phenotype": "Intermediate Metabolizer",
+            "activity_score": 1.0,
+            "read_phase_conflict": {"allows": ["*1/*21", "*21/*39"]},
+        }
+    ]
+    row = [r for r in summary_rows(tsv, genes) if r.get("gene") == "CYP2D6"][0]
+    assert row["diplotype"] == "*1/*21 or *21/*39"
+    assert row["phenotype"] == "Intermediate Metabolizer"
+    assert row["activity_score"] == 1.0
+
+
+def test_named_remaining_possibilities_are_the_printed_call(monkeypatch, tmp_path):
+    page = _rendered(monkeypatch, tmp_path, NAMED_EVIDENCE)
+    summary = page.split('id="summary-CYP2D6"', 1)[1].split("</tr>", 1)[0]
+    assert "*1/*21 or *21/*39" in summary
+    assert "Intermediate Metabolizer" in summary
+    assert "*2</span>" not in summary
+    results = page.split("<td>CYP2D6</td>", 1)[1].split("</tr>", 1)[0]
+    call = results.split("call-note", 1)[0]
+    assert "*1/*21 or *21/*39" in call
+    assert "Intermediate Metabolizer" in results
+    assert "1.0" in results
+    # Neither remaining name is chosen, and GeT-RM's *1/*21 is not printed as the call.
+    assert "*2/*21" not in call
+    notes = page.split('id="summary-CYP2D6"', 1)[1]
+    assert "Reads contradict *2/*21" in notes
+    assert "contradict *2/*21" in notes
+
+
+def test_interactive_gene_information_prints_remaining_possibilities(
+    monkeypatch, tmp_path
+):
+    pytest.importorskip("weasyprint")
+    import app.reports.generator as generator_module
+
+    (tmp_path / "read_phase.json").write_text(
+        json.dumps(NAMED_EVIDENCE), encoding="utf-8"
+    )
+    (tmp_path / "pypgx_result.json").write_text(
+        json.dumps(HG00589_RESULTS), encoding="utf-8"
+    )
+    for key in list(generator_module.REPORT_CONFIG):
+        if key.startswith(("write_", "show_")):
+            monkeypatch.setitem(
+                generator_module.REPORT_CONFIG,
+                key,
+                key == "write_interactive_html",
+            )
+    data = _with_outside_cyp2d6(json.loads(EXAMPLE_JSON.read_text(encoding="utf-8")))
+    result = generator_module.generate_report(
+        {"data": data}, str(tmp_path), {"id": "p1"}, job_id=None
+    )
+    page = (tmp_path / result["interactive_html_path"].split("/")[-1]).read_text(
+        encoding="utf-8"
+    )
+    payload = page.split('data-gene="CYP2D6"', 1)[1].split("</div>", 1)[0]
+    assert 'data-diplotype="*1/*21 or *21/*39"' in payload
+    assert 'data-diplotype="*2/*21"' not in payload
+    assert "<strong>Diplotype:</strong> *1/*21 or *21/*39" in page
+    assert "<strong>Diplotype:</strong> *2/*21" not in page
+    evidence = page.split("PyPGx evidence", 1)[1].split("<strong>CYP2D6</strong>", 1)[1]
+    evidence = evidence.split("</details>", 1)[0]
+    summary = evidence.split("</summary>", 1)[0]
+    assert "*1/*21 or *21/*39" in summary
+    assert "*2/*21" not in summary
+    before_notes = evidence.split("call-note", 1)[0]
+    assert "Candidate alleles" not in before_notes
+    assert "chromosome 1:" not in before_notes
+    assert "chromosome 2:" not in before_notes
+
+
+def test_fhir_does_not_export_the_ruled_out_haplotypes():
+    from unittest.mock import MagicMock
+
+    from app.services.fhir_export_service import FHIRExportService
+
+    row = _row()
+    row["allele1"] = "*2"
+    row["allele2"] = "*21"
+    row["phenotype"] = "Intermediate Metabolizer"
+    row["activity_score"] = 1.0
+    report_phase.annotate_genes([row], NAMED_EVIDENCE, HG00589_RESULTS)
+    observation = FHIRExportService(MagicMock())._create_genotype_observation(
+        row, "urn:uuid:p", "run-1"
+    )
+    assert observation["valueCodeableConcept"]["text"] == "*1/*21 or *21/*39"
+    haplotypes = [
+        component.get("valueCodeableConcept", {}).get("text")
+        for component in observation.get("component") or []
+        if (component.get("valueCodeableConcept") or {}).get("text")
+        in {"*2", "*21", "*1", "*39"}
+    ]
+    assert haplotypes == []
+    assert row["activity_score"] == 1.0
+    # Suppression follows the rewrite, not an unrelated display that contains " or ".
+    other = {
+        "gene": "CYP2C19",
+        "diplotype": "*1/*2",
+        "diplotype_display": "*1/*2 or *1/*3",
+        "allele1": "*1",
+        "allele2": "*2",
+    }
+    kept = FHIRExportService(MagicMock())._create_genotype_observation(
+        other, "urn:uuid:p", "run-1"
+    )
+    kept_haplotypes = [
+        component.get("valueCodeableConcept", {}).get("text")
+        for component in kept.get("component") or []
+        if (component.get("valueCodeableConcept") or {}).get("text") in {"*1", "*2"}
+    ]
+    assert kept_haplotypes == ["*1", "*2"]
+    leftover = dict(row)
+    leftover["allele1"] = "*2"
+    leftover["allele2"] = "*21"
+    dropped = FHIRExportService(MagicMock())._create_genotype_observation(
+        leftover, "urn:uuid:p", "run-1"
+    )
+    dropped_haplotypes = [
+        component.get("valueCodeableConcept", {}).get("text")
+        for component in dropped.get("component") or []
+        if (component.get("valueCodeableConcept") or {}).get("text") in {"*2", "*21"}
+    ]
+    assert dropped_haplotypes == []
+
+
+def test_a_single_remaining_name_is_not_printed_as_the_call():
+    evidence = json.loads(json.dumps(NAMED_EVIDENCE))
+    evidence["names"]["CYP2D6"]["allows"] = ["*1/*21"]
+    rows = [_row()]
+    report_phase.annotate_genes(rows, evidence, HG00589_RESULTS)
+    assert rows[0]["diplotype"] == "*2/*21"
+    assert "diplotype_display" not in rows[0]
+
+
+def test_na19026_cyp2f1_is_not_rewritten():
+    """The other measured GeT-RM contradiction keeps the printed call."""
+    results = {
+        "results": {
+            "CYP2F1": {
+                "success": True,
+                "diplotype": "*1/*2",
+                "details": {
+                    "haplotype1": ["*1"],
+                    "haplotype2": ["*2"],
+                    "supporting_variants": [
+                        {
+                            "allele": "*2",
+                            "variants": [
+                                {"variant": "19-1-A-G"},
+                                {"variant": "19-2-C-T"},
+                            ],
+                        }
+                    ],
+                },
+            }
+        }
+    }
+    evidence = {
+        "status": "done",
+        "pairs": [
+            {
+                "gene": "CYP2F1",
+                "a": "19-1-A-G",
+                "b": "19-2-C-T",
+                "distance": 146,
+                "cis": 0,
+                "trans": 5,
+                "shows": "trans",
+            }
+        ],
+        "names": {
+            "CYP2F1": {
+                "allows": ["*1/*1", "*2/*2"],
+                "settles": [],
+                "phenotypes": [],
+            }
+        },
+    }
+    row = {
+        "gene": "CYP2F1",
+        "diplotype": "*1/*2",
+        "call_source": "PYPGX",
+        "tool_source": "PYPGX",
+        "pyPgxOnly": True,
+    }
+    report_phase.annotate_genes([row], evidence, results)
+    assert row.get("read_phase_conflict")
+    assert row["diplotype"] == "*1/*2"
+    assert "diplotype_display" not in row
+
+
+def test_na18565_and_na18545_calls_are_not_rewritten_by_read_phase():
+    for diplotype in ("*10/*36 + *10", "*36 + *10/*36 + *10"):
+        row = _row(diplotype=diplotype)
+        report_phase.annotate_genes([row], NAMED_EVIDENCE, HG00589_RESULTS)
+        assert row["diplotype"] == diplotype
+        assert "diplotype_display" not in row
 
 
 def test_a_run_whose_reads_agree_says_nothing_on_the_page(monkeypatch, tmp_path):
@@ -532,8 +762,34 @@ def test_the_note_says_what_the_reads_arrangement_would_be_called():
     note = rows[0]["read_phase_conflict"]
     assert "*1/*21 or *21/*39" in note["call_note"]
     assert "*1/*21 or *21/*39" in note["note"]
-    # and the call itself is still the one that was called
+    # The reads contradict *2/*21, not the remaining possibilities now printed.
+    assert "Reads contradict *2/*21" in note["call_note"]
+    assert "contradict *2/*21" in note["note"]
+    assert "Reads contradict this pairing" not in note["call_note"]
+    assert "Reads contradict *1/*21" not in note["call_note"]
+    # The caller's pairing stays on the row; the printed call is the remaining
+    # possibilities, because the fragments rule *2/*21 out and do not choose
+    # between *1/*21 and *21/*39.
     assert rows[0]["diplotype"] == "*2/*21"
+    assert rows[0]["diplotype_display"] == "*1/*21 or *21/*39"
+
+
+def test_remaining_possibilities_keep_the_printed_phenotype_and_activity():
+    row = _row_with_phenotype()
+    row["activity_score"] = 1.0
+    report_phase.annotate_genes([row], NAMED_EVIDENCE, HG00589_RESULTS)
+    assert row["diplotype_display"] == "*1/*21 or *21/*39"
+    assert row["phenotype"] == "Intermediate Metabolizer"
+    assert row["activity_score"] == 1.0
+    assert row["diplotype_display"] != "*1/*21"
+    assert row["diplotype_display"] != "*21/*39"
+
+
+def test_the_printed_call_is_not_rewritten_when_the_reads_do_not_name_alternatives():
+    rows = [_row()]
+    report_phase.annotate_genes(rows, HG00589_EVIDENCE, HG00589_RESULTS)
+    assert rows[0]["diplotype"] == "*2/*21"
+    assert "diplotype_display" not in rows[0]
 
 
 def test_nothing_is_named_when_the_printed_call_is_still_allowed():

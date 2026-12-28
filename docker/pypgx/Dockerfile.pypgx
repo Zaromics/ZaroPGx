@@ -70,7 +70,7 @@ WORKDIR /app
 
 # Copy the wrapper script and workflow client
 COPY docker/pypgx/pypgx_wrapper.py docker/pypgx/deletion_check.py /app/
-COPY docker/pypgx/read_phase.py docker/pypgx/unlisted_variants.py /app/
+COPY docker/pypgx/read_phase.py docker/pypgx/unlisted_variants.py docker/pypgx/exon9_share.py /app/
 COPY docker/pypgx/setup_pypgx.sh docker/pypgx/pypgx_bundle.sh /app/
 COPY app/utils/job_client.py /job-client/
 COPY app/utils/shared_input.py /job-client/
