@@ -10,7 +10,7 @@
 # the disk-budget problem first.
 
 variable "ZAROPGX_TAG" {
-  default = "0.4.8"
+  default = "0.4.9"
 }
 
 variable "PHARMCAT_VERSION" {

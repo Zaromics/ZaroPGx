@@ -17,6 +17,61 @@ pins its own release and updates to nothing newer.
 Development installs that deliberately track a branch can continue to use `git pull` followed
 by `docker compose up -d`.
 
+## v0.4.8 → v0.4.9
+
+**The images change**: `docker compose pull`, then `docker compose up -d`. The bootstrap
+update command above does both, in that order. Nothing in the database changes. An
+existing `.env` need not change: `REPORT_CYP2D6_WITHOUT_COPY_NUMBER` defaults to false.
+
+**CYP2D6 is not called when its copy number was not measured.** A VCF, BCF, gVCF, panel
+alignment, or an alignment too thin for PyPGx's copy-number models then has no CYP2D6
+phenotype and no CYP2D6 drug guidance. A whole-genome-depth alignment is unaffected. A
+CYP2D6 call made elsewhere and given to ZaroPGx is unaffected. The upload page's
+**Report CYP2D6 without copy number** checkbox, or `REPORT_CYP2D6_WITHOUT_COPY_NUMBER=true`,
+keeps the call and states how often such a call is in the wrong activity-score band.
+The withheld verdict is on the Executive Summary, the FHIR bundle, the exports, the
+saved report data and the fallback PDF. PharmCAT's own HTML, JSON and TSV still carry
+the call; one alert names the withheld genes and says not to rely on those files for
+them. A drug card says whether the guidance has no genotype, was chosen with a withheld
+call, or is only partly without a genotype. Advice a withheld result chose stays in the
+drug-gene network, the charts and the actionable findings, labeled, and changes are
+counted for the called genes only.
+
+**On an alignment or FASTQ run, the report says what the reads show about a pairing
+PharmCAT could not phase.** Fragment reads that cover both positions can agree with the
+pairing, contradict it, or leave it unsettled. A contradiction is also listed under
+Alerts and Warnings. Except for the CYP2D6 case below, the printed call does not change.
+
+**Where the reads rule CYP2D6 `*2/*21` out and leave two or three remaining names, those
+remaining possibilities are printed as the call.** Neither remaining name is chosen. The
+note says the reads contradict `*2/*21`. A single remaining name is not printed as the
+call. Other samples keep the pairing the caller printed. The phenotype and activity
+score stay as printed. The FHIR haplotype components no longer export the ruled-out pair.
+
+**Where exon 9's count contradicts the printed CYP2D6 `*36` count, a sample-level note
+says so.** The printed diplotype and activity score stay. The count does not show which
+chromosome a copy is on, so no replacement diplotype is named.
+
+**The CYP2D6 single-caller alert, and the exported CYP2D6 genotype note, say the copy
+number may be correct while the allele assigned to a copy, or the arrangement of copies,
+is not.**
+
+**A FHIR medication Task carries ClinPGx's three prescribing tags** as inputs:
+`alternate-drug`, `dosing-information` and `other-prescribing-guidance`, when the
+recommendation has all three as booleans. `Task.code` is LOINC `LA26421-0` only when a
+reviewed sentence in `config/medication_recommendation_codes.json` matches. Twenty-one
+alternative-medication sentences are coded. "Avoid use" stays uncoded. Guidance in
+`Task.description` and the implication's conclusion is plain text: PharmCAT's markup
+and entities are no longer sent as written. A Task stays uncoded when no gene keeps a
+call, or when the text was looked up with a withheld result that may be the one it
+changes for, unless that withheld result was a normal one and the change is a called
+gene's.
+
+**The genome downloader's gnomAD annotation step inflates one BGZF block at a time.**
+The 0.4.8 downloader held each range whole and peaked at 2,992 MB on chr19, past its
+2 GB limit. The annotation bundle version is unchanged, so an install that already has
+the 0.4.8 annotation does not rebuild it.
+
 ## v0.4.7 → v0.4.8
 
 **The images change**: `docker compose pull`, then `docker compose up -d`. The bootstrap
