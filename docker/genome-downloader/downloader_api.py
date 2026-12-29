@@ -808,13 +808,13 @@ GENOMES = [
         # 2026-10-18, Mozilla removed the G3 roots from NSS on 2026-10-20 (bug
         # 2084101), and certifi 2026.10.19 no longer carries them, so https to UCSC
         # fails verification. Trusting another CA bundle that still has them would
-        # re-trust a distrusted root. The file has not changed since 2014 (227,698
-        # bytes). The SHA-256 is that of the Internet Archive's 2017 and 2021
-        # captures, fetched over https from web.archive.org (a different CA), and of
-        # UCSC's copy fetched over https with a CA store that still verified it; the
-        # copy fetched over http matches too. UCSC's md5sum.txt for the directory
-        # (MD5 35887f73fe5e2231656504d1f6430900) agrees, but it comes from the same
-        # http host, so it is not an independent check.
+        # re-trust a distrusted root. UCSC replaced the file on 2026-12-16
+        # (225,277 bytes, S3 Last-Modified 15:51:00 GMT). The SHA-256 is that of
+        # the body fetched from the pinned http URL (302 to
+        # genome-browser.s3.amazonaws.com) and of the same path over https; both
+        # bodies matched. UCSC's md5sum.txt for the directory
+        # (MD5 b98bdc3f4942e6b0f8b55fd830edc206) agrees, but it comes from the same
+        # host, so it is not an independent check.
         "name": "hg19_to_hg38_chain",
         "what": "the liftover chain",
         "url": reference_layout.source_url("hg19_to_hg38_chain"),

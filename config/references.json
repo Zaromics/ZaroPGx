@@ -122,8 +122,8 @@
       "what": "UCSC's GRCh37 to GRCh38 liftover chain",
       "source": {
         "url": "http://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/hg19ToHg38.over.chain.gz",
-        "sha256": "5c0598e500ceb5a78c73086929e8ef993aec309bcafb595139b53d440b125a1d",
-        "pinned_from": "UCSC hg19ToHg38.over.chain.gz: see its entry in docker/genome-downloader/downloader_api.py."
+        "sha256": "3830230bea2d5850e61b088edb25ec667eeb08df555a53ec3ac25c2a3542302d",
+        "pinned_from": "UCSC hg19ToHg38.over.chain.gz, 225,277 bytes, Last-Modified 2026-12-16. MD5 b98bdc3f4942e6b0f8b55fd830edc206: goldenPath/hg19/liftOver/md5sum.txt. See its entry in docker/genome-downloader/downloader_api.py."
       },
       "readers": [
         "genome-downloader",
