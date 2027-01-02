@@ -39,7 +39,7 @@ PINNED = {
     "pharmcat_grch38": "7aeb9c9b7ddb262aab32fe97a48317a4a54d97680dea27b81af4561cf502f839",
     "pharmcat_positions": "4f2d3a65986dc34cf1cd420ae534e9ec48f88979dbb713e7ed2bb96e47ff0fd3",
     "pharmcat_regions": "eaabd6b3c77b2896206071483be9365941a50b03509e1b53a31cc55c5e36b09f",
-    "hg19_to_hg38_chain": "5c0598e500ceb5a78c73086929e8ef993aec309bcafb595139b53d440b125a1d",
+    "hg19_to_hg38_chain": "3830230bea2d5850e61b088edb25ec667eeb08df555a53ec3ac25c2a3542302d",
     # The reverse chain, GRCh38 -> GRCh37, which expresses PharmCAT's GRCh38-only
     # position list in a GRCh37 gVCF's coordinates. Never applied to sample data.
     "hg38_to_hg19_chain": "14a712e8e147d9fc8e9d87d51977b46f6f8ddb93efbe5d0843d86b6205f587b1",

@@ -4,10 +4,10 @@ hgdownload.soe.ucsc.edu's certificate chains to emSign's G3 roots, which Mozilla
 removed from NSS on 2026-10-20 after eMudhra revoked G3 intermediates for CA
 compromise; certifi 2026.10.19 dropped them too, so the https download of
 hg19ToHg38.over.chain.gz failed on every fresh build. The chain now comes over
-http and is checked against the SHA-256 of the file UCSC has served unchanged since
-2014. A download that does not match is discarded, with the reason in /status,
-and a wrong file already on disk is removed and fetched again: no chain is better
-than a wrong one.
+http and is checked against the SHA-256 of the file UCSC currently serves
+(replaced 2026-12-16). A download that does not match is discarded, with the
+reason in /status, and a wrong file already on disk is removed and fetched again:
+no chain is better than a wrong one.
 
 `docker/genome-downloader/downloader_api.py` runs in its own image and imports
 tqdm, which the dev venv does not ship, so the fixture stubs it.
@@ -29,9 +29,9 @@ SOURCE = (
     / "genome-downloader"
     / "downloader_api.py"
 )
-# hg19ToHg38.over.chain.gz: 227,698 bytes, MD5 35887f73fe5e2231656504d1f6430900
+# hg19ToHg38.over.chain.gz: 225,277 bytes, MD5 b98bdc3f4942e6b0f8b55fd830edc206
 # (UCSC's goldenPath/hg19/liftOver/md5sum.txt).
-CHAIN_SHA256 = "5c0598e500ceb5a78c73086929e8ef993aec309bcafb595139b53d440b125a1d"
+CHAIN_SHA256 = "3830230bea2d5850e61b088edb25ec667eeb08df555a53ec3ac25c2a3542302d"
 
 
 @pytest.fixture()

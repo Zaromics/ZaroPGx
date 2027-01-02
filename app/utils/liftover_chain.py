@@ -6,7 +6,7 @@ its pin when it downloads it; the pins are config/references.json's. gatk-api's
 could have replaced it since, so they check it again before they use it.
 Dockerfile.gatk-api and the mtDNA Dockerfile copy this file in, with the manifest.
 
-Hashing the 227 KB file takes about a millisecond; the result is still cached by
+Hashing the 225 KB file takes about a millisecond; the result is still cached by
 the file's identity (device, inode, size, mtime, ctime), so a request does not
 re-read an unchanged file.
 """
@@ -27,7 +27,7 @@ except ModuleNotFoundError:
     sys.path.append(os.path.dirname(os.path.abspath(__file__)))
     import reference_layout  # pyright: ignore[reportMissingImports]
 
-# 227,698 bytes, unchanged since 2014: where it comes from is in the manifest.
+# 225,277 bytes, Last-Modified 2026-12-16: where it comes from is in the manifest.
 CHAIN_SHA256 = reference_layout.sha256("hg19_to_hg38_chain")
 
 # UCSC's hg38ToHg19.over.chain.gz, 1,246,411 bytes. The REVERSE direction, and it is
